@@ -18,11 +18,14 @@ The [Unity CLI](https://docs.unity.com/en-us/unity-cli/reference/editor-project-
 | `Packages/` | `manifest.json`, `packages-lock.json` and any embedded packages | Git. Unity restores registry packages from these declarations. |
 | `ProjectSettings/` | Editor version, physics, input, graphics and other shared settings | Git. Use the editor version recorded in `ProjectVersion.txt`. |
 | Repository root and `docs/` | Documentation, asset credits, `.gitignore` and any LFS rules in `.gitattributes` | Git |
-| `Library/`, `Temp/`, `Logs/`, `obj/`, `UserSettings/`, generated `.csproj` and `.sln` files | Local caches, preferences and IDE files | Ignore. Unity regenerates its imported data locally. |
+| `Main.EntryPoint.csproj`, `global.json`, custom C# projects | Editable MSBuild inputs | Git. Unity 7 preserves edits to the entry point. |
+| `Library/`, `Temp/`, `Logs/`, `obj/`, `UserSettings/`, `*.gen.csproj`, the generated solution and root `NuGet.config` | Local caches, preferences, IDE output and the machine-specific SDK location | Ignore. Unity regenerates these locally. |
 | `Builds/` | The executable, runtime libraries and packaged game data | Ignore. Share the complete build folder as a zipped artifact, labeled with its Git revision. |
 | Art archive outside the checkout | Unused asset packs, reference renders, original downloads and optional high-resolution masters | Back up separately. Version original work you need to edit again and record which revision produced the in-game export. |
 
 The installed game, the developer's checkout and the Git history can have very different sizes. For example, one model can exist as an editable source, an exported FBX, a cached Unity import and compressed data in a Windows build. Only the required source and export need versioning. The cache and build can be recreated.
+
+Unity 7 uses [MSBuild by default](https://docs.unity.com/en-us/engine/7000.0/manual/programming-environment/script-compilation/msbuild/unity). Open the project with Unity once before using the generated solution. This restores the Editor's local NuGet feed and generates the assembly projects.
 
 Unity gives assets stable IDs in their [metadata files](https://docs.unity3d.com/6000.3/Documentation/Manual/AssetMetadata.html). Move and rename assets in Unity's Project window so the metadata follows them. Losing the ID can break a scene's references even if the filename stays the same. Keep text serialization enabled so Git can show changes to scenes and prefabs. Unity documents [which import data is generated](https://docs.unity3d.com/6000.0/Documentation/Manual/asset-database-contents.html) and [why the package lock belongs in Git](https://docs.unity3d.com/6000.0/Documentation/Manual/upm-conflicts-auto.html).
 

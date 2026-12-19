@@ -12,7 +12,10 @@
 /.utmp/
 /.vs/
 /.idea/
-/*.csproj
+/.vscode/
+*.gen.csproj
+*.gen.props
+/NuGet.config
 /*.sln
 /*.slnx
 /*.user
