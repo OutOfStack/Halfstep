@@ -1,0 +1,149 @@
+name: Unity
+
+on:
+  pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
+
+# One run per branch. A newer push cancels the older run, which still returns its license seat.
+concurrency:
+  group: unity-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: C# formatting
+    runs-on: ubuntu-latest
+    outputs:
+      tools-only: ${{ steps.changes.outputs.tools-only }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Check C# formatting
+        run: |
+          dotnet format whitespace Assets --folder --verify-no-changes
+          dotnet format whitespace tools --folder --verify-no-changes
+      - name: Skip the Windows build for tooling-only changes
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git rev-parse --verify --quiet "$BASE^{commit}" && git diff --quiet "$BASE" HEAD -- . ':!tools/**' ':!docs/**' ':!*.md'; then
+            echo 'tools-only=true' >> "$GITHUB_OUTPUT"
+          fi
+
+  windows:
+    name: Unity analyzers, EditMode tests and Windows build
+    needs: lint
+    # Off until the project has a Unity serial: Unity Personal can't be activated on a hosted runner.
+    # To turn it on, add the UNITY_LICENSE_SERIAL secret and set the repository variable UNITY_WINDOWS_CI to true.
+    if: vars.UNITY_WINDOWS_CI == 'true' && needs.lint.outputs.tools-only != 'true'
+    runs-on: windows-latest
+    # A run without a cached Library installs the Editor and imports the whole project.
+    timeout-minutes: 90
+    steps:
+      - name: Check for a Unity license
+        env:
+          UNITY_LICENSE_SERIAL: ${{ secrets.UNITY_LICENSE_SERIAL }}
+        run: |
+          if (!$env:UNITY_LICENSE_SERIAL) { throw 'Set the UNITY_LICENSE_SERIAL Actions secret. Fork PRs cannot access it.' }
+
+      - uses: actions/checkout@v6
+        with:
+          lfs: true
+          persist-credentials: false
+
+      # Pinned to a commit: this action installs the binary that later receives the license serial.
+      - uses: Unity-Technologies/setup-unity-cli@d1f387ec0513e419639382a2619125a664679086 # v1
+        with:
+          version: '1.4.0'
+
+      - name: Install the project's Editor
+        run: |
+          $line = Select-String '^m_EditorVersionWithRevision: (\S+) \((\w+)\)$' ProjectSettings/ProjectVersion.txt
+          if (!$line) { throw 'Missing Unity Editor version' }
+          $version, $changeset = $line.Matches[0].Groups[1].Value, $line.Matches[0].Groups[2].Value
+          unity install $version --changeset $changeset --yes --accept-eula
+
+      - name: Compute the Library cache key
+        id: cache-key
+        run: |
+          $key = unity cache key --target StandaloneWindows64 --format human
+          if ($LASTEXITCODE -or !$key) { throw 'No Library cache key' }
+          "key=$key" >> $env:GITHUB_OUTPUT
+
+      - name: Restore the Library folder
+        uses: actions/cache@v6
+        with:
+          path: Library
+          key: unity-library-${{ steps.cache-key.outputs.key }}
+
+      - name: Activate Unity
+        id: license
+        env:
+          UNITY_LICENSE_SERIAL: ${{ secrets.UNITY_LICENSE_SERIAL }}
+        run: unity license activate
+
+      # Directory.Build.props promotes project warnings to errors when CI=true.
+      - name: Analyze project assemblies and run EditMode tests
+        id: tests
+        run: |
+          unity test . --mode EditMode --output test-results.xml --timeout 2400 --format github
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $results = ([xml](Get-Content test-results.xml -Raw)).'test-run'
+          if ([int]$results.passed -lt 1 -or $results.result -ne 'Passed') { throw 'No passing test suite' }
+
+      # The Unity CLI only reports that the Editor exited. Annotate the compiler errors from its log.
+      - name: Show compiler errors
+        if: failure() && steps.tests.outcome == 'failure'
+        run: |
+          $root = [regex]::Escape((Get-Location).Path + '\')
+          $errors = Select-String -Path Logs/Editor.log -Pattern '^(.+?)\((\d+),(\d+)\): error (\w+): (.+)$' -ErrorAction SilentlyContinue |
+            Sort-Object Line -Unique
+          foreach ($e in $errors) {
+            $file, $line, $col, $code, $text = $e.Matches[0].Groups[1..5].Value
+            "::error file=$(($file -replace "^$root", '') -replace '\\', '/'),line=$line,col=$col::${code}: $($text.Replace('%', '%25'))"
+          }
+          if (!$errors) { 'No compiler errors in Logs/Editor.log. See the test step output.' }
+
+      - name: Build Windows x64
+        run: |
+          # The build refuses uncommitted changes. List any files the Editor rewrote during import.
+          git status --porcelain
+          unity build . --target StandaloneWindows64 --output Builds/Windows/Halfstep.exe --timeout 1200 --format github
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (!(Test-Path Builds/Windows/Halfstep.exe)) { throw 'Missing Windows player' }
+
+      - name: Return Unity license
+        if: always() && steps.license.outcome == 'success'
+        run: unity license return --yes
+
+      - name: Upload test results
+        if: always() && hashFiles('test-results.xml') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: EditMode-results
+          path: test-results.xml
+          retention-days: 7
+
+      - name: Upload Windows player
+        uses: actions/upload-artifact@v7
+        with:
+          name: Halfstep-Windows-${{ github.sha }}
+          path: |
+            Builds/Windows/
+            !Builds/Windows/*_BackUpThisFolder_ButDontShipItWithYourGame/**
+            !Builds/Windows/*_BurstDebugInformation_DoNotShip/**
+            !Builds/Windows/*.provenance.json
+          if-no-files-found: error
+          retention-days: 7
