@@ -45,7 +45,9 @@ jobs:
   windows:
     name: Unity analyzers, EditMode tests and Windows build
     needs: lint
-    if: needs.lint.outputs.tools-only != 'true'
+    # Off until the project has a Unity serial: Unity Personal can't be activated on a hosted runner.
+    # To turn it on, add the UNITY_LICENSE_SERIAL secret and set the repository variable UNITY_WINDOWS_CI to true.
+    if: vars.UNITY_WINDOWS_CI == 'true' && needs.lint.outputs.tools-only != 'true'
     runs-on: windows-latest
     # A run without a cached Library installs the Editor and imports the whole project.
     timeout-minutes: 90
