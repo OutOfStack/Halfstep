@@ -1,0 +1,102 @@
+# Halfstep game brief
+
+[Current prototype](../README.md) · [Playtest questions](#what-to-watch-for) · [Gameplay review log](proposals.md)
+
+Three amber lights go out. Across the platform, a duelist in a battered leather jacket raises a mechanical arm. You slip left. Their shot chips your shoulder plate. You have time for one clean shot before they recover. Do you crack their visor, slow their gun arm, or hit the knee they keep dodging on?
+
+![Early concept art of a robot duelist facing the player's pistol on an industrial lift](halfstep-concept.png)
+
+*Early concept art. Keep the readable silhouette and worn materials. Push the arena toward darker industrial spaces.*
+
+## What we've decided
+
+- **Combat.** Aim freely in first person. Both fighters visibly commit to a shot before it fires. Weapons have believable weight and recoil. Dodges are a little faster and wider than life, with enough recovery time to punish a bad guess.
+- **Rounds.** One countdown starts a continuous duel. A well-timed dodge gives you a chance to shoot back before your opponent recovers. Several hits decide the round, even with precise aim.
+- **Characters.** Pick a base fighter, then customize weapons, clothing, armor and mechanical parts. A different fighter should still be recognizable after changing gear.
+- **World.** A gritty industrial tournament connects different realities. A tactical officer, a gunslinger and a humanoid mech can share the same arena. Scuffed metal, worn fabric, practical lighting and visible repairs tie them together. Aim for realistic 3D proportions and materials.
+- **Development.** Use Unity with C# and start with free assets. Build an offline duel against a bot first. Private online 1v1 is the next multiplayer goal.
+
+## How a duel works
+
+Both fighters face each other at a fixed distance. Watch the opponent's shoulders and muzzle. Lean too early and they can follow you. Wait too long and the shot lands.
+
+Every shot follows the same sequence for the player and the bot.
+
+1. **Raise.** The pistol starts to rise as soon as you press fire. You can still track your opponent.
+2. **Commit.** The barrel settles and a distinct sound and muzzle glint tell your opponent it's time to dodge. You can still look around, but the shot's direction is fixed.
+3. **Fire.** The shot hits the first body part in its path at that instant. A lean can move your head and torso clear while leaving your legs exposed.
+4. **Recover.** A miss leaves an opening. A fighter who read the shot correctly should have time to aim and fire back before the shooter recovers.
+
+**Learn the other fighter.** Last round, the bot ducked twice as your pistol came up. This time you aim where its head will be if it ducks again.
+
+## First playtest
+
+Use one bare platform, two copies of the same simple humanoid fighter, one pistol type and an instant rematch. Try a six-meter gap, then adjust until the opponent's hands and feet are easy to read. Aim with the mouse, left click to fire, lean with A/D and duck with S.
+
+Give the bot one recognizable dodge habit with occasional variation. Give each commitment, hit and miss a distinct sound and visible cue. Aim for feedback within 100 ms of each event and consistent frame timing.
+
+Start each fighter at 100 HP. Test location-based damage alone, without armor or temporary penalties.
+
+| Target | Damage |
+| --- | ---: |
+| Head | 55 |
+| Torso | 35 |
+| Gun arm | 18 |
+| Guard arm | 15 |
+| Leg | 20 |
+
+A head hit and a torso hit leave 10 HP. At that point, a shot at an exposed leg can finish the round. Watch whether players discover that choice on their own.
+
+### What to watch for
+
+Record round length and count unprompted rematches. Watch how players adapt over several duels.
+
+1. Can players explain which movement made a shot miss?
+2. Can they deliberately bait a dodge and punish it, or dodge a shot and fire back in time?
+3. Do they deliberately choose different targets as the opponent moves or loses health?
+4. Can either fighter win consistently by waiting for the other to shoot first?
+5. Do players recognize the bot's habit and change their aim in later rounds?
+6. Do they start a rematch without being asked, even with no rewards?
+
+If standing still and firing as fast as possible wins, or if nobody wants to shoot first, tune the firing cue, commitment time, dodge timing and recovery together before adding equipment.
+
+### How to build the first duel
+
+Run combat on a fixed tick in plain C#. Pass player and bot inputs into the same rules for shooting, dodging, damage, recovery and round outcomes. Keep animation, sound and camera movement separate. Store weapon timings, damage and distances in data so they can be tuned between rounds.
+
+Start with hit shapes attached to the moving body parts, as in the [development guide](development.md). Check that what players see through the sights agrees with what they hit, especially halfway through a lean or duck.
+
+## Proposed changes (ideas to playtest later)
+
+See the [gameplay review log](proposals.md) for active proposals, second opinions, decisions and playtest results.
+
+Try these individually once the first duel works. Each is an open question.
+
+### Timing and tactics
+
+- **Feints and steady aim.** Can cancelling a raise before commitment draw out an early dodge? Separately, try holding right click to shorten the time from commitment to fire at the cost of a more obvious tell.
+- **Weapon rhythm.** Compare a revolver with a long recovery and roughly 350 ms from commitment to fire against a semi-automatic pistol with roughly 150 ms. Try each in a mirror match. Can players learn when to react and when to predict?
+- **Guard and footwork.** Try a raised forearm that intercepts chest shots but prevents firing. Separately, let a successful dodge earn a step forward while the rival yields the same distance. Does pressure near the platform edge change anyone's decisions?
+- **Stalling.** If waiting dominates, try a timer. The fighter with more HP wins when time runs out. Check whether the leader simply stops attacking. Test slow aim drift separately.
+- **Short rounds.** If rounds end before players can learn a habit, try splitting them into exchanges. Restart the countdown after the first hit or once both fighters have fired. Compare counterattack opportunities and rematch rates with continuous rounds. Treat the pitch's 20–60 seconds as a starting guess.
+
+### Damage and feedback
+
+- **Limb hits.** Try one effect at a time. A gun-arm hit could lengthen the time between commitment and fire on the next shot. A guard-arm hit could slow the next guard recovery. Two leg hits could shorten the next dodge. Let each penalty expire after the affected action. Can the wounded fighter still come back?
+- **Reading your own pose.** If players can't tell what they left exposed, try a small HUD silhouette showing pose and armor damage. Try a one- or two-second replay from the shooter's view after the round-ending hit.
+- **Armor.** Start with one breakable chest plate. Try shader masks on the shared rig for chipped plates and cracked visors. Give each chip a distinct sound. Let visible damage persist after temporary penalties wear off.
+
+### Opponents and progression
+
+- **Bot habits.** Try improving the bot's aim the longer it tracks you, or changing its preferred dodge after it gets hit. Can players still learn its habits?
+- **Fighter variety.** Try a gunslinger who recovers from dodges faster, an officer with a stronger guard and a heavy robot that absorbs more damage but leans more slowly. Reuse a humanoid skeleton where possible. One freight lift could stop in different worlds between matches.
+- **Progression.** Award credits after wins. Try equipment grades from D to S and trade protection against weight or recovery time. For competitive matches, test equal equipment budgets so experience unlocks more choices without deciding the outcome.
+
+### Private online duels
+
+- **Close dodges.** In a match between friends, send the commitment cue immediately and resolve the shot against the defender's pose when it fires. Under latency, check whether both players agree on the countdown, the warning and which shots landed. Use those results to evaluate networking and rollback options before considering ranked play.
+- **Hit detection.** If players disagree about close calls, compare hit shapes attached to bones with shapes calculated from lean, duck, guard and step values. Check that the animation still matches what can be hit throughout each movement.
+
+## Further reading
+
+Read the [original pitch](initial-pitch.md) for the full roster, weapon ideas and match format. The [Unity development and storage guide](development.md) covers the project setup and first implementation steps.

@@ -21,6 +21,12 @@
       "source": "builtin",
       "dependencies": {}
     },
+    "com.unity.ext.nunit": {
+      "version": "2.1.2",
+      "depth": 1,
+      "source": "builtin",
+      "dependencies": {}
+    },
     "com.unity.graph-authoring": {
       "version": "1.0.0",
       "depth": 2,
@@ -154,6 +160,15 @@
         "com.unity.settings-manager": "1.0.3"
       },
       "url": "https://packages.unity.com"
+    },
+    "com.unity.test-framework": {
+      "version": "1.9.0",
+      "depth": 0,
+      "source": "builtin",
+      "dependencies": {
+        "com.unity.ext.nunit": "2.1.0",
+        "com.unity.modules.jsonserialize": "1.0.0"
+      }
     },
     "com.unity.ugui": {
       "version": "7.0.0",

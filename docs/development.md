@@ -1,6 +1,6 @@
 # Building the first duel in Unity
 
-[Game brief](../README.md) · Windows prototype · Unity 7 beta · Universal 3D
+[Game brief](game-brief.md) · [First playable duel](#first-playable-duel) · Windows prototype · Unity 7 beta · Universal 3D
 
 Keep the project in one Git repository. The working directory on this PC is `F:\Dev\Halfstep`. A fresh checkout should contain or fetch everything required to build the same duel, including the correct model and the settings that tell Unity how to import it.
 
@@ -49,13 +49,112 @@ Git LFS can use a [separate server](https://github.com/git-lfs/git-lfs/blob/main
 
 For third-party assets, record the source URL, author, version, license and any credit requirements when importing. Check sharing rights before pushing source files, even for free downloads. If an asset cannot be shared with everyone who has repository access, document how authorized developers can restore the exact version or pick a replacement.
 
-## A C# developer's first iteration
+## First playable duel
 
-1. **Open the project.** Keep the Unity project at the Git root and outside automatic cloud sync. Check [the ignore rules](../.gitignore), visible metadata and Force Text serialization. Start with one saved scene.
-2. **Assemble the arena.** A scene is a saved arrangement of objects. Place a floor, camera, lights and two simple figures. A [prefab](https://docs.unity3d.com/6000.0/Documentation/Manual/Prefabs.html) is a reusable object template. Make one fighter prefab with separate hit shapes for head, torso, arms and legs, attached to the parts that move.
-3. **Implement one rule in C#.** Start with ordinary C# for damage and round outcomes. Attach a `MonoBehaviour` component to connect a Unity object to the rule. For one pistol shot, trace a ray from the aim point into the scene, identify the first body part hit and apply damage. Both the bot and the player use the same rule.
-4. **Run it in the Editor.** Press Play, shoot the torso and check that 100 HP becomes 65. Add the lean and verify that the same shot can now miss the torso while a leg remains hittable. Tune the bot's firing delay in the [Inspector](https://docs.unity.com/en-us/engine/6000.3/manual/scripting/get-started/inspecting-scripts). Reapply the chosen scene component values after leaving Play mode because temporary edits reset.
-5. **Keep a small test.** Check that one head hit leaves 45 HP and a second ends the round. Playtest whether the opponent's pose gives enough warning to dodge. Save the scene and prefab, review the Git diff and commit the working change with its metadata.
-6. **Build a milestone.** Use [File → Build Profiles](https://docs.unity.com/en-us/engine/6000.3/manual/building-and-publishing/build-settings/build-profiles-reference) to include the arena and build for Windows. Run the build outside the Editor. Before sharing it, verify that a clean clone with LFS can open the same scene without missing assets and produce a working build.
+Open [SampleScene](../Assets/Scenes/SampleScene.unity) and press Play. Aim with the mouse, click to fire, tap A/D to lean or S to duck. Escape pauses the duel. Click to resume or, after the result, to start a rematch. The **Halfstep** scene object holds the combat and bot settings.
 
-The first milestone is a complete offline round with a countdown, a bot that commits to a shot, a dodge that actually changes what gets hit, and a rematch. Save networking and equipment progression for after that loop feels good.
+Build one offline round against a bot. The three amber lights go out once, you dodge a committed shot, and you have time to fire back. Either fighter can win, and one click starts a fresh round. Use one pistol and location-based damage. Leave armor, temporary penalties, extra weapons and networking for [later playtests](game-brief.md#proposed-changes-ideas-to-playtest-later).
+
+### 1. Open the project
+
+Open the repository root with the Editor version in [ProjectVersion.txt](../ProjectSettings/ProjectVersion.txt). Keep it outside automatic cloud sync. Check [the ignore rules](../.gitignore), visible metadata and Force Text serialization. Start with [SampleScene](../Assets/Scenes/SampleScene.unity), which already has a camera and light.
+
+After each code change, let the running Editor compile and check for zero errors with `unity command console status`.
+
+### 2. Set up the arena and fighters
+
+Add a bare platform and three countdown lamps. Make one reusable [fighter prefab](https://docs.unity3d.com/6000.0/Documentation/Manual/Prefabs.html) with a pistol. Place two copies facing each other six meters apart. Put the camera at the player's eye level. Adjust the gap until the whole opponent fits in view and their hands and feet are easy to read.
+
+Attach separate colliders to the moving head, torso, gun arm, guard arm and each leg. Label each with its fighter and hit location. Check that the shapes follow the visible body through a lean and a duck, including halfway through each movement.
+
+### 3. Run both fighters through the same rules
+
+Advance combat in plain C# on a fixed tick. Each tick takes both fighters' aim, fire and dodge inputs. The rules control weapon and dodge timing, HP and the round outcome. Use `MonoBehaviour` components to connect the rules to Unity input, moving parts, raycasts and presentation.
+
+Put starting HP, [damage by location](game-brief.md#first-playtest), weapon timings, fighter spacing, dodge distances and recovery times in shared tuning data such as a `ScriptableObject`. Keep each fighter's current HP and timers separate.
+
+Move the head and torso sideways for a lean and lower them for a duck. Leave the legs exposed during a lean. Allow time to recover from each dodge so the opponent can punish a bad guess.
+
+| Phase | What happens |
+| --- | --- |
+| Raise | Begin raising the pistol on the fire press. Aim can still follow the opponent. |
+| Commit | Save the shot direction and give the dodge cue. The camera can still turn freely. |
+| Fire | Apply both fighters' poses for this tick, then trace a ray along the saved direction. Ignore the shooter's own colliders. Pass the first hit location or a miss back to the rules. Apply damage once per hit. |
+| Recover | Prevent another shot until recovery ends, even after a miss. A well-timed dodge should leave enough time to aim and return fire. |
+
+### 4. Connect the controls and shoot a stationary opponent
+
+Use the project-wide [Input System actions](../Assets/InputSystem_Actions.inputactions). Read mouse aim from `Player/Look` and left click from `Player/Attack`. Use the horizontal component of `Player/Move` for A/D leans and its negative vertical component for S to duck. Keep both fighters' feet on their marks.
+
+Buffer fire presses between ticks so a quick click starts exactly one shot. In Play mode, aim at the torso and press fire. Move the mouse between Commit and Fire. Verify that the camera turns and the shot still hits the torso. Repeat with the target leaning and check that the same shot can miss while a leg remains exposed.
+
+### 5. Test the combat rules
+
+Add a test for every combat rule you change. Run each case for both fighters, starting at 100 HP. Supply known inputs and hit results, then advance the rules one tick at a time without a camera or animation.
+
+| Case | Expected result |
+| --- | --- |
+| One torso hit | 65 HP remain. |
+| One gun-arm or guard-arm hit | The gun arm leaves 82 HP. The guard arm leaves 85 HP. |
+| Two head hits | The first leaves 45 HP. The second ends the round. |
+| Head, torso, then leg | The first two leave 10 HP. The leg hit ends the round. |
+| Aim changes during Raise and again after Commit | Only the change before commitment affects the shot. |
+| A miss followed by another fire press during recovery | HP stays unchanged and no second shot fires during recovery. |
+
+The [combat tests](../Assets/Tests/DuelChecks.cs) use the Unity Test Framework. Run `unity test . --mode EditMode` with the project closed or `unity command test run --mode editor --wait` against the running Editor outside Play mode.
+
+For the [bot aim regression check](../tools/check-bot-aim.cs), open SampleScene and enter Play mode. Run `unity command script eval --file tools/check-bot-aim.cs` from the project root. This restarts the round. The same duck should produce the same shot direction and hit with or without frames drawn between combat ticks. The [balance harness](../tools/duel-harness.cs) runs only combat ticks, so it cannot detect this regression.
+
+### 6. Give the bot one habit
+
+Have the bot track the player, raise its pistol and commit through the same inputs as the player. Give it one recognizable response with occasional variation. For example, it usually ducks when the player's pistol rises. Keep that tendency across rematches so players can learn it.
+
+Try leaning early enough for the bot to follow, then leaning just after commitment. Check that the late lean can save you and that predicting the bot's duck gives you a better shot.
+
+### 7. Make the timing readable
+
+Drive the pistol animation, recoil, muzzle glint and sound from combat events. Pair the glint with a distinct sound at commitment. Give hits and misses their own visible and audible responses. Aim for feedback within 100 ms of each event and consistent frame timing.
+
+Check that a player can tell when tracking ends, which body part was hit and when the shooter is ready again. Tune the cue, commitment time, dodge timing and recovery together. Save the chosen values in the tuning data after leaving Play mode.
+
+### 8. Finish the round and rematch
+
+Start both fighters at 100 HP. Block shots until the last lamp goes out. Let hits and misses flow straight into recovery. When a fighter runs out of HP, stop combat, show the result and offer an immediate rematch.
+
+Win once and lose once. Rematch from each result without leaving Play mode. Verify that HP, poses, timers and pending inputs reset, the countdown runs once and the rematch click doesn't fire the pistol.
+
+### 9. Build and playtest on Windows
+
+Save the scene and prefab and review the Git diff, including the assets' `.meta` files. Include the arena in [File → Build Profiles](https://docs.unity.com/en-us/engine/6000.3/manual/building-and-publishing/build-settings/build-profiles-reference) and run the Windows build outside the Editor. Before sharing it, verify that a clean clone with LFS can open the scene and produce a working build.
+
+Record round lengths and count unprompted rematches. Use the [six playtest questions](game-brief.md#what-to-watch-for) to check whether players can explain misses, counterattack, choose targets and learn the bot's habit. If waiting or firing as fast as possible wins consistently, revisit timing before adding equipment.
+
+## GitHub Actions
+
+The [Unity workflow](../.github/workflows/unity.yml) runs on pull requests and pushes to `main`, except for changes only to `docs/` or Markdown files. A Linux job checks C# formatting first. It needs no Unity license. If it passes and the change touches more than `tools/`, a Windows runner reads the Editor version from [ProjectVersion.txt](../ProjectSettings/ProjectVersion.txt), compiles the project with the analyzers, runs the EditMode suite, then builds the Windows x64 player. The run publishes the test XML when available and the complete player folder on success. Extract the archive before launching `Halfstep.exe`.
+
+Before the first run, add `UNITY_LICENSE_SERIAL` in **Settings → Secrets and variables → Actions → Repository secrets**. Use a serial that supports unattended [Unity CLI activation](https://github.com/Unity-Technologies/setup-unity-cli#licensing). The workflow returns the seat after the build or a failed test. [GitHub withholds repository secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) from fork pull requests, so those runs cannot activate Unity.
+
+To reproduce the Windows checks locally, close the project first and run these commands from the repository root with a licensed Editor and Unity CLI installed. Setting `CI` turns analyzer warnings into errors, as in the workflow.
+
+```powershell
+$env:CI = 'true'
+unity test . --mode EditMode --output test-results.xml --timeout 2400
+unity build . --target StandaloneWindows64 --output Builds/Windows/Halfstep.exe --timeout 1200
+```
+
+## Formatting and analyzers
+
+[.editorconfig](../.editorconfig) sets the C# formatting and code style. [Directory.Build.props](../Directory.Build.props) adds the .NET 10 recommended analyzers and [Microsoft.Unity.Analyzers](https://github.com/microsoft/Microsoft.Unity.Analyzers) to every project assembly. Unity 7 only imports that file because [ProjectSettings/enableDirectoryBuild.config](../ProjectSettings/enableDirectoryBuild.config) exists. Keep that one-byte file. Registry packages such as URP and Cinemachine aren't analyzed.
+
+- **In the Editor**, analyzer findings appear as console warnings. When the `CI` environment variable is `true`, as on GitHub Actions, they become errors and fail the compile.
+- **NuGet.** The Unity analyzers come from nuget.org as a private build dependency, so a first compile needs network access. Change their version only in `Directory.Build.props`.
+- **Formatting.** Check before pushing, from the repository root. Any .NET 10 SDK works, including the one bundled with the Editor at `<Editor>/Data/DotNetSdk/dotnet.exe`. Drop `--verify-no-changes` to fix the files instead. Keep the two folders as separate commands: one `--include Assets tools` run at the root reports 0 files checked.
+
+  ```powershell
+  dotnet format whitespace Assets --folder --verify-no-changes
+  dotnet format whitespace tools --folder --verify-no-changes
+  ```
+
+- **Two intentional exceptions.** `Tuning` in [DuelRules.cs](../Assets/Combat/DuelRules.cs) and the balance settings in [Duel.cs](../Assets/Duel.cs) stay public fields, under a narrow `#pragma warning disable CA1051`. The scene stores them by these names, and the [duel harness](../tools/duel-harness.cs) overrides them by name. Every other serialized field is private or internal with `[SerializeField]`. Don't add blanket suppressions. Fix the code, or scope a `#pragma` to the lines that need it and say why.
+- **Package warnings.** Cinemachine reports CS8765, and Cinemachine and URP report UAC1001. These come from package code, which we don't edit, and don't fail CI.

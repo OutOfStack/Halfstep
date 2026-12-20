@@ -95,4 +95,4 @@ Start with one bot, one pistol, a bare platform and a rematch button. Tune hit d
 
 **Would you immediately fight the same robot again, even if winning paid nothing?**
 
-The [game brief](../README.md) records the current decisions. Everything in this pitch is a candidate for playtesting.
+The [game brief](game-brief.md) records the current decisions. Everything in this pitch is a candidate for playtesting.
