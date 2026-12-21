@@ -1,32 +1,25 @@
 # Halfstep
 
-Halfstep is a first-person pistol duel for Windows. Face a bot across a six-meter platform, watch for the glint of its pistol and time your dodge. One click starts a rematch.
+Halfstep is a first-person pistol duel for Windows. The offline prototype is playable against a bot in first-to-three matches.
 
 ## Current build
 
-The first offline duel is playable. It has one arena, one pistol, location-based damage and a bot that can anticipate repeated dodges. The fighters and arena use placeholder art. Shot timing, dodge balance and movement smoothing are still in playtesting.
-
-Multiplayer, customization and armor are planned for later. The current build uses leans and ducks. Sidesteps are still a [proposal](docs/proposals.md#p15--replace-the-returning-lean-with-a-sidestep).
+- **Playable today** — One arena, one pistol, free sideways movement, ducking, shields and location-based damage. Matches support instant rematches.
+- **In playtesting** — Movement speed, shot timing, the aiming cue, bot memory and the once-per-match stim. The [playtest log](docs/proposals.md#status) tracks decisions and results.
+- **Limitations** — The fighters and arena use placeholder art. Private online duels are planned for a later build.
 
 ## Play
 
-**Windows build** — Download the Windows artifact from a successful [Unity workflow run](https://github.com/OutOfStack/Halfstep/actions/workflows/unity.yml), extract the whole archive and launch `Halfstep.exe`. Keep the data folder and runtime libraries beside it.
+**Windows** — If you have a build, run `Halfstep.exe` from the extracted folder. To build from source, follow the [Windows setup guide](docs/development.md#build-and-run-on-windows).
 
-**Unity Editor** — Open the repository root in Unity `7000.0.0b2`, open [SampleScene](Assets/Scenes/SampleScene.unity) and press **Play**. Wait for all three amber lights to go out.
+**Unity Editor** — Open the repository in Unity `7000.0.0b2`, open [SampleScene](Assets/Scenes/SampleScene.unity) and press **Play**.
 
-| Control | Action |
-| --- | --- |
-| Mouse | Aim |
-| Left click | Raise the pistol and fire |
-| A / D | Lean left or right |
-| S | Duck |
-| Esc | Pause or resume |
-| Left click while paused or after a round | Resume or rematch |
+[Controls and HUD](docs/game-brief.md#controls-and-hud) · [Duel rules](docs/game-brief.md#how-a-duel-works) · [Playtest questions](docs/game-brief.md#what-to-watch-for)
 
-Keep aiming while the pistol rises. When the amber marker appears, the shot direction is locked. You can still look around until the shot fires.
+## Development
 
-## Project guides
+The project uses Unity 7 beta, URP, .NET 10 and C# 14. See the [development guide](docs/development.md) for setup, tests and builds. With the prerequisites installed, run `make setup` once and `make build run` to rebuild and play the latest code.
 
-- [Game brief](docs/game-brief.md) covers the design, combat rules and playtest questions.
-- [Development guide](docs/development.md) covers setup, tests and Windows builds.
-- [Gameplay review log](docs/proposals.md) tracks experiments, results and open decisions.
+## License
+
+Halfstep's source code, including C# files under `Assets/`, is licensed under MIT. OutOfStack reserves all rights it holds in the game assets, including scenes, prefabs, materials and artwork. See [LICENSE](LICENSE) for the full terms.

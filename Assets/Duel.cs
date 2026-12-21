@@ -25,6 +25,8 @@ public sealed class Duel : MonoBehaviour
     public float leanDistance = .47f;
     [Header("Bot")]
     [SerializeField] Vector2 thinkTime = new(.45f, 1.15f);
+    [Tooltip("How long the bot holds A/D as a fraction of the center-to-edge travel time.")]
+    [SerializeField] Vector2 strafeDuration = new(.5f, 1f);
     [Tooltip("Seconds from the player's commit glint to the bot's dodge, min to max (P08).")]
     public Vector2 reaction = new(.2f, .3f);
     [Tooltip("Share of shots the bot dodges on the raise instead of waiting for the glint. 1 is the original bot.")]
@@ -32,10 +34,10 @@ public sealed class Duel : MonoBehaviour
     [Tooltip("Seconds from the start of the player's raise to a guessed dodge.")]
     [SerializeField] float guessTime = .32f;
     [Range(0, 1)] public float duckChance = .68f;
-    [Tooltip("P03: after being hit while ducking, the bot favors leaning for this many dodges. 0 turns it off.")]
-    public int leanAfterHit = 1;
     [Tooltip("P10: once the player repeats a dodge this many times, the bot aims its next shot where that dodge puts their head. 0 turns it off.")]
     public int readAfter = 2;
+    [Tooltip("P20: in free movement, once the player answers the same situation (where they stand plus their previous answer) the same way this many times, the bot aims for that answer: a lead or a duck. Replaces P10 in free movement. 0 turns it off.")]
+    public int moveReadAfter = 2;
 #pragma warning restore CA1051
 
     public DuelFighter Player => player;
@@ -44,17 +46,23 @@ public sealed class Duel : MonoBehaviour
     public bool Paused { get; private set; }
     public int Lights { get; private set; }
     public float RoundTime { get; private set; }
+    public float MatchTime { get; private set; }
 
-    InputAction look, attack, move, cancel;
+    InputAction look, attack, move, cancel, toggleFootwork, toggleShield, guard, stim;
     DuelAudio sound;
     DuelHud hud;
     HitZone[] playerZones, botZones;
     Command input;
     Vector2 angles, previousMove;
     float botShoot, botDodge, botHeight;
-    bool botGuess;
-    int favorLean, playerDodge, repeats, botRead;
-    Vector3 eyeRest, playerEyeAtTick, botEyeAtTick;
+    float botMove, botMoveLeft;
+    bool botGuess, guardNext;
+    int playerDodge, repeats, edgeResponse;
+    readonly MoveRead moves = new();
+    Vector3? predictedTarget;
+    Vector3 center, eyeRest, playerEyeAtTick, botEyeAtTick;
+    float playerStepAtLock, botStepAtLock;
+    readonly Transform[] lanes = new Transform[3];
     float playerRaise, botRaise, playerKick, botKick;
     GameObject playerFlash, botFlash;
     System.Func<bool, Aim, Part> trace;
@@ -64,7 +72,7 @@ public sealed class Duel : MonoBehaviour
     readonly Vector3[] shotEnd = new Vector3[2];
     readonly bool[] shotDodged = new bool[2];
     readonly float[] tracerUntil = new float[2];
-    readonly record struct FighterPose(float Lean, float Duck, float Raise, float Kick);
+    readonly record struct FighterPose(float Step, float Lean, float Duck, float Raise, float Kick, float Guard, float Stim);
     (FighterPose Player, FighterPose Bot) previousPose, currentPose;
     float snapTime;
 
@@ -74,8 +82,15 @@ public sealed class Duel : MonoBehaviour
         attack = InputSystem.actions.FindAction("Player/Attack", true);
         move = InputSystem.actions.FindAction("Player/Move", true);
         cancel = InputSystem.actions.FindAction("UI/Cancel", true);
+        toggleFootwork = InputSystem.actions.FindAction("Player/ToggleFootwork", true);
+        toggleShield = InputSystem.actions.FindAction("Player/ToggleShield", true);
+        guard = InputSystem.actions.FindAction("Player/Guard", true);
+        stim = InputSystem.actions.FindAction("Player/Interact", true);
+        center = player.transform.position;
         sound = GetComponent<DuelAudio>();
         hud = GetComponent<DuelHud>();
+        player.CreateEquipment(dark, lit);
+        bot.CreateEquipment(dark, lit);
         playerZones = player.GetComponentsInChildren<HitZone>();
         botZones = bot.GetComponentsInChildren<HitZone>();
         view.transform.SetParent(player.Eye, false);
@@ -84,6 +99,14 @@ public sealed class Duel : MonoBehaviour
         playerFlash = Glint(player.muzzle, .018f);
         playerFlash.transform.localPosition = Vector3.up * .047f;
         botFlash = Glint(bot.muzzle, .085f);
+        for (int i = 0; i < lanes.Length; i++)
+        {
+            var mark = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            mark.name = "Step mark";
+            Destroy(mark.GetComponent<Collider>());
+            mark.GetComponent<Renderer>().sharedMaterial = lit;
+            lanes[i] = mark.transform;
+        }
         for (int i = 0; i < 2; i++)
         {
             tracers[i] = new GameObject("Shot tracer").AddComponent<LineRenderer>();
@@ -121,15 +144,39 @@ public sealed class Duel : MonoBehaviour
         if (active) AimCamera();
     }
 
+    // P20: the bot's read of free movement lasts across rematches, like a person learning an opponent.
+    // Switching movement or shield mode starts it fresh.
+    public void ForgetPlayer() => moves.Reset();
+
     public void Restart()
     {
         Rules.Reset();
+        MatchTime = 0;
+        playerDodge = repeats = edgeResponse = 0;
+        PrepareRound();
+    }
+
+    public void NextRound()
+    {
+        if (Rules.NextRound()) PrepareRound();
+    }
+
+    void PrepareRound()
+    {
         RoundTime = playerRaise = botRaise = playerKick = botKick = 0;
         botDodge = float.PositiveInfinity;
-        favorLean = playerDodge = repeats = 0;
+        botMove = botMoveLeft = 0;
+        guardNext = false;
+        playerStepAtLock = botStepAtLock = 0;
+        previousMove = default;
         tracerUntil[0] = tracerUntil[1] = 0;
         NextTarget();
-        bot.transform.position = player.transform.position + Vector3.forward * spacing;
+        for (int i = 0; i < lanes.Length; i++)
+        {
+            lanes[i].gameObject.SetActive(tuning.footwork == Footwork.Steps);
+            lanes[i].position = center + new Vector3((i - 1) * leanDistance, .006f, spacing - .4f);
+            lanes[i].localScale = new Vector3(leanDistance * .55f, .01f, .045f);
+        }
         angles = Vector2.zero; // Level with the rival's eyes, so the default aim beats no dodge (P07).
         Pose();
         Snapshot();
@@ -159,9 +206,27 @@ public sealed class Duel : MonoBehaviour
             sparks[i].SetActive(false);
         }
         bool click = attack.WasPressedThisFrame();
+        bool switchSteps = toggleFootwork.WasPressedThisFrame();
+        bool switchShield = toggleShield.WasPressedThisFrame();
+        if (switchSteps || switchShield)
+        {
+            if (switchSteps)
+                tuning.footwork = tuning.footwork switch
+                {
+                    Footwork.Strafe => Footwork.Steps,
+                    Footwork.Steps => Footwork.Leans,
+                    _ => Footwork.Strafe
+                };
+            if (switchShield) tuning.shields = !tuning.shields;
+            ForgetPlayer();
+            Restart();
+            return;
+        }
         if (Rules.Finished)
         {
-            if (click) Restart();
+            if (!click) return;
+            if (Rules.MatchFinished) Restart();
+            else NextRound();
             return;
         }
         if (cancel.WasPressedThisFrame() || (Paused && click))
@@ -180,9 +245,12 @@ public sealed class Duel : MonoBehaviour
             player.Hold(Quaternion.LookRotation(new Vector3(shot.X, shot.Y, shot.Z)));
         }
         input.Fire |= click;
+        input.Stim |= stim.WasPressedThisFrame();
+        input.Guard = guard.IsPressed();
         var movement = move.ReadValue<Vector2>();
+        input.Move = movement.x;
         if (movement.y < 0 && previousMove.y >= 0) input.Dodge = 2;
-        else if (movement.x * previousMove.x <= 0 && movement.x != 0)
+        else if (tuning.footwork != Footwork.Strafe && movement.x * previousMove.x <= 0 && movement.x != 0)
             input.Dodge = movement.x > 0 ? 1 : -1;
         previousMove = movement;
     }
@@ -196,34 +264,72 @@ public sealed class Duel : MonoBehaviour
     {
         botShoot = Random.Range(thinkTime.x, thinkTime.y);
         botHeight = Random.value < .4f ? 0 : .36f;
-        botRead = 0;
+        predictedTarget = null;
     }
+
+    public bool ShouldInject(Fighter fighter, Fighter rival) =>
+        rival.Fired && fighter.CanInject && tuning.stimHealth > 0 && fighter.HP <= tuning.hp - tuning.stimHealth;
 
     Command BotInput(float dt)
     {
-        var target = playerEyeAtTick - Vector3.up * botHeight;
-        // P10: aim where the player's repeated dodge puts their head.
-        var rest = player.transform.position + eyeRest;
-        if (botRead == 2) target = rest - Vector3.up * duckDistance;
-        else if (botRead != 0) target = rest + player.transform.right * (botRead * leanDistance);
-        var d = (target - botEyeAtTick).normalized;
-        var command = new Command { Aim = new Aim(d.x, d.y, d.z) };
-        if (Rules.Bot.Phase == Phase.Ready && (botShoot -= dt) <= 0)
+        var command = new Command();
+        var p = Rules.Player;
+        var b = Rules.Bot;
+        if (ShouldInject(b, p))
+        {
+            botDodge = float.PositiveInfinity;
+            botMoveLeft = 0;
+            return new Command { Stim = true };
+        }
+        command.Guard = tuning.shields && guardNext && b.CanGuard && p.Phase is Phase.Raise or Phase.Commit;
+        if (command.Guard) botDodge = float.PositiveInfinity;
+        if (!command.Guard && b.Guard == 0 && b.Phase == Phase.Ready && (botShoot -= dt) <= 0)
         {
             command.Fire = true;
-            if (readAfter > 0 && repeats >= readAfter)
+            int prediction = 0;
+            if (p.Lane != 0 && edgeResponse != 0 && readAfter > 0)
+                prediction = edgeResponse == 2 ? 2 : -p.Lane;
+            else if (readAfter > 0 && repeats >= readAfter && tuning.footwork != Footwork.Strafe)
             {
-                botRead = playerDodge;
+                prediction = playerDodge;
                 repeats = 0;
             }
+            if (prediction != 0)
+            {
+                float offset = tuning.footwork == Footwork.Strafe ? p.Step : p.Lane;
+                var rest = center + eyeRest + Vector3.right * (offset * leanDistance);
+                predictedTarget = prediction == 2 ? rest - Vector3.up * duckDistance :
+                    rest + Vector3.right * (prediction * leanDistance);
+            }
         }
+        // Use the last combat tick, never the interpolated root from the rendered frame.
+        var target = predictedTarget ?? playerEyeAtTick - Vector3.up * botHeight;
+        // P20: in free movement, aim for the answer the player keeps giving in this situation.
+        if (predictedTarget == null && tuning.footwork == Footwork.Strafe)
+        {
+            var (step, duck) = moves.Predict(p.Step, moveReadAfter);
+            target = duck ? center + eyeRest + Vector3.right * (step * leanDistance) - Vector3.up * duckDistance
+                : target + Vector3.right * ((step - p.Step) * leanDistance);
+        }
+        var d = (target - botEyeAtTick).normalized;
+        command.Aim = new Aim(d.x, d.y, d.z);
         if ((botDodge -= dt) <= 0)
         {
-            // P03: right after a hit while ducking, the habit flips to leaning.
-            bool lean = favorLean > 0;
-            if (lean) favorLean--;
-            command.Dodge = Random.value < (lean ? 1 - duckChance : duckChance) ? 2 : (Random.value < .5f ? -1 : 1);
+            command.Dodge = Random.value < duckChance ? 2 : (Random.value < .5f ? -1 : 1);
+            if (tuning.footwork == Footwork.Strafe && command.Dodge != 2)
+            {
+                // Leave enough room to evade, then release the same movement input the player uses.
+                botMove = Mathf.Abs(b.Step) > .5f ? -Mathf.Sign(b.Step) : command.Dodge;
+                botMoveLeft = tuning.strafeTime * Random.Range(strafeDuration.x, strafeDuration.y);
+                command.Dodge = 0;
+            }
+            else if (b.AtBoundary(command.Dodge)) command.Dodge = -command.Dodge;
             botDodge = float.PositiveInfinity;
+        }
+        if (botMoveLeft > 0)
+        {
+            command.Move = botMove;
+            botMoveLeft -= dt;
         }
         return command;
     }
@@ -232,25 +338,27 @@ public sealed class Duel : MonoBehaviour
     {
         if (Paused || Rules.Finished) return;
         float dt = Time.fixedDeltaTime;
+        MatchTime += dt;
         var p = Rules.Player;
         var b = Rules.Bot;
         var prevP = p.Phase;
         var prevB = b.Phase;
         bool waiting = Rules.Countdown > 0;
         bool couldDodge = p.CanDodge;
+        int fromLane = p.Lane;
+        if (!waiting && p.AtBoundary(input.Dodge)) hud.Edge();
         Rules.Tick(dt, input, waiting ? default : BotInput(dt), trace);
-        if (couldDodge && !p.CanDodge)
+        if (p.Phase == Phase.Commit && prevP != Phase.Commit) botStepAtLock = b.Step;
+        if (b.Phase == Phase.Commit && prevB != Phase.Commit) playerStepAtLock = p.Step;
+        if (couldDodge && !p.CanDodge && p.Guard == 0 && p.Phase != Phase.Inject)
         {
-            int kind = p.Duck > 0 ? 2 : (int)Mathf.Sign(p.Lean);
+            int kind = input.Dodge;
+            if (fromLane != 0) edgeResponse = kind;
             repeats = kind == playerDodge ? repeats + 1 : 1;
             playerDodge = kind;
         }
-        if (p.Hit != Part.Miss)
-        {
-            if (b.Duck > 0) favorLean = leanAfterHit;
-            else if (b.Lean != 0) favorLean = 0;
-        }
-        input.Fire = false;
+        if (p.Fired) guardNext = p.Hit == Part.Torso || (p.Hit == Part.Head && b.Duck > 0);
+        input.Fire = input.Stim = false;
         input.Dodge = 0;
         if (waiting)
         {
@@ -267,7 +375,11 @@ public sealed class Duel : MonoBehaviour
         }
         if (p.Phase == Phase.Commit && prevP != Phase.Commit && !botGuess)
             botDodge = Random.Range(reaction.x, reaction.y);
-        if (b.Fired) NextTarget();
+        if (b.Fired)
+        {
+            if (tuning.footwork == Footwork.Strafe) moves.Record(playerStepAtLock, p.Step, p.Duck > 0);
+            NextTarget();
+        }
         Present(p, prevP, true, ref playerRaise, ref playerKick, playerFlash);
         Present(b, prevB, false, ref botRaise, ref botKick, botFlash);
         Pose();
@@ -294,7 +406,7 @@ public sealed class Duel : MonoBehaviour
         if (locked && last != Phase.Commit) sound.Commit(local);
         if (fighter.Fired)
         {
-            sound.Fire(local, fighter.Hit != Part.Miss);
+            sound.Fire(local, fighter.Hit);
             int i = local ? 0 : 1;
             hud.Result(local, fighter.Hit, shotDodged[i]);
             tracers[i].SetPosition(0, (local ? player : bot).muzzle.position);
@@ -312,16 +424,37 @@ public sealed class Duel : MonoBehaviour
 
     void Pose()
     {
+        Place(player, Rules.Player.Step);
+        Place(bot, Rules.Bot.Step);
         player.Pose(Rules.Player.Lean, Rules.Player.Duck, playerRaise, playerKick, leanDistance, duckDistance);
         bot.Pose(Rules.Bot.Lean, Rules.Bot.Duck, botRaise, botKick, leanDistance, duckDistance);
+        player.Guard(Rules.Player.Guard);
+        bot.Guard(Rules.Bot.Guard);
+        player.Inject(Rules.Player.StimProgress);
+        bot.Inject(Rules.Bot.StimProgress);
+        bot.AimAt(Rules.Bot.Direction, botRaise);
+    }
+
+    void Place(DuelFighter fighter, float step) =>
+        fighter.transform.position = center + (fighter == player ? Vector3.zero : Vector3.forward * spacing)
+            + fighter.transform.right * (step * leanDistance);
+
+    public Vector2 RivalAim
+    {
+        get
+        {
+            var dir = Rules.Bot.Direction;
+            var point = botEyeAtTick + new Vector3(dir.X, dir.Y, dir.Z) * ((center.z - botEyeAtTick.z) / dir.Z);
+            return new Vector2((point.x - center.x) / leanDistance, center.y + eyeRest.y - point.y);
+        }
     }
 
     // P14: remember the pose at each tick, so frames between ticks can blend the last two.
     void Snapshot()
     {
         previousPose = currentPose;
-        currentPose.Player = new(Rules.Player.Lean, Rules.Player.Duck, playerRaise, playerKick);
-        currentPose.Bot = new(Rules.Bot.Lean, Rules.Bot.Duck, botRaise, botKick);
+        currentPose.Player = new(Rules.Player.Step, Rules.Player.Lean, Rules.Player.Duck, playerRaise, playerKick, Rules.Player.Guard, Rules.Player.StimProgress);
+        currentPose.Bot = new(Rules.Bot.Step, Rules.Bot.Lean, Rules.Bot.Duck, botRaise, botKick, Rules.Bot.Guard, Rules.Bot.StimProgress);
         playerEyeAtTick = player.Eye.position;
         botEyeAtTick = bot.Eye.position;
         snapTime = Time.time;
@@ -333,11 +466,17 @@ public sealed class Duel : MonoBehaviour
         float t = Mathf.Clamp01((Time.time - snapTime) / Time.fixedDeltaTime);
         Blend(player, previousPose.Player, currentPose.Player);
         Blend(bot, previousPose.Bot, currentPose.Bot);
+        bot.AimAt(Rules.Bot.Direction, Mathf.Lerp(previousPose.Bot.Raise, currentPose.Bot.Raise, t));
 
-        void Blend(DuelFighter fighter, FighterPose from, FighterPose to) =>
+        void Blend(DuelFighter fighter, FighterPose from, FighterPose to)
+        {
+            Place(fighter, Mathf.Lerp(from.Step, to.Step, t));
             fighter.Pose(Mathf.Lerp(from.Lean, to.Lean, t), Mathf.Lerp(from.Duck, to.Duck, t),
                 Mathf.Lerp(from.Raise, to.Raise, t), Mathf.Lerp(from.Kick, to.Kick, t),
                 leanDistance, duckDistance);
+            fighter.Guard(Mathf.Lerp(from.Guard, to.Guard, t));
+            fighter.Inject(Mathf.Lerp(from.Stim, to.Stim, t));
+        }
     }
 
     Part Trace(bool local, Aim direction)
@@ -350,7 +489,8 @@ public sealed class Duel : MonoBehaviour
         Part result = Part.Miss;
         foreach (var zone in local ? botZones : playerZones)
         {
-            if (zone.GetComponent<Collider>().Raycast(ray, out var hit, nearest))
+            var collider = zone.GetComponent<Collider>();
+            if (collider.enabled && collider.Raycast(ray, out var hit, nearest))
             {
                 nearest = hit.distance;
                 result = zone.part;
@@ -365,12 +505,13 @@ public sealed class Duel : MonoBehaviour
     // A miss counts as dodged only if the target, standing still, would have been hit.
     bool HitsStandingTarget(bool local, Ray ray)
     {
+        Place(local ? bot : player, local ? botStepAtLock : playerStepAtLock);
         if (local) bot.Pose(0, 0, botRaise, botKick, leanDistance, duckDistance);
         else player.Pose(0, 0, playerRaise, playerKick, leanDistance, duckDistance);
         Physics.SyncTransforms();
         bool hit = false;
         foreach (var zone in local ? botZones : playerZones)
-            hit |= zone.GetComponent<Collider>().Raycast(ray, out _, 100);
+            if (zone.part != Part.Shield) hit |= zone.GetComponent<Collider>().Raycast(ray, out _, 100);
         Pose();
         Physics.SyncTransforms();
         return hit;

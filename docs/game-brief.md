@@ -11,27 +11,56 @@ Three amber lights go out. Across the platform, a duelist in a battered leather 
 ## What we've decided
 
 - **Combat.** Aim freely in first person. Both fighters visibly commit to a shot before it fires. Weapons have believable weight and recoil. Dodges are a little faster and wider than life, with enough recovery time to punish a bad guess.
-- **Rounds.** One countdown starts a continuous duel. A well-timed dodge gives you a chance to shoot back before your opponent recovers. Several hits decide the round, even with precise aim.
+- **Matches.** First to three round wins. Show the score and replay draws at the same score. Each round starts with full health and one countdown. A well-timed dodge gives you a chance to shoot back before your opponent recovers.
+- **Movement.** Hold A or D to move freely along the line. Release to stop anywhere. Duck in place or raise the off-hand shield. Smooth movement between combat ticks while resolving hits at the exact combat pose.
+- **Aiming and feedback.** Start at eye level. Keep the crosshair centered and mark the committed shot separately. A full dodge should clear the center line above the hips. Show tracers, impacts and hit labels. Show the rival's horizontal aim and leave the height uncertain.
+- **Bot.** React to the commitment glint with occasional early guesses. Punish predictable dodges. The timing and how long the bot remembers remain open.
 - **Characters.** Pick a base fighter, then customize weapons, clothing, armor and mechanical parts. A different fighter should still be recognizable after changing gear.
 - **World.** A gritty industrial tournament connects different realities. A tactical officer, a gunslinger and a humanoid mech can share the same arena. Scuffed metal, worn fabric, practical lighting and visible repairs tie them together. Aim for realistic 3D proportions and materials.
 - **Development.** Use Unity with C# and start with free assets. Build an offline duel against a bot first. Private online 1v1 is the next multiplayer goal.
 
+## Controls and HUD
+
+The current prototype starts with free movement and shields on. Wait for the three amber lights to go out. **F** and **G** each start a new match and clear the bot's memory.
+
+| Control | Action |
+| --- | --- |
+| Mouse | Aim |
+| Left click | Raise the pistol and fire |
+| A / D | Hold to move left or right. Release to stop. In step or lean mode, tap once per move. |
+| S | Duck and stand up in the same position |
+| F | Cycle through free movement → three positions → leans |
+| G | Toggle shields |
+| Hold right mouse | Raise the shield when enabled. Release to lower it. |
+| E | Use your one stim injector for the match |
+| Esc | Pause or resume |
+| Left click while paused | Resume |
+| Left click after a round | Continue, replay a draw or start a rematch after the final score |
+
+**Your shot.** Keep aiming while the pistol rises. When the cross turns amber, the shot direction locks. You can still look around. Moving or ducking carries the shot with you. In the P11 trial, a small diamond marks where you aimed at lock, and a line connects it to the amber cross where the shot is headed.
+
+**Rival aim.** In free movement, the white tick on the bottom bar shows your position. The amber mark above it shows where the rival is aiming along the line. The rival remembers how you answer from each spot, across rematches. Repeat the same move or duck there and it starts aiming for it. **Rival aim** appears as the rival raises the pistol and turns amber when the direction locks. Height stays uncertain. If the mark leads your movement, try reversing at the lock.
+
+**Shield.** Hold the right mouse button as the rival's pistol rises. A fully raised shield covers your chest and leaves your head and legs exposed. Lower it before firing or dodging. It takes two seconds to recharge.
+
+**Stim trial.** Each fighter has one charge per match. Tap **E** when wounded, with the pistol ready, shield down and dodge recovery finished. You regain up to 20 HP over one second. You can aim and take damage during that second, but you can't move, fire or guard. Watch the charges beside both health bars. A new round restores health. A new match also restores the charges.
+
 ## How a duel works
 
-Both fighters face each other at a fixed distance. Watch the opponent's shoulders and muzzle. Lean too early and they can follow you. Wait too long and the shot lands.
+Both fighters face each other across the platform. Moving sideways changes where you stand until you move again. Duck to lower your head in place or raise the off-hand shield to cover your chest. You have to lower it before you can move or shoot. Watch the opponent's shoulders and muzzle. Move too early and they can follow you. Wait too long and the shot lands.
 
 Every shot follows the same sequence for the player and the bot.
 
 1. **Raise.** The pistol starts to rise as soon as you press fire. You can still track your opponent.
 2. **Commit.** The barrel settles and a distinct sound and muzzle glint tell your opponent it's time to dodge. You can still look around, but the shot's direction is fixed.
-3. **Fire.** The shot hits the first body part in its path at that instant. A lean can move your head and torso clear while leaving your legs exposed.
+3. **Fire.** The shot hits the first shield or body part in its path at that instant. A raised shield leaves the head and legs exposed.
 4. **Recover.** A miss leaves an opening. A fighter who read the shot correctly should have time to aim and fire back before the shooter recovers.
 
 **Learn the other fighter.** Last round, the bot ducked twice as your pistol came up. This time you aim where its head will be if it ducks again.
 
 ## First playtest
 
-Use one bare platform, two copies of the same simple humanoid fighter, one pistol type and an instant rematch. Try a six-meter gap, then adjust until the opponent's hands and feet are easy to read. Aim with the mouse, left click to fire, lean with A/D and duck with S.
+Use one bare platform, two copies of the same simple humanoid fighter, one pistol type and an instant rematch. Try a six-meter gap, then adjust until the opponent's hands and feet are easy to read. Aim with the mouse, left click to fire, move with A/D, duck with S and hold right mouse to guard. Fixed steps and returning leans remain available for comparison.
 
 Give the bot one recognizable dodge habit with occasional variation. Give each commitment, hit and miss a distinct sound and visible cue. Aim for feedback within 100 ms of each event and consistent frame timing.
 
@@ -49,7 +78,9 @@ A head hit and a torso hit leave 10 HP. At that point, a shot at an exposed leg 
 
 ### What to watch for
 
-Record round length and count unprompted rematches. Watch how players adapt over several duels.
+Watch how players adapt as the bot learns their responses during a first-to-three match. Record round and match lengths and count unprompted rematches separately from clicks to continue a match.
+
+The [P16 injector trial](proposals.md#p16--add-a-strategy-layer) gives each fighter one visible charge per match. A one-second injection restores up to 20 HP and prevents moving, firing or guarding. After a headshot, a full dose takes you from 45 to 65 HP, enough to survive another headshot. Watch when players give up a countershot to heal and when they save the charge for another round.
 
 1. Can players explain which movement made a shot miss?
 2. Can they deliberately bait a dodge and punish it, or dodge a shot and fire back in time?
