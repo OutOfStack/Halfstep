@@ -19,6 +19,32 @@ Three amber lights go out. Across the platform, a duelist in a battered leather 
 - **World.** A gritty industrial tournament connects different realities. A tactical officer, a gunslinger and a humanoid mech can share the same arena. Scuffed metal, worn fabric, practical lighting and visible repairs tie them together. Aim for realistic 3D proportions and materials.
 - **Development.** Use Unity with C# and start with free assets. Build an offline duel against a bot first. Private online 1v1 is the next multiplayer goal.
 
+## Controls and HUD
+
+The current prototype starts with free movement and shields on. Wait for the three amber lights to go out. **F** and **G** each start a new match and clear the bot's memory.
+
+| Control | Action |
+| --- | --- |
+| Mouse | Aim |
+| Left click | Raise the pistol and fire |
+| A / D | Hold to move left or right. Release to stop. In step or lean mode, tap once per move. |
+| S | Duck and stand up in the same position |
+| F | Cycle through free movement → three positions → leans |
+| G | Toggle shields |
+| Hold right mouse | Raise the shield when enabled. Release to lower it. |
+| E | Use your one stim injector for the match |
+| Esc | Pause or resume |
+| Left click while paused | Resume |
+| Left click after a round | Continue, replay a draw or start a rematch after the final score |
+
+**Your shot.** Keep aiming while the pistol rises. When the cross turns amber, the shot direction locks. You can still look around. Moving or ducking carries the shot with you. In the P11 trial, a small diamond marks where you aimed at lock, and a line connects it to the amber cross where the shot is headed.
+
+**Rival aim.** In free movement, the white tick on the bottom bar shows your position. The amber mark above it shows where the rival is aiming along the line. The rival remembers how you answer from each spot, across rematches. Repeat the same move or duck there and it starts aiming for it. **Rival aim** appears as the rival raises the pistol and turns amber when the direction locks. Height stays uncertain. If the mark leads your movement, try reversing at the lock.
+
+**Shield.** Hold the right mouse button as the rival's pistol rises. A fully raised shield covers your chest and leaves your head and legs exposed. Lower it before firing or dodging. It takes two seconds to recharge.
+
+**Stim trial.** Each fighter has one charge per match. Tap **E** when wounded, with the pistol ready, shield down and dodge recovery finished. You regain up to 20 HP over one second. You can aim and take damage during that second, but you can't move, fire or guard. Watch the charges beside both health bars. A new round restores health. A new match also restores the charges.
+
 ## How a duel works
 
 Both fighters face each other across the platform. Moving sideways changes where you stand until you move again. Duck to lower your head in place or raise the off-hand shield to cover your chest. You have to lower it before you can move or shoot. Watch the opponent's shoulders and muzzle. Move too early and they can follow you. Wait too long and the shot lands.

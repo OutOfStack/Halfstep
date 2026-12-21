@@ -32,7 +32,7 @@ Updated 2026-12-22. **Accepted** and **Rejected** record owner decisions on the 
 | P08 | Bot reacts to the glint | Accepted | The early guess rate can still change |
 | P09 | Use a 260 ms commitment | Testing | Measure with different strafe speeds |
 | P10 | Make dodge direction matter | Accepted | Repeated dodges are punishable. P20 covers free movement |
-| P11 | Change how dodging affects a committed shot | Not tried | Choose a visual cue, fixed origin or movement lock |
+| P11 | Show how moving affects a committed shot | Testing | A · Diamond at original aim point, line to live amber cross. B and C untried |
 | P12 | Clear the torso sooner during a lean | Rejected | Restored 120 ms leans. Ducks and steps still take 80 ms |
 | P13 | Make a duel last longer | Accepted | First to three with a visible score and draw replays |
 | P14 | Smooth movement between combat ticks | Accepted | Keep hit checks on combat ticks |
@@ -393,6 +393,14 @@ Not asked this time: rematch willingness and round length.
 - **Check.** Do players understand why a shot fired mid-dodge missed? Does the choice change how often they dodge and shoot at the same time?
 
 **Reviews and decisions**
+
+**Claude CLI · 2026-12-22 · Second opinion, summarized by Codex.** From the described rules, try A first. Moving while committed costs accuracy for both fighters. B would let you dodge for free and fire from where you used to be. C would take away movement during the lock. Show the difference between the original and current aim points before changing either rule.
+
+**Codex · 2026-12-22 · A in playtest.** I also chose A. At lock, the HUD remembers where the shot points at the rival's distance. When you move far enough to separate the marks, a diamond stays there and a line leads to the live amber cross. It doesn't follow the rival or predict their dodge. The 260 ms lock, shot origin, movement and bot rules are unchanged.
+
+- **Muted Play mode checks in the local trial.** Standing still and turning alone showed no shift. Strafing, stepping, leaning and ducking separated the marks. Moving back into line hid the diamond. Pausing and firing cleared the cue. In all seven scripted cases, the amber cross agreed with the fired ray to within 1 cm at the rival's distance. The [development guide](development.md) describes the strafe check.
+- **Balance.** Compared with `88d3b5f`, the [harness](../tools/duel-harness.cs) returned identical reports for 14 strategies × 3 movement modes × 50 seeds (1701–1750), or 2,100 rounds with shields on.
+- **Still open.** Aim at the visor, click, then hold D as the cross turns amber. Can you tell which mark predicts the miss before the shot fires? Try ducking at lock on the next shot. The timing and readability need human judgment. B and C remain untried.
 
 ### P12 · Make a lean clear the torso sooner
 

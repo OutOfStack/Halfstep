@@ -4,6 +4,31 @@
 
 Keep the project in one Git repository. The working directory on this PC is `F:\Dev\Halfstep`. A fresh checkout should contain or fetch everything required to build the same duel, including the correct model and the settings that tell Unity how to import it.
 
+## Build and run on Windows
+
+From a fresh clone, run the following commands in PowerShell at the repository root. You need Git LFS, the Unity CLI (`unity`) and a Unity license. A free Personal license works. Sign in and activate it once with `unity auth login`, then `unity license activate --personal --accept-eula`. The first run installs Unity `7000.0.0b2` if it's missing, which takes a while.
+
+If you use [GNU Make](https://www.gnu.org/software/make/), install it with `winget install ezwinports.make`, then run these commands.
+
+```powershell
+make setup   # pull LFS files and install the Editor
+make run     # build the player if it's missing, then start it
+```
+
+Use `make build run` after source changes. The `run` target reuses an existing executable. Run `make` to list the other [shortcuts](../Makefile).
+
+Without Make, use the Unity CLI directly.
+
+```powershell
+git lfs install
+git lfs pull
+unity install 7000.0.0b2 --changeset 60b2a45256de --yes   # version from ProjectSettings/ProjectVersion.txt
+unity build . --target StandaloneWindows64 --output Builds/Windows/Halfstep.exe
+Start-Process Builds/Windows/Halfstep.exe
+```
+
+The player is in `Builds/Windows`. Keep the whole folder together when moving the build. A build can rewrite some files under `Assets/Settings` and `ProjectSettings` when Unity upgrades their format. Review those changes before committing them.
+
 ## What runs where
 
 The [Unity CLI](https://docs.unity.com/en-us/unity-cli/reference/editor-project-commands) manages Editor installations and can ask the Editor to import, test and build in the background. The project still needs a licensed Unity Editor on the machine doing that work. Match the exact beta in `ProjectSettings/ProjectVersion.txt` and check compatibility before changing versions. Use `unity open .` at the project root for visual work.
@@ -112,6 +137,8 @@ For the [bot aim regression check](../tools/check-bot-aim.cs), open SampleScene 
 The [balance harness](../tools/duel-harness.cs) runs only combat ticks. Leave `firstTo` at `null` for single rounds. Set it to 2 or 3 for scored matches and set `matchesPerSession` to control how often the bot forgets the player. The scripted player uses the bot's injection policy. Set `stimHealth` to 0 for the previous baseline.
 
 Both scripts reset the match and bot memory, stop existing audio and mute the duel while running. `DuelAudio` skips playback on a muted source so accelerated shots never enter the mixer. Both scripts check for unexpected playback and restore the previous mute setting. Mute the Game view before entering Play mode and restore it after leaving to cover the time outside the scripts.
+
+The [P11 trial](proposals.md#p11--decide-whether-your-own-dodge-moves-your-committed-shot) has a separate local check. If your checkout includes `tools/check-shot-shift.cs`, run `unity command script eval --file tools/check-shot-shift.cs` in a fresh Play session with free movement. It checks that turning alone leaves the diamond hidden, strafing reveals the original aim point, the shot lines up with the amber cross and the cue clears on fire. It resets the match and bot memory.
 
 ### 6. Give the bot one habit
 
