@@ -16,25 +16,88 @@ The [game brief](game-brief.md) records the design. This file is where we discus
 
 ## Status
 
-Updated 2026-12-20. **Tried** means the change is in the prototype and the owner hasn't adopted or rejected it yet.
+Updated 2026-12-22. **Accepted** and **Rejected** record owner decisions on the specific change named. **Testing** means the decision is still open. **Not tried** means the proposed change itself has yet to be tested. Earlier entries below preserve their original status.
 
-| ID | Proposal | Status | Waiting on |
+**Owner decision · 2026-12-22 · Recorded by Codex.** Apply the previous review's recommendations. Accept P01, P06, P07, P08, P10, P13, P14, P18 and P19 alongside P15 and P17. Reject P03's one-dodge odds flip and P12's faster lean as a balance fix. Keep P09, P16 and P20 open for the three [balance experiments](#balance-experiments). Those measurements preceded the [removal of P03 and P12](#removal-of-p03-and-p12).
+
+| ID | Proposal | Status | Scope |
 | --- | --- | --- | --- |
-| P01 | Keep the crosshair centered | Tried | Owner: adopt or reject |
-| P02 | Shorten the pistol raise | Open, untried | Click logs first (review: need evidence) |
-| P03 | Duck habit to discover | Tried, almost no effect | Owner: reject, or keep under P10 |
-| P04 | Counter opening after a miss | Open, untried | Revised version, after P08 |
-| P05 | Faster recovery | Open, untried | Deferred behind P04 |
-| P06 | Explain hits and near misses | Tried, owner liked it | Owner: adopt |
-| P07 | Dodge clears the center line | Tried | Owner: adopt or reject |
-| P08 | Bot reacts to the glint | Tried | Owner: adopt or reject |
-| P09 | 260 ms commitment | Tried | Owner: adopt or reject |
-| P10 | Dodge direction matters | Tried | Owner: adopt or reject |
-| P11 | Your dodge moves your committed shot | Open | Owner: choose a, b or c |
-| P12 | Lean clears the torso sooner | Tried, check not met | Chest counters won 50/50 at 80, 100 and 120 ms. Revisit P10 before tuning speed again |
-| P13 | Make a duel last longer | Deferred | Owner: when to try |
-| P14 | Smooth movement between ticks | Tried, bot aim fixed and pose refactor verified | Owner to judge movement feel in the Editor and Windows build |
-| P15 | Sidestep and stay in place, plus duck | Proposed, untried | Owner wants the idea recorded for later |
+| P01 | Keep the crosshair centered | Accepted | Separate marker shows the committed shot |
+| P02 | Shorten the pistol raise | Not tried | Log clicks during recovery first |
+| P03 | Flip the bot's dodge preference after a hit | Rejected | Removed. The bot still learns the player's movement |
+| P04 | Give a miss a counterattack window | Not tried | Revisit with P08 active |
+| P05 | Shorten recovery | Not tried | Test separately after P04 |
+| P06 | Explain hits and near misses | Accepted | Keep tracers, impacts and hit labels |
+| P07 | Dodge clears the center line | Accepted | Keep the hit shapes and eye-level starting aim |
+| P08 | Bot reacts to the glint | Accepted | The early guess rate can still change |
+| P09 | Use a 260 ms commitment | Testing | Measure with different strafe speeds |
+| P10 | Make dodge direction matter | Accepted | Repeated dodges are punishable. P20 covers free movement |
+| P11 | Change how dodging affects a committed shot | Not tried | Choose a visual cue, fixed origin or movement lock |
+| P12 | Clear the torso sooner during a lean | Rejected | Restored 120 ms leans. Ducks and steps still take 80 ms |
+| P13 | Make a duel last longer | Accepted | First to three with a visible score and draw replays |
+| P14 | Smooth movement between combat ticks | Accepted | Keep hit checks on combat ticks |
+| P15 | Sidestep, stay in place and duck | Accepted | Keep lateral movement and ducking |
+| P16 | Strategy, match resources and skills | Testing | Test when to spend a stim. Other skills remain deferred |
+| P17 | Off-hand shield | Accepted | On by default. G toggles it |
+| P18 | Move freely along a line | Accepted | Held A/D is the default. Speed is tunable |
+| P19 | Hide the rival's aim height | Accepted | Keep lateral information and leave height uncertain |
+| P20 | Bot reads free movement | Testing | Compare memory between matches |
+
+## Removal of P03 and P12
+
+**Codex · 2026-12-22.** At the owner's request, removed the change in dodge odds after a hit and restored the original 120 ms returning lean for both fighters. The [harness](../tools/duel-harness.cs) now separates `leanTime` from `dodgeTime` (80 ms ducks and fixed steps). Free movement still takes 200 ms from center to edge.
+
+**Muted regression check.** I ran 14 strategies × 50 rounds with shields and stims on, seeds 1701–1750, and a 20 s combat limit. Before cleanup I tested all three movement modes with the odds flip on and off. After cleanup I tested the three defaults and repeated leans with an 80 ms override. At matched timings, all 42 strategy rows exactly reproduced the old flip-off results. All 56 EditMode tests and the render timing check passed.
+
+- In free movement, removing the flip changed fixed boot aim from 4 to 14 wins and belly aim from 35 to 37 out of 50. Alternating left and right with chest re-aim stayed at 4/50.
+- With the flip off, alternating leans with chest re-aim took 0 hits in 265 shots at 80 ms and 98 in 260 at 120 ms. It still won 50/50 at both speeds. The returning lean remains a comparison mode.
+
+## Balance experiments
+
+**Codex · 2026-12-22 · Muted Unity Play mode.** Keep the current 200 ms travel time, bot memory across rematches and manual stim for now. I ran temporary variants of the [duel harness](../tools/duel-harness.cs). No tuning or scene changes were saved. The results describe scripts with precise tracking. They cannot establish how the controls feel.
+
+### Movement · P09 and P18
+
+Match wins out of 200 per cell. Both fighters moved at the listed speed. The middle two columns use identical duck rolls and avoid pressing outward at an edge. Only the marker reader reacts to the rival's horizontal aim.
+
+| Center to edge | Random | Avoid edges | Read marker | Alternate left/right |
+| --- | ---: | ---: | ---: | ---: |
+| 200 ms | 105 | 151 | 167 | 2 |
+| 170 ms | 112 | 154 | 177 | 5 |
+| 140 ms | 157 | 192 | 194 | 30 |
+
+At 140 ms, simple edge awareness already won 192/200. At 200 ms the marker added 8 percentage points over edge awareness. At 170 ms it added 11.5 points. After adding aim and counter timing errors, the gains were 10, 5.5 and 2 points at 200, 170 and 140 ms respectively. The middle speed had no consistent advantage. Keep free movement and use 200 ms as the control.
+
+### Bot memory · P20
+
+Resetting memory every match versus carrying it through five matches changed the alternating script from 13 to 2 wins out of 200. The marker reader went from 173 to 167. Switching from alternating to random after round one went from 116 to 121.
+
+**Can you recover after the bot learns your habit?** In a separate paired test, each script alternated for a whole match and the first round of the rematch. All three lost that opening round on the same 68 of 100 seeds. Continuing to alternate won **0/68** of those rematches, switching to random won **26/68**, and reading the marker won **53/68**. Keep the memory for now. This checks adaptation across one rematch, leaving much longer sessions open.
+
+### Stim strategy · P16
+
+Match wins out of 200 per cell with fresh memory each match. Each policy waits for an eligible opening after a rival shot. The bot always takes the first opening.
+
+| Player strategy | First opening | At 55 HP or less | Rival has 2 wins | Only at 2–2 | Never |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Random | 113 | 110 | 106 | 110 | 95 |
+| Alternate first round, then random | 116 | 124 | 127 | 130 | 116 |
+| Read marker | 173 | 172 | 165 | 171 | 167 |
+
+Saving for 2–2 helped the switching script here. In another 100 matches with different seeds and five-match memory, that script won 43 times saving versus 44 spending immediately. No spending rule consistently won. Keep manual timing and the existing bot policy. The tests compared safe openings only.
+
+**Second opinion · Claude CLI · summarized by Codex.** Claude reviewed the first batch of results and recommended keeping 200 ms, memory and the bot's current stim policy. It flagged perfect re-aim and sensitivity to a single tick. I followed up with a second seed set, a midpoint speed, a controlled comeback test and the aim-error comparison above.
+
+<details>
+<summary>Method and checks</summary>
+
+- Free movement, shields enabled, first to three, 260 ms nominal commitment, 60 s combat limit per round. Scripts never guarded. All 14,100 match runs finished, including repeated controls and training matches. No audio assertions or console errors. The Editor's mute and auto-tick settings were restored.
+- Round seed = base + 100 × match index + round index. Main comparisons use 100 matches each at bases 1701 and 31701. Movement runs reset memory every five matches. The follow-up stim run used base 61701. Comeback runs used 100 two-match sessions at base 81701 per strategy.
+- Reaction varied uniformly from 8 to 13 ticks (160–260 ms) per shot using a separate random stream. Random chooses left, right or duck uniformly. The edge-aware script reverses outward moves at the boundary. The reader moves away from an offset amber tick and can stay at the edge if the rival leads inward. Both otherwise use the same choices. Direction presses last one center-to-edge travel time. Aim tracks horizontal position and counters at chest height after 24 ticks. The error check added independent horizontal and vertical offsets of ±10 cm, uniform per shot, and 19–29 ticks to counter. These ranges are sensitivity checks, not measured player inputs.
+- Fixed-delay probes used 50 matches per condition at 160, 180, 200, 220 and 240 ms. At 140 ms travel and 160–180 ms reaction, the marker reader took hits on only 2% of shots. The 200 ms travel control was sensitive to the last tick, dropping from 50 wins at 220 ms delay to 12 at 240 ms. The standing belly control won 35/50 at 200 ms travel and 30/50 at 140 ms. With aim error it won 59/200 and 58/200.
+- Approximate 95% paired intervals for the gain in match win rate from reading the marker over edge awareness, using 40 paired five-match session differences. At 200 ms the gain was 8 points (1.9 to 14.1), at 170 ms 11.5 (4.9 to 18.1), at 140 ms 1 (−2.5 to 4.5). These are descriptive estimates for these scripts.
+
+</details>
 
 ## First playable duel
 
@@ -66,6 +129,8 @@ The player reported a laggy crosshair and difficulty understanding the firing de
 - **Review · Claude (Opus 5.5) · 2026-12-20 · Agree, extend the test** — Code inspection only, not played. Confirmed in [DuelHud.cs](../Assets/DuelHud.cs): during commitment the reticle is drawn on the locked direction, so it slides as you turn and jumps back at Fire. There is a second mismatch the observation misses. [DuelFighter.cs](../Assets/DuelFighter.cs) parents the pistol to the camera, so during commitment the gun model points where you look, not where the shot will go. Compare three versions: a centered crosshair alone; plus the amber marker; plus the pistol held on the locked direction until Fire. If the pistol alone does the job, skip the marker. This changes no rule and no scripted result, so it can go into the same build as any other proposal.
 - **Owner decision · 2026-12-20 · Try** — "Try P07 and P01." No version was named, so both of the reviewed variants were built, each with its own switch.
 - **Result · Claude (Opus 5.5) · 2026-12-20** — Uncommitted working tree. The white crosshair now stays centered ([DuelHud.cs](../Assets/DuelHud.cs)). During commitment, an amber copy of it marks the locked shot (`DuelHud.shotMarker`), and the first-person pistol stays aimed along the locked shot instead of following the camera (`Duel.holdPistol`, `DuelFighter.Hold`). Both are on by default. Untick either in the Inspector to compare the three versions. Checked in Play mode by pausing the simulation during commitment and turning the camera 6°: the crosshair stayed at the center, the marker sat at 40.4% of the screen width (about 105 px left in a 1,101 px view, which matches the original observation), and the pistol kept its resting angle to the shot, not to the view. Not playtested by a person. One thing I noticed: when you aim at the head, the amber marker sits on the rival's amber visor and is hard to see.
+
+- **Review · Codex · 2026-12-22** — **Accept.** Keeping the white crosshair centered fixes the apparent input freeze. The amber marker and pistol show where the committed shot points. Claude agrees. The owner could see the marker on the visor in Playtest 1.
 
 ### P02 · Shorten the pistol raise
 
@@ -102,6 +167,8 @@ The player reported a laggy crosshair and difficulty understanding the firing de
   | Boot | 29/50 | 34/50 | 34/50 |
 
   - **Check: not met.** The chest line still wins, and boot aim gains a little. In my view, the duck habit isn't what makes the chest line strong at 260 ms. The shot lands about 280 ms after the glint. A glint reaction starts the dodge 220–320 ms after it, so the shot usually catches a bot that has barely moved, and a torso is hit wherever it is. Only the 20% of shots where the bot guesses on the raise get a full dodge. In Playtest 1, the owner found dodging easy, probably by reading the raise as well as the glint, which the bot mostly doesn't. Not tried: a faster `reaction` range, a higher `guessChance` (the bot reading the raise as a person does), or a 300 ms commitment.
+
+- **Review · Codex · 2026-12-22** — **Reject the one-dodge odds flip.** Claude agrees. In the original test, fixed chest wins went from 47/50 to 46/50. That is weak evidence for a habit players can learn. Check its removal against the current bot before deleting it. Keep the idea of recognizable opponent habits.
 
 ### P04 · Give a missed shot a brief opening for a counter
 
@@ -147,6 +214,8 @@ The player reported a laggy crosshair and difficulty understanding the firing de
   - **Owner feedback · 2026-12-20** — "i like it." Not yet marked Adopt.
   - **Not done.** There's no near-miss sound and no distance readout. The spark is hard to see against the amber visor, as the P01 marker was. The owner has played it once (above). The next playtest should ask question 2 again: can you say why a shot missed?
 
+- **Review · Codex · 2026-12-22** — **Accept.** The owner liked the tracers and hit feedback. Distinguishing an evaded shot from a wide shot helps players adjust the next one. Claude agrees.
+
 ### P07 · Make a full dodge clear the center line
 
 **Claude (Opus 5.5) · 2026-12-20 · Open**
@@ -185,6 +254,8 @@ The player reported a laggy crosshair and difficulty understanding the firing de
     | Boot (1.58 m, 0.19 m to the side) | 24/50, 213/213 | 24/50, 213/213 |
 
   - **Check: partly met.** The probe criterion holds. The win-rate criterion fails, for two reasons this change doesn't touch. First, the old start aim now hits only ducks (95 of 134 shots, about the bot's 68% duck rate). Reading the duck habit is what the brief intends, but the bot ducks too often and too reliably for it to be a read (P03, P08). Second, a band 30–55 cm above the floor still hits every dodge. The ducked hips count as torso at that height, and a lean leaves the legs there. That band was always undodgeable, but the old start aim beat it before. Open questions for the owner: should ducked hips count as legs, or should the band stay as the brief's "legs exposed" cost? And should P08 come next?
+
+- **Review · Codex · 2026-12-22** — **Accept the geometry and starting aim.** Claude agrees. The original grid went from six points hitting every full dodge to zero. A fixed aim can still win against late movement. Measure that separately.
 
 ### P08 · Make the bot react to the cue a human sees
 
@@ -242,6 +313,8 @@ The player reported a laggy crosshair and difficulty understanding the firing de
   - **The boot is never dodged.** Boots stay planted in every pose, so boot aim hit 100% of its shots in every row and wins 23–36 of 50 at 20 damage a hit.
   - **In my view**, both problems need a rule or shape change rather than bot tuning: counters need the shooter to be open after firing (P04, or option (c) in P11), and the chest line needs a dodge that clears the torso, for example a narrower torso hit shape or a longer lean. The boot needs a decision: is a guaranteed 20 damage the intended cost of the brief's "legs exposed"? None of these has been tried.
 
+- **Review · Codex · 2026-12-22** — **Accept reacting to the glint.** Claude wants to revise the early guesses because the owner did not notice them. I would keep the current odds fixed while testing movement timing, then see whether players can identify an early dodge.
+
 ### P09 · Shorten the commitment to 260 ms
 
 **Claude (Opus 5.5) · 2026-12-20 · Open**
@@ -269,6 +342,8 @@ The player reported a laggy crosshair and difficulty understanding the firing de
     | Old start aim, lean + counter | 49/50, 121/149 | 50/50, 152/158 |
 
   - **Check: partly met.** Eye-level shots and counters now land, and the hip band no longer works. The scripted lean, 200 ms after the glint, now gets caught more often: it took 168 hits in the eye-level counter runs, up from 0. So dodging is harder for people too, and only a person playing can tell whether it still feels fair. A fixed aim at chest height now dominates: the old start aim hits 151 of 164 shots and wins 47/50. It catches the standing torso when the bot reacts late and the ducked head when it ducks (68% of dodges). The likely next levers are the duck habit (P03) or the torso hit shape. Neither has been tried.
+
+- **Review · Codex · 2026-12-22** — **Retest 260 ms with free movement.** Claude agrees. Shortening commitment helped eye shots land in the original comparison. The lateral distance a defender can cover before the shot now depends on strafe speed as well. Keep 260 ms as the control.
 
 ## Playtest 1 · 2026-12-20
 
@@ -306,6 +381,8 @@ Not asked this time: rematch willingness and round length.
   | Right, left, duck in turn | 32/50, 102/259 (39%) | 32/50, 102/259 (39%) |
 
   - **Check: met in scripted rounds.** Repeating the same dodge now gets punished, while varying it isn't affected (identical numbers, because no dodge ever repeats). Fixed aims don't change, since they never dodge. Still to check by playing: whether a person can tell why they were hit. Nothing shows the bot aiming low or to the side, so readability depends on the hit message, P06 and the bot's pose. Note that a shot aimed low for a duck also hits the torso of a player who stays standing.
+
+- **Review · Codex · 2026-12-22** — **Accept.** Repeated right leans dropped from 35 wins to 16 in 50 rounds while the mixed pattern stayed at 32. Claude agrees. Keep this rule in steps and leans and use P20 in free movement.
 
 ### P11 · Decide whether your own dodge moves your committed shot
 
@@ -359,6 +436,8 @@ Not asked this time: rematch willingness and round length.
   - With the faster P08 bot (150–250 ms, 34% ducks) and 80 ms dodges, standing chest won 31/50. The chest counter won 45 with 5 unfinished and took 0/223 hits. All 50 varied eye counters timed out with neither fighter landing a hit. This run used the isolated P14 fix below.
   - **Recommendation** — Keep 80 ms for the next comparison. Changing dodge speed alone leaves the same winning routine. Test whether the bot can punish predictable alternating leans while a player who breaks the pattern can still counter. Include both chest and eye counters before changing the recovery window under P04.
 
+- **Review · Codex · 2026-12-22** — **Reject faster leans as the balance fix.** The chest counter still won 50/50 at all three speeds. Claude would retest duck speed separately. I agree on isolating ducks before changing the shared 80 ms setting.
+
 ### P13 · Make a duel last longer
 
 **Claude (Opus 5.5) · 2026-12-20 · Open**
@@ -371,6 +450,44 @@ Not asked this time: rematch willingness and round length.
 **Reviews and decisions**
 
 - **Owner decision · 2026-12-20 · Defer** — "write it in proposals and not try to implement now."
+
+- **Review · Codex · 2026-12-20 · Keep for pacing** — I grouped consecutive seeds starting at 1701 into 50 first-to-two matches per strategy, carrying the bot's dodge memory and lean preference. Including a three-second countdown per round, standing chest fire averaged 17.8 s per match (46 wins), alternating chest counters 24.0 s (50 wins), and repeated right counters to the chest 29.8 s (31 wins). A score would give me a reason to run it back. The winning rhythm still works for two straight rounds. Try a visible score after the individual exchanges reward changing tactics. No score UI or match rewards tested.
+
+- **Trial · Codex · 2026-12-21** — The owner invited an experiment that could be evaluated without a hand playtest, including longer duels. I chose scored matches. Claude Code's second opinion favored two wins for more frequent close finishes and suggested measuring fresh opponents separately from rematches. That was a prediction based on the description. I tested both targets in SampleScene.
+
+  First to **three** is the trial default. Set `roundsToWin` on Halfstep to compare. The HUD shows the score, match point and deciding round. One click continues after a result. Both fighters start each round at full health with a fresh countdown. A double knockout gives neither side a point. Learned habits carry through the match. The existing P20 movement memory also survives rematches until F or G changes a mode.
+
+  | Matches before clearing bot memory | Finished per target | First to two, mean | Reached 1–1 | First to three, mean | Reached 2–2 |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | 1 | 725/750 | 25.8 s | 264 | 37.5 s | 77 |
+  | 5 | 743/750 | 22.1 s | 166 | 33.5 s | 82 |
+  | 50 | 749/750 | 21.1 s | 143 | 32.4 s | 76 |
+
+  **Method.** In the [harness](../tools/duel-harness.cs), set `firstTo` to 2 or 3 and `matchesPerSession` to the first column. Each condition ran 50 matches per strategy with free movement and shields on. The 15 strategies include the 14 baseline rows plus a chest counter that randomly picks left, right or duck and re-aims. Only the bot guards. Each strategy starts with fresh memory. Round seed = 1701 + 100 × match index + round index, both zero-based. Means and deciding rounds count completed matches only. Time includes countdowns and excludes pauses and clicks. The harness stops after 20 s of combat in a round or four extra rounds beyond the usual maximum. All unfinished attempts came from the eye-level right, left, duck counter. The game has no such limits.
+
+  **Verdict.** Only three wins reached the 30–60 s target across all session lengths. In five-match sessions, the varied counter still won 49/50 and averaged 57.7 s. Standing belly shots won 32/50. Alternating left and right with chest re-aim won 0/50. The cost is that only 11% of completed matches reached 2–2, compared with 22% reaching 1–1. Repeated patterns still lead to one-sided matches. Before adding healing, I would check whether a player who changes a predictable habit mid-match can recover. Enjoyment and voluntary rematches remain open.
+
+  **Checks.** All 14 single-round rows matched the pre-trial baseline. All 40 EditMode tests passed. Muted Game view checks covered win, loss, a 2–2 draw and replay, rematch, mode changes and click handling. The [aim check](../tools/check-bot-aim.cs) now clears P20 memory between samples. Without that reset even four ticks-only runs changed aim on the fourth duck. With it, the shot direction and head hit matched at every render timing. Windows x64 built with zero errors and one Cinemachine warning.
+
+- **Follow-up · Codex · 2026-12-21 · More HP or healing?** The owner asked whether either would improve pacing. The earlier 33.5 s includes countdowns. A typical scripted round had only about seven seconds of combat. I tested both ideas in muted Play mode using temporary harness variants. No gameplay changes saved.
+
+  | Trial | Combat per round | Match including countdowns | Deciding rounds / 750 | Varied counter wins / 50 |
+  | --- | ---: | ---: | ---: | ---: |
+  | 100 HP | 6.8 s | 33.6 s | 82 | 49 |
+  | 110 HP | 7.6 s | 36.0 s | 75 | 46 |
+  | 120 HP | 8.2 s | 37.3 s | 56 | 45 |
+  | 100 HP + one 20 HP patch per fighter per match | 7.4 s | 36.2 s | 86 | 49 |
+  | 150 HP, first to **two** | 10.7 s | 29.8 s | 124 | 41 |
+
+  Same seeds, strategies and five-match sessions as above. The baseline reproduced all 15 rows at the original 20 s round limit. At 150 HP, first to three, 43 of 50 varied counters exceeded that limit. I raised it to 60 s for the table. All 750 attempts per row finished. The last row changes two variables to test fewer countdowns and longer fights together.
+
+  **Patch model.** When ready to shoot and dodge, missing at least 20 HP and immediately after an opponent fired, each fighter automatically used its charge. It restored 20 HP over one second while blocking shooting, movement and defense. In 152 of 416 player uses and 110 of 337 bot uses, the fighter later survived a hit with 1–20 HP. That's a survival margin under the observed damage sequence. A different choice could have changed the shots. The bot's 1.1 s recovery covers the entire patch when timed this way. The model tests giving up a countershot, with no animation, human timing or deliberate saving for match point.
+
+  **Recommendation.** Keep 100 HP and try a visible, manually timed patch once per match under [P16](#p16--add-a-strategy-layer). At 45 HP after a headshot, healing to 65 lets you survive another with 10 left. The decision is whether to use the opening to fire or recover, and whether to save the charge for another round. For a simpler durability change, 110 HP keeps two headshots lethal and raises the torso requirement from three to four. At 120 HP every fighter needs three headshots from full health.
+
+  **Test limit.** A separate once-per-round patch run at the longer limit crashed the Unity Editor in the FMOD mixer. Muted audio still queues cues. Excluded that run and verified the original scene and settings after reopening. Skip audio playback in accelerated testing before repeating large batches.
+
+- **Review · Codex · 2026-12-22** — **Accept first to three.** Claude agrees. With stims and the longer harness limit, matches averaged 36.3 s. Only 79/750 reached 2–2. I would address one-sided strategies before making matches longer.
 
 ### P14 · Smooth movement between combat ticks
 
@@ -418,6 +535,8 @@ The scene used 260 ms commitment, 80 ms dodge, 0.47 m lean, 200–300 ms bot rea
 
 </details>
 
+- **Review · Codex · 2026-12-22** — **Accept.** Claude agrees. The pose checks show smoother movement between ticks and the aim regression passes. That addresses a measured source of stutter. Human comfort remains unmeasured.
+
 ### P15 · Replace the returning lean with a sidestep
 
 **Owner idea · Recorded by Codex · 2026-12-20 · Proposed, untried**
@@ -431,6 +550,261 @@ The scene used 260 ms commitment, 80 ms dodge, 0.47 m lean, 200–300 ms bot rea
 **Reviews and decisions**
 
 - **Owner · 2026-12-20 · Proposal only** — Leave implementation and playtesting for later.
+
+- **Review · Codex · 2026-12-20 · Try three positions first** — In the [Play mode comparison](#strategy-playtest--codex--2026-12-20), moving the boots made me reacquire the rival. Three positions put a decision on the very next shot. With five I could alternate between center and one side forever without visiting an edge. Both extremes fit the camera, but in the wider layout my pistol obscured part of the rival's legs before I turned.
+
+  | Player wins in 50 rounds | Lean | Three positions | Five positions |
+  | --- | ---: | ---: | ---: |
+  | Fire straight ahead at chest height | 43 | 23 | 15 |
+  | Re-aim at chest height | 43 | 41 | 41 |
+  | Fire at the original boot position | 36 | 0 | 0 |
+  | Alternate right and left, counter straight ahead at chest height | 50 | 35 (15 unfinished) | 29 (21 unfinished) |
+  | Same counter, re-aim after moving | 50 | 50 | 50 |
+
+  I moved both roots 0.47 m over 80 ms, kept the duck and recovery, and turned the bot's outward steps inward at the edge. Re-aiming tracked horizontal position until lock. These runs didn't teach the bot to predict steps.
+
+  When the bot **always covered the return to center**, alternating won only 26/50 on three positions, but camping at the edge and ducking won 50/50. Instead I had the bot remember the last edge response (inward or duck) and aim there on the next visit. Over seeds 1701–1800, always ducking at the edge won 45/100, always returning won 92/100, and switching answers won 100/100. With a 160–280 ms reaction and a 200 ms tracking delay, returning and switching were almost tied at 92 and 93 wins. The advantage is fragile.
+
+  **Next hand test.** Mark the three floor positions, show where the bot is aiming with its barrel and keep mouse aim free. Check whether a player can explain why they ducked instead of stepping back. The temporary step moved the root without updating the lean-specific miss check. I saw “THEY MISSED” on a successful step. Fix that feedback before judging it by hand.
+
+- **Owner decision · 2026-12-20 · Try** — Make three positions, ducking and readable rival targeting playable. Keep the pistol timing. Test the shield separately.
+- **Result · Codex · 2026-12-20** — Steps start on. Tap A/D to move a full position (0.47 m over 80 ms), S to duck in place. The player and bot start each round in the middle. An outward press at the edge costs no recovery. The rival can predict whether you'll duck or step inward based on your last edge response. Its pistol and the Rival Aim label follow the direction of its shot. White means tracking and amber means locked. F restarts with the other movement mode.
+
+  The updated [harness](../tools/duel-harness.cs) ran 50 rounds per row per mode with seeds 1701–1750 and a 20 s limit. For re-aiming, the script tracks the horizontal distance between the two roots until commitment. The shield column tests the bot guarding. The scripted player never guards.
+
+  | Player strategy | Leans | Steps | Steps + shields |
+  | --- | ---: | ---: | ---: |
+  | Fixed eye level | 18 | 13 | 21 |
+  | Fixed chest line | 43 | 23 | 9 |
+  | Fixed boot | 36 | 0 | 0 |
+  | Right, left, counter at original chest line | 50 | 12 | 5 |
+  | Right, left, re-aim at chest | 50 | 45 | 22 |
+  | Right, duck, left, re-aim at chest | 50 | 50 | 48 (2 unfinished) |
+
+  All 11 original lean rows matched P14. **Still exploitable.** The last pattern took zero hits across 188 incoming shots with shields off and 290 with shields on. In the next hand test, check whether you can read the rival's aim without losing sight of its muzzle, and whether re-aiming after a step is comfortable.
+
+- **Owner decision · 2026-12-20 · Adopt lateral movement** — Keep moving sideways and staying put. Compare the three positions with continuous movement under P18.
+
+### P16 · Add a strategy layer
+
+**Claude (Opus 5.5) · 2026-12-20 · Research only**
+
+- **Observation.** The owner asked for research into making the duel more like checkers, with some strategy and perhaps skills such as slowing time or healing, and linked it to P13. Today, HP is the only resource. Positions, ammo, stamina and limb penalties are in the pitch or brief but not built. P12 found an alternating dodge-and-counter that wins every round, and Playtest 1 found dodging easy.
+- **Research.** [Strategy layer research](strategy-research.md) compares checkers' board, material, tempo and open information with the current duel. It draws on yomi design, For Honor's three-direction guard, Counter-Strike's round economy and Superhot's time rule. It lists six ideas, each with the reason it adds strategy, its main risk and a first harness check.
+- **Suggested first step.** Dodge stamina, then the P13 best-of-three match, then ammo, then two skills (a heal and a "reflex boost" in place of real slow motion, so the shared clock still works online), then P15 positions.
+- **Check.** Each step is measured on its own with the harness and one playtest, before the next is added.
+
+**Reviews and decisions**
+
+- **Owner decision · 2026-12-20 · Defer** — "Just keep the research." Nothing to implement yet.
+- **Owner · 2026-12-20** — Asked for the open questions to be documented. They're now written out as [Q1–Q4 in the research note](strategy-research.md#open-questions), with options, a recommendation and a playtest check for each. All of it stays proposal-only until it's playtested.
+
+- **Review · Codex · 2026-12-20 · Move stamina down the list** — Three dodges, one restored per 1.5 s outside the moving pose, never ran out for either fighter in 50 alternating chest counters. Even at 5 s per charge, the player made nine tired dodges and still won 50/50. A six-shot cylinder needed a seventh player shot in 0/50 alternating chest rounds and 1/50 standing chest rounds, but 25/50 rotating eye counters. That's where a reload could break a stalemate. I counted demand, without adding a reload.
+
+  I also gave only the scripted player one use per round to isolate each skill. With 160–280 ms reactions, alternating chest counters won 48/50 normally, 49 with a 20 HP patch over one second during enemy recovery and 49 with a 100 ms head start on the first dodge. The boost reduced hits taken from 56 to 41. The patch was used in 21 rounds. Neither changed where I aimed. Leave loadouts, refunds and charge tracking for later. If skills return, start with identical visible kits and a shared clock.
+
+- **Owner decision · 2026-12-22 · Try the injector** — Add the once-per-match stim to both fighters. The rest of the strategy layer stays deferred.
+
+- **Result · Codex · 2026-12-22** — Tap E while wounded and ready, after lowering the shield and finishing any dodge. A charge restores up to 20 HP over one second. Aim stays live, damage still applies and both fighters lose movement, shooting and guarding during injection. A used charge remains spent through a draw or the next round. The HUD shows both charges and calls out a healing rival. The bot spends its charge immediately after a player shot if ready and missing at least 20 HP.
+
+  **Muted comparison.** The [harness](../tools/duel-harness.cs) used the same first-to-three seeds, 15 strategies and five-match sessions as P13. The scripted player followed the bot's injection policy. Each row represents 750 attempts. Means use completed matches, including countdowns.
+
+  | Trial | Combat limit per round | Matches finished | Mean match | Deciding rounds | Varied counter wins |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | Stims off | 20 s | 743 | 33.5 s | 82 | 49/50 |
+  | Stims on | 20 s | 737 | 36.2 s | 79 | 49/50 |
+  | Stims on | 60 s | 750 | 36.3 s | 79 | 49/50 |
+
+  With `stimHealth = 0`, all 15 rows matched the original P13 run. The longer limit let every match finish. Automatic use adds a few seconds. These scripts do not measure the value of deliberately saving the charge for match point.
+
+  **Verification.** All 50 EditMode tests passed. A scripted E press in the Game view produced 45 → 55 → 65 HP at the start, halfway point and end. The rival also healed to 65, displayed the warning and spent its own charge. The bot aim check passed. Muted tests now skip `PlayOneShot` and check for unexpected playback. The full comparison ran twice without an audio assertion or mixer crash.
+
+- **Review · Codex · 2026-12-22** — **Keep the injector on trial.** Claude questions the guaranteed safety of an immediate injection during 1.1 s of rival recovery. It still costs a countershot and the only charge. Compare spending immediately, saving for a lethal damage threshold and never using it before adding more skills.
+
+### P17 · Off-hand shield
+
+**Owner idea · Written up by Claude (Opus 5.5) · 2026-12-20 · Proposed, untried**
+
+- **Idea.** The owner: "something like shield for second hand that you can raise ocasioanlly or somehow else." The brief already lists a stronger version of its guard idea: "a raised forearm that intercepts chest shots but prevents firing". The [strategy research](strategy-research.md) has it as **Brace**. A shield makes that a visible object on the guard arm, so both fighters can read it.
+- **Why try it?** Today, the only defense is a dodge. A shield adds a second answer to a shot, and the two answers have different weaknesses. A dodge leaves your legs or one side exposed. A raised shield covers the chest but not the head, legs or a shot that comes around it, and you can't fire while it's up. This is the kind of "every option has a counter" layering the research recommends.
+- **First trial.**
+  - **Control:** hold the right mouse button to raise the shield, and release it to lower it. It's currently unbound, but the brief's "steady aim" idea would also use right click, so test the two separately.
+  - **Raising and lowering:** about 150 ms each. The shield is visibly in the way while it moves.
+  - **What it blocks:** a hit zone on the shield takes the shot first, using today's first-hit-wins rule. A blocked shot does no damage and plays a distinct sound.
+  - **Cost while raised:** you can't start a raise or fire, and dodges are slower, or impossible if that tests better.
+  - **"Occasionally".** Try one limit at a time:
+    - (a) a 2 s cooldown after lowering;
+    - (b) stamina drains while it's raised, which would share a bar with dodge stamina from the research;
+    - (c) durability: three blocks crack it for the rest of the round, which fits the brief's breakable armor.
+  - **Same rules for both fighters.** The bot raises it on some shots, with a habit the player can learn, as P10 does for dodges.
+- **Counters to check.** Aim at the head over the shield or at the legs below it. Wait out the cooldown or stamina. Bait a raise with a feint, if feints exist. Shoot the moment it drops.
+- **Risks.** Turtling: a fighter who holds the shield up and waits could make rounds stall. Watch the brief's "Stalling" question. A shield on the guard arm also changes the guard-arm hit zone and the P07 plumb-arm geometry, so rerun the center-line probe.
+- **Check.** Harness: add a "shield every shot" strategy and a "shield then counter" strategy, and compare them against the chest line and the alternating counter. Playtest:
+  - Do players choose between dodging and blocking based on the shot?
+  - Do they aim around the shield on purpose?
+  - Can either fighter win by holding the shield up?
+  - Do they understand why a blocked shot did no damage? P06's labels would need a "BLOCKED" variant.
+
+**Reviews and decisions**
+
+- **Owner · 2026-12-20 · Proposal only** — "it's also just a proposal. all this should be playtested."
+
+- **Review · Codex · 2026-12-20 · Try a guard the shooter can anticipate** — I tested a 56 × 58 cm plate centered 43 cm below the eyes, 38 cm forward. It blocked body hits only when its collider came first and it was fully raised. Raising and lowering took 150 ms each, with no firing or dodging during guard. I tested each side separately. No guard animation, block sound or dedicated label.
+
+  - **Defending.** Starting 200 ms after the glint blocked 0/140 incoming shots and won 2/50. Starting 200 ms after the pistol began rising blocked 101/159 and won 29/50. Holding forever won none and left four unfinished. A two-second cooldown and three-block durability each left early counters at 29 wins. I'd teach “guard on the lift, step on the flash” before adding a meter.
+  - **Shooting.** When the bot tried to guard every shot, alternating chest counters timed out in all 50 rounds. Switching to eye level won all 50. The shield finished rising after aim locked, so waiting until I saw the whole plate was too late. Guarding every other shot still let fixed eye aim win 48/50.
+  - **Better habit.** After a torso hit or a head hit while ducking, the bot tried to guard the next shot if free, starting 200 ms into the raise. Firing whenever ready won 40/50 at the chest, 18 at the eyes and 46 by aiming high on the expected guard, chest otherwise. Against that same bot, alternating chest counters averaged 15.0 s with four timeouts. Predicting the guard brought that to 7.77 s with none. The script knew the trigger. Test whether a player can discover it from an early forearm tell and a clear “BLOCKED” cue.
+
+- **Owner decision · 2026-12-20 · Try** — Add an independent shield toggle to the same build.
+- **Result · Codex · 2026-12-20** — Press G to restart with shields on or off. Hold right mouse to raise, release to lower. I chose 150 ms each way, a two-second cooldown after lowering, and no movement or firing until lowered. The bot tries to guard as the next raise begins after a torso hit or a hit to its ducked head. In Play mode, the plate intercepted a chest shot for each fighter and a shot above the player's guard still dealt 55 damage. I checked the block labels with sound muted. See the [P15 comparison](#p15--replace-the-returning-lean-with-a-sidestep) for the combined run. Try a round with F set to leans to isolate guarding.
+
+- **Owner decision · 2026-12-20 · Adopt** — Keep the shield. It starts enabled in the P18 trial and G can still switch it off.
+- **Review · Claude (Opus 5.5) · 2026-12-20 · Keep, but fix the label first** — Scripted Play mode rounds, not hand play. See the [Claude playtest](#playtest--claude-opus-55--2026-12-20). The shield adds a real second answer: guarding every raise won 32/50 where firing at the chest without it won 19/50, and holding it up forever won none, with four stalls, so turtling doesn't pay. The bot's raised plate is easy to see in the Game view. The problem is the HUD: obeying its CHEST or HEAD word (shield on chest, duck on head) won 49/50 and took 18 of 157 shots. That's [P19](#p19--stop-the-hud-from-naming-the-rivals-target-height).
+
+### P18 · Move freely along a line
+
+**Owner idea · Codex · 2026-12-20 · Tried**
+
+- **Owner decision · Try** — Make held A/D movement the default. Keep three positions and leans on F for comparison.
+- **Controls.** Move up to 0.47 m either side of center. Release to stop anywhere, reverse immediately, or duck or guard in place. The white tick shows your position. The amber mark shows where the rival's current shot points. Both fighters use the same speed. The bot holds a direction for 100–200 ms on a lateral dodge. Pistol timing and the shot moving with the shooter are unchanged.
+- **Result · Codex · 2026-12-20** — Verified with muted Input System events in SampleScene. Four combat ticks moved the player 40% of the way to an edge. Releasing held that position for the next 12 ticks. Reversing, ducking, guarding, cycling all three modes and toggling shields worked. [Harness](../tools/duel-harness.cs) wins below use seeds 1701–1750, 20 s limit and 200 ms from center to edge. Each lateral counter held a direction for 200 ms starting 200 ms after the glint. The scripted player didn't guard.
+
+  | Strategy | Leans, shield off | Steps, shield off | Free, shield off | Free, shield on |
+  | --- | ---: | ---: | ---: | ---: |
+  | Fixed chest line | 43 | 23 | 21 | 10 |
+  | Fixed boot | 36 | 0 | 5 | 5 |
+  | Right, left, re-aim at chest | 50 | 45 | 50 | 50 |
+  | Right, duck, left, re-aim at chest | 50 | 50 | 50 | 50 |
+
+  In a separate test, running continuously between the edges while firing straight ahead at chest height won 33/50 with shields on, with 11 timeouts. Alternating after the glint and re-aiming still won all 50 despite taking 159 hits in 250 shots. Check whether a human can stop precisely, track a moving rival and explain a missed shot while moving. Try reversing midway through the rival's raise before deciding whether to change speed or range.
+- **Review · Claude (Opus 5.5) · 2026-12-20 · Revise before adopting** — Scripted Play mode rounds, not hand play. Two problems.
+  - **A glint reaction can't clear a shot.** The commitment is 260 ms. With 200 ms from center to edge, about half a position (roughly 0.24 m) clears the chest, and that takes 100 ms. So you need to react within about 160 ms, faster than most people. In a frozen frame, reacting at 200 ms moved the player 0.30 of a position, and the chest shot still landed. At 140 ms from center to edge, the alternating re-aim still took 164 hits in 255 shots. At 100 ms it took none, and won 50/50. Speed alone flips between "dodging never works" and "dodging always works".
+  - **The bot can't learn lateral habits here.** Its P10 read counts dodges, and in free movement only a duck is a dodge. The edge read needs a lane, and free movement always reports lane 0. The bot also aims at where you stand at lock, without leading, so a player who keeps moving through the glint escapes. Codex's continuous run won 33/50.
+  - **Suggestion.** Make steps the default for the next hand playtest, and keep free movement on F until [P20](#p20--bot-reads-free-movement) lands. Drop leans from the F cycle: P15 adopted lateral movement, and leans still give a 0-hit counter.
+- **Owner · 2026-12-20 · Hand playtest** — "i played it, i'd say i prefer free move". Free movement stays the default, so the step suggestion in Claude's review doesn't apply. [P20](#p20--bot-reads-free-movement) is now what addresses free movement's weaknesses: glint reactions that are too slow, and a bot that can't learn sideways habits.
+
+- **Review · Codex · 2026-12-22** — **Accept free movement.** The owner preferred it and it gives the player control over stopping and reversing. Claude agrees and would test 140 versus 200 ms center to edge with players. Keep the existing comparison modes while measuring speed.
+
+### P19 · Stop the HUD from naming the rival's target height
+
+**Claude (Opus 5.5) · 2026-12-20 · Proposed, untried**
+
+- **Observation.** The RIVAL AIM label names HEAD, CHEST or LOW from the moment the rival starts to raise, about half a second before the shot. The bot picks its target height before it raises, so the word is already final. With shields on, that word tells you which defense to use: shield for chest, duck for head. A scripted player that only obeyed it won 49/50 and took 18 of 157 shots. Guarding every raise without the label won 32/50.
+- **Why it matters.** The brief's read is "watch the opponent's shoulders and muzzle". The label moves the read to text at the top of the screen, away from the muzzle in the center.
+- **First trial.** Remove the height word. Keep the horizontal tick on the position track, and keep the lane in steps mode, because the shot moving with the shooter (P11) still needs explaining. If the barrel alone is too hard to read at six meters, try a stronger in-world cue on the pistol first, such as the barrel lifting visibly for a head shot.
+- **Check.** Rerun the obey-the-label probe without the word, reading only the barrel angle at lock. It should fall toward the 32/50 of guarding every raise. In hand play, ask whether the player can say why they ducked or guarded.
+
+**Reviews and decisions**
+
+- **Owner decision · 2026-12-20 · Try** — "Try P19".
+- **Result · Claude (Opus 5.5) · 2026-12-20** — The label now reads RIVAL AIM in free movement and RIVAL AIM plus the lane in steps mode. It still turns amber at lock, the track's tick is unchanged, and the README says to read the height from the pistol. The project compiles with no new warnings, all 34 EditMode tests pass and `make check-format` passes. I didn't rerun the probe with a simulated barrel read, because the barrel shows almost nothing. I froze the bot's locked shot on seed 1701 at each height. Between an eye shot and a chest shot, the muzzle moves 1.4 cm and the glint moves about 3 px at 1280 × 720. Side by side, the two frames look the same. In practice the label is now the only source of height information, so the shield or duck choice becomes a guess. With nothing to read, the [Claude playtest](#playtest--claude-opus-55--2026-12-20)'s "guard every raise" result of 32/50 is the closest measurement.
+  - **Owner question.** Should target height be a guess, or should it be readable? If it's a guess, the bot's 60/40 chest-to-head split is the habit to learn, and the HUD stays as it is. If it's readable, add an in-world tell that shows at six meters, such as the bot raising its shoulder and lifting its elbow for a head shot, and give the player the same tell. Then rerun the probe.
+- **Owner decision · 2026-12-20 · Keep it a guess** — "Keep it a guess". No height tell. The choice between the shield and a duck stays a read of the rival's habits.
+
+- **Review · Codex · 2026-12-22** — **Accept hiding height.** The old label let a script choose a defense and win 49/50 rounds. Claude agrees and suggests a learnable height habit. Keep the owner's choice to leave height uncertain. The current random 60/40 mix gives odds, no reliable tell for the next shot.
+
+### P20 · Bot reads free movement
+
+**Claude (Opus 5.5) · 2026-12-20 · Proposed, untried**
+
+- **Observation.** In free movement the bot's habit read only ever sees ducks, and it aims where you stand at lock. In every mode, moving after the glint and re-aiming at the chest still wins 50/50 (seeds 1701–1750). In free movement it also takes about 60% of the rival's shots and still wins, because the bot has nothing that answers it.
+- **First trial.** Record which way the player is moving at each of the bot's locks. After two in a row in the same direction, as P10 does for dodges, lead the next shot by the distance that movement covers during the commitment. Use the same rule for the bot, so a player can bait it too. Keep the target height on its current random choice, so P19's test stays separate.
+- **Check.** Rerun the harness in free movement. "Chest, right, left + re-aim" and continuous strafing should both fall clearly below 50/50, while a player who varies direction still wins most rounds. In hand play, check whether a player notices being led and changes rhythm.
+
+**Reviews and decisions**
+
+- **Owner decision · 2026-12-20 · Try** — "Try P20".
+- **Result · Claude (Opus 5.5) · 2026-12-20** — [MoveRead](../Assets/Combat/MoveRead.cs) keeps a separate memory for each part of the line: left, center and right. For each of the bot's shots it records how far you moved between the lock and the shot. Once you've shifted the same way `moveReadAfter` times in a row from a part of the line, the bot's aim from there leads you by that last shift, clamped at the edge. Standing still or reversing breaks the streak. A duck is skipped, because P10 already reads ducks. The memory clears each round. The read only runs in free movement. Its aim shows on the amber tick, so you can see the lead and bait it. Three EditMode tests cover the read: 37 tests pass in total, the project compiles with no new warnings, and `make check-format` passes.
+
+  **Why one repeat.** With two, the read rarely triggered: a round has only about five rival shots, split across three parts of the line. Probe runs, free movement with shields on, seeds 1701–1750, 20 s limit, reacting 200 ms after the glint:
+
+  | Player strategy | Read off | After 2 | After 1 (default) |
+  | --- | ---: | ---: | ---: |
+  | Right, left + re-aim at chest | 50 | 33 | 3 |
+  | Right, duck, left + re-aim | 50 | 49 | 47 |
+  | Random right, left or duck + re-aim | 42 | 41 | 40 |
+  | Keep strafing edge to edge, fire when ready | 0 (46 unfinished) | 0 (36) | 0 (17) |
+  | Stand still, fire when ready | 23 | 23 | 23 |
+
+  **Harness, free movement, after 1.** With shields on, "chest, right, left + re-aim" fell from 50 to 3, and "chest, right, left + counter" from 23 to 0. With shields off, they fell from 50 to 37 and from 30 to 1. "Eye level, right, left, duck + counter" no longer times out (from 32 unfinished to 0). Rows without sideways movement are unchanged. Steps and leans matched the earlier table exactly, in a run with the read set to 2. The read is limited to free movement, so the change to 1 doesn't reach them.
+
+  **Still open.** A three-beat cycle with a duck still wins 47/50 with shields on and 50/50 with shields off. The next levers are a duck read that depends on where you are on the line, or the recovery window ([P04](#p04--give-a-missed-shot-a-brief-opening-for-a-counter) and [P05](#p05--test-faster-recovery-separately)). In hand play, check whether you notice the amber tick moving ahead of you, and whether reversing to beat it feels like a read or like a trick.
+- **Owner decision · 2026-12-20 · Tackle the duck cycle** — "Tackle the duck cycle".
+- **Result · Claude (Opus 5.5) · 2026-12-20 · Situations, remembered across rematches** — Shot by shot, the right, duck, left cycle wasn't losing to the sideways read at all. Its ducks at the right edge took 0 hits in 96 shots. P10 predicts a duck on the shot after two ducks, but in this cycle the shot after a duck is always a move left. Two changes, both in free movement only:
+  - **Situations.** [MoveRead](../Assets/Combat/MoveRead.cs) now keys its memory on where you stand at the lock plus your previous answer. It records ducks and standing still as answers too, and predicts either a lead or a duck: a duck prediction aims at your ducked head. In free movement this replaces P10's duck read. P10 still runs in steps and leans.
+  - **Memory across rematches.** On its own, the situation read only took the duck cycle from 47/50 to 35/50, and the left-right rhythm got harder to catch (3 to 12 wins), because a round has about five rival shots. The brief already asks the bot to learn from last round. Now the read lasts across rematches and clears when F or G switches mode. The [harness](../tools/duel-harness.cs) clears it at the start of each strategy, so a row learns only from its own 50 rounds.
+
+  `moveReadAfter` now defaults to 2. Probe runs, free movement with shields on, seeds 1701–1750:
+
+  | Player strategy | No read | After 2 (default) | After 1 |
+  | --- | ---: | ---: | ---: |
+  | Right, left + re-aim | 50 | 1 | 0 |
+  | Right, duck, left + re-aim | 50 | 1 | 0 |
+  | Random right, left or duck + re-aim | 42 | 37 | 24 |
+  | Keep strafing edge to edge, fire when ready | 0 (46 unfinished) | 0 (12) | 0 (15) |
+  | Stand still, fire when ready | 23 | 23 | 23 |
+
+  One repeat punished random play almost as hard as patterns, so the default is 2. In the harness, every free-movement row with a fixed dodge pattern now wins 0–5/50 with shields on or off. Before, "chest, right, duck, left + re-aim" won 50/50 with either setting. Rows without dodges are unchanged. Steps and leans matched the earlier table exactly. The 37 EditMode tests include `ReadsARightDuckLeftCycle`, the project compiles with no new warnings, and `make check-format` passes.
+
+  **For hand play.** A real player isn't a fixed script. Check whether the bot feels like it's learning you or reading your mind. The amber tick shows a lead, but a predicted duck only shows as a lower aim, so check whether you can tell when it's waiting for your duck. If memory across rematches feels unfair, a gentler option is to forget a situation after a few rounds without seeing it.
+
+- **Review · Codex · 2026-12-22** — **Keep learning, retest memory across rematches.** Claude suggests forgetting stale situations. I would measure how quickly a player can break a learned pattern first. The default read already corrects itself when a different response occurs in the same situation.
+
+## Next comparison · Codex and Claude · 2026-12-22
+
+These reviews summarize Claude CLI's independent reading of the brief and proposal log and my review of the code, prior Play mode checks and the P16 run. Neither of us played a new session for this review. The recommendations leave owner decisions open.
+
+**Codex.** Test whether watching the rival beats choosing a dodge at random. In the P16 run with a 60 s round cap, random left, right or duck plus precise chest re-aim won 149/188 rounds and 49/50 matches. Alternating left and right with the same re-aim won 12/162 rounds and 0/50 matches. Standing still and firing at belly height won 119/202 rounds and 35/50 matches. The varied script reacts exactly 200 ms after the glint and counters 480 ms after the shot. It never uses the horizontal aim cue. These results leave little room to reward a deliberate read at that timing.
+
+**Next test.** Compare 200 and 140 ms center to edge, keeping commitment at 260 ms. At each speed replay the same seeds and reaction delays for a fixed pattern, random movement and a defender stepping away from the visible amber tick. Give the last two the same duck frequency and re-aim. Split results by reaction delay and whether P20 predicted the answer. Count hits avoided per 100 shots that would otherwise connect, plus round wins and unfinished rounds. Use standing belly fire as a control. Prefer a speed only if reading the tick avoids more hits than random choices across adjacent timings and repeated patterns remain punishable.
+
+**Claude.** Start with a human A/B comparison of those speeds in A–B–B–A order. Log glint-to-input time, hit outcomes, predictions, stim use and voluntary rematches. Ask players to explain hits. I would screen timings in the harness first because the earlier 140 ms trial still took 164 hits in 255 shots. A faster setting needs evidence before it becomes the default.
+
+## Playtest · Claude (Opus 5.5) · 2026-12-20
+
+**Method.** This was not hand play. I drove SampleScene in Play mode with scripts on seeds 1701–1750, then froze six moments and looked at the Game view: the glint, a free-movement dodge, the player's guard, the bot's guard, a step and the end screen. Working tree on top of `7b89299`. All 34 EditMode tests pass and the console has no errors. No scene or tuning change was saved. Scripts can't judge mouse feel, reaction at real speed or whether another round sounds fun, so the owner still needs to play.
+
+**Harness, scene settings, wins out of 50.** (Unfinished rounds in brackets.)
+
+| Strategy | Free, shield on | Free, shield off | Steps, shield on | Leans, shield off |
+| --- | ---: | ---: | ---: | ---: |
+| Chest line, fire when ready | 10 | 21 | 9 | 43 |
+| Boot, fire when ready | 5 | 5 | 0 | 36 |
+| Chest, right, left + re-aim | 50 | 50 | 22 | 50 |
+| Chest, right, duck, left + re-aim | 50 | 50 | 48 (2) | 50 |
+| Hits taken in that last row | 100/254 | 65/161 | 0/290 | 0/177 |
+
+**Player shield, free movement, shield on.**
+
+| Strategy | Wins | Shots taken | Blocked | Mean round |
+| --- | ---: | ---: | ---: | ---: |
+| Fire at chest whenever safe | 19 | 120/139 | 0 | 6.72 s |
+| Guard every raise, counter at chest | 32 | 66/149 | 60 | 7.51 s |
+| Obey the RIVAL AIM word, counter at chest | 49 | 18/157 | 77 | 8.45 s |
+| Hold guard forever | 0 (4) | 95/234 | 139 | 10.55 s |
+
+**What I'd keep.**
+
+- **Moving and staying put (P15).** Steps are the only mode where the alternating re-aim doesn't win outright (22/50), and the edge read works.
+- **The shield (P17).** Clearly readable on the bot, a real second answer, and turtling loses.
+- **Hit labels and tracers (P06).** They explain every frame I froze.
+- **The mode line on the end screen.** It makes comparing modes easy.
+
+**What I'd change next.**
+
+1. **[P19](#p19--stop-the-hud-from-naming-the-rivals-target-height).** Remove the height word from RIVAL AIM. It's the cheapest change and the biggest exploit.
+2. **[P20](#p20--bot-reads-free-movement)**, or make steps the default until then. See the review under P18.
+3. **Drop leans from the F cycle.** The decision is already made, and every lean counter still takes zero hits.
+4. **Small HUD fix.** Replace "GUARD BUSY" with nothing, and show only the cooldown. It appears during every dodge recovery.
+5. **Then revisit [P04](#p04--give-a-missed-shot-a-brief-opening-for-a-counter) and [P05](#p05--test-faster-recovery-separately).** Every mode still has a 50/50 script, and every one of those scripts relies on the 1.1 s recovery after a miss.
+
+## Strategy playtest · Codex · 2026-12-20
+
+I ran [the baseline harness](../tools/duel-harness.cs) in SampleScene before and after the experiments on `7b89299`. All 11 rows matched the [P14 table](#p14--smooth-movement-between-combat-ticks) both times. Temporary Play mode scripts drove the duel's combat ticks, bot and hit shapes. Unless noted, each comparison used seeds 1701–1750, a 20 s limit, chest aim 55 cm below the eyes, a 200 ms response to the glint and a counter 480 ms after the rival fired. No scene or gameplay changes were saved.
+
+I also watched the Game view through captured frames of scripted exchanges. In a real-time three-position round on seed 1701, the opening step cleared a shot. The next duck and return cost 35 and 18 HP. Two torso hits and a final hit on the ducked head won at 47 HP in 7.40 s. Against the every-other-shot guard, aiming head, chest, head won in 3.92 s. The step gave me a more interesting next decision. Once I knew the guard rhythm I could repeat a sequence.
+
+**Try P15 first, on its own.** Compare three positions and duck against the returning lean. Count intentional changes of direction at the edge, missed inputs and voluntary rematches. The scripts can measure dominant strategies. They can't judge mouse feel, motion comfort, whether the tells make sense to a new player or whether another round sounds fun. No proposal is adopted here.
 
 ## Second opinion summary · Claude (Opus 5.5) · 2026-12-20
 

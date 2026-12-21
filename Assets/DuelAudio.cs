@@ -7,7 +7,7 @@ namespace Halfstep;
 public sealed class DuelAudio : MonoBehaviour
 {
     AudioSource source;
-    AudioClip lamp, draw, latch, warning, shot, impact, ricochet, win, loss;
+    AudioClip lamp, draw, latch, warning, shot, impact, block, ricochet, win, loss;
 
     void Awake()
     {
@@ -28,6 +28,7 @@ public sealed class DuelAudio : MonoBehaviour
                 + .55f * thump * MathF.Exp(-25 * t);
         });
         impact = Clip("Plate", .38f, t => Ring(880, t, 20) + Ring(2317, t, 16) + Ring(217, t, 28), .04f);
+        block = Clip("Shield", .6f, t => Ring(310, t, 9) + Ring(416, t, 7) + Ring(1240, t, 18), .04f);
         ricochet = Clip("Miss", .34f, t => .6f * MathF.Exp(-11 * t) *
             MathF.Sin(2 * MathF.PI * (2200 - 2700 * t) * t), .04f);
         win = Clip("Win", .85f, t => Ring(440, t, 7) + Ring(554, t - .13f, 7) + Ring(660, t - .26f, 6));
@@ -58,13 +59,20 @@ public sealed class DuelAudio : MonoBehaviour
         return clip;
     }
 
-    public void Lamp(bool go) => source.PlayOneShot(go ? draw : lamp, .36f);
-    public void Commit(bool player) => source.PlayOneShot(player ? latch : warning, player ? .32f : .52f);
-    public void End(bool won) => source.PlayOneShot(won ? win : loss, .38f);
-
-    public void Fire(bool player, bool hit)
+    void Play(AudioClip clip, float volume)
     {
-        source.PlayOneShot(shot, player ? .68f : .48f);
-        source.PlayOneShot(hit ? impact : ricochet, hit ? .31f : .21f);
+        // A muted source still queues thousands of voices in accelerated tests.
+        if (!source.mute) source.PlayOneShot(clip, volume);
+    }
+
+    public void Lamp(bool go) => Play(go ? draw : lamp, .36f);
+    public void Commit(bool player) => Play(player ? latch : warning, player ? .32f : .52f);
+    public void End(bool won) => Play(won ? win : loss, .38f);
+
+    public void Fire(bool player, Part hit)
+    {
+        Play(shot, player ? .68f : .48f);
+        Play(hit switch { Part.Miss => ricochet, Part.Shield => block, _ => impact },
+            hit == Part.Miss ? .21f : .31f);
     }
 }

@@ -3,8 +3,9 @@ using System.Numerics;
 
 namespace Halfstep;
 
-public enum Part { Miss, Head, Torso, GunArm, GuardArm, Leg }
-public enum Phase { Ready, Raise, Commit, Recover }
+public enum Part { Miss, Head, Torso, GunArm, GuardArm, Leg, Shield }
+public enum Phase { Ready, Raise, Commit, Recover, Inject }
+public enum Footwork { Strafe, Steps, Leans }
 
 [Serializable]
 public sealed class Tuning
@@ -12,9 +13,17 @@ public sealed class Tuning
     // Keep the field names shared by Unity scene serialization and the playtest scripts.
 #pragma warning disable CA1051
     public int hp = 100, head = 55, torso = 35, gunArm = 18, guardArm = 15, leg = 20;
+    public int roundsToWin = 3;
+    public int stimHealth = 20;
+    public float stimTime = 1f;
     public float countdown = 3f;
     public float raiseTime = 0.24f, commitTime = 0.26f, recoveryTime = 1.1f;
-    public float dodgeTime = 0.08f, holdTime = 0.30f, returnTime = 0.18f, dodgeRecovery = 0.32f;
+    public float dodgeTime = 0.08f, leanTime = 0.12f;
+    public float holdTime = 0.30f, returnTime = 0.18f, dodgeRecovery = 0.32f;
+    public Footwork footwork = Footwork.Strafe;
+    public float strafeTime = .20f; // Seconds from center to either edge at full input.
+    public bool shields = true;
+    public float guardTime = .15f, guardCooldown = 2f;
 #pragma warning restore CA1051
 
     internal int Damage(Part part) => part switch
@@ -32,6 +41,9 @@ public struct Command
 {
     public Vector3 Aim { get; set; }
     public bool Fire { get; set; }
+    public bool Stim { get; set; }
+    public bool Guard { get; set; }
+    public float Move { get; set; } // Held horizontal input, -1 to 1.
     public int Dodge { get; set; } // -1 left, 1 right, 2 duck
 }
 
@@ -44,39 +56,91 @@ public sealed class Fighter
     public Part Hit { get; internal set; }
     public float Lean { get; private set; }
     public float Duck { get; private set; }
-    public bool CanDodge => dodge == 0;
+    public int Lane { get; private set; }
+    public float Step { get; private set; } // Continuous offset in step lengths, -1 to 1.
+    public bool AtBoundary(int move) => move is -1 or 1 && Lane == move;
+    public float Guard { get; private set; }
+    public float GuardCooldown { get; private set; }
+    public bool CanGuard => dodge == 0 && GuardCooldown == 0 && Phase is Phase.Ready or Phase.Recover;
+    public bool CanDodge => dodge == 0 && Guard == 0 && Phase != Phase.Inject;
+    public bool StimUsed { get; private set; }
+    public float StimProgress { get; private set; }
+    public bool CanInject => !StimUsed && HP > 0 && HP < maxHP && Phase == Phase.Ready && CanDodge;
 
-    int dodge;
+    int dodge, maxHP;
     float dodgeAge, remaining;
+    double stimElapsed;
 
-    internal void Reset(int hp)
+    internal void Reset(int hp, bool newMatch)
     {
-        HP = hp;
+        HP = maxHP = hp;
+        if (newMatch) StimUsed = false;
+        stimElapsed = 0;
+        StimProgress = 0;
         Phase = Phase.Ready;
         Direction = default;
         Fired = false;
         Hit = Part.Miss;
         dodge = 0;
-        dodgeAge = remaining = Lean = Duck = 0;
+        Lane = 0;
+        Step = 0;
+        dodgeAge = remaining = Lean = Duck = Guard = GuardCooldown = 0;
     }
 
     internal void Advance(float dt, Command input, Tuning t)
     {
-        if (CanDodge && input.Dodge != 0)
+        GuardCooldown = Math.Max(0, GuardCooldown - dt);
+        if (input.Stim && CanInject && t.stimHealth > 0 && t.stimTime > 0)
+        {
+            StimUsed = true;
+            Phase = Phase.Inject;
+        }
+        if (Phase == Phase.Inject)
+        {
+            // Apply just this tick's gain so a hit during the injection still counts.
+            int previous = (int)(StimProgress * t.stimHealth);
+            stimElapsed += dt;
+            // Unity reports the 20 ms tick as 0.019999992 s. Round before awarding whole HP.
+            StimProgress = Math.Min(1, (float)Math.Round(stimElapsed / t.stimTime, 6));
+            HP = Math.Min(maxHP, HP + (int)(StimProgress * t.stimHealth) - previous);
+            if (StimProgress == 1) Phase = Phase.Ready;
+            return;
+        }
+        bool guarding = t.shields && input.Guard && CanGuard;
+        if (guarding)
+            Guard = Math.Min(1, Guard + dt / t.guardTime);
+        else if (Guard > 0)
+        {
+            Guard = Math.Max(0, Guard - dt / t.guardTime);
+            if (Guard == 0) GuardCooldown = t.guardCooldown;
+        }
+
+        if (CanDodge && t.footwork == Footwork.Strafe && input.Dodge != 2)
+        {
+            float travel = t.strafeTime > 0 ? Math.Clamp(input.Move, -1, 1) * dt / t.strafeTime : 0;
+            Step = Math.Clamp(Step + travel, -1, 1);
+        }
+        else if (CanDodge && input.Dodge is -1 or 1 or 2 && !AtBoundary(input.Dodge))
         {
             dodge = input.Dodge;
             dodgeAge = 0;
+            if (t.footwork == Footwork.Steps && dodge != 2) Lane += dodge;
         }
-        if (!CanDodge)
+        if (dodge != 0)
         {
             dodgeAge += dt;
-            float returning = dodgeAge - t.dodgeTime - t.holdTime;
-            float reach = 1f;
-            if (dodgeAge < t.dodgeTime) reach = dodgeAge / t.dodgeTime;
-            else if (returning >= t.returnTime) reach = 0;
-            else if (returning > 0) reach -= returning / t.returnTime;
-            Duck = dodge == 2 ? reach : 0;
-            Lean = dodge == 2 ? 0 : dodge * reach;
+            float duration = t.footwork == Footwork.Leans && dodge != 2 ? t.leanTime : t.dodgeTime;
+            float returning = dodgeAge - duration - t.holdTime;
+            float reach = dodgeAge < duration ? dodgeAge / duration : 1;
+            if (t.footwork == Footwork.Steps && dodge != 2)
+                Step = Lane - dodge * (1 - reach);
+            else
+            {
+                if (returning >= t.returnTime) reach = 0;
+                else if (returning > 0) reach -= returning / t.returnTime;
+                Duck = dodge == 2 ? reach : 0;
+                Lean = dodge == 2 ? 0 : dodge * reach;
+            }
             if (returning >= t.returnTime + t.dodgeRecovery)
                 dodge = 0;
         }
@@ -87,7 +151,7 @@ public sealed class Fighter
         remaining -= dt;
         switch (Phase)
         {
-            case Phase.Ready when input.Fire:
+            case Phase.Ready when input.Fire && Guard == 0:
                 Phase = Phase.Raise;
                 remaining = t.raiseTime;
                 break;
@@ -114,6 +178,10 @@ public sealed class DuelRules
     public Fighter Bot { get; } = new Fighter();
     public float Countdown { get; private set; }
     public bool Finished => Player.HP == 0 || Bot.HP == 0;
+    public int PlayerWins { get; private set; }
+    public int BotWins { get; private set; }
+    public int WinsRequired { get; private set; }
+    public bool MatchFinished => PlayerWins >= WinsRequired || BotWins >= WinsRequired;
 
     public DuelRules(Tuning tuning)
     {
@@ -123,9 +191,23 @@ public sealed class DuelRules
 
     public void Reset()
     {
+        PlayerWins = BotWins = 0;
+        WinsRequired = Math.Max(1, tuning.roundsToWin);
+        ResetFighters(newMatch: true);
+    }
+
+    public bool NextRound()
+    {
+        if (!Finished || MatchFinished) return false;
+        ResetFighters(newMatch: false);
+        return true;
+    }
+
+    void ResetFighters(bool newMatch)
+    {
         Countdown = tuning.countdown;
-        Player.Reset(tuning.hp);
-        Bot.Reset(tuning.hp);
+        Player.Reset(tuning.hp, newMatch);
+        Bot.Reset(tuning.hp, newMatch);
     }
 
     public void Tick(float dt, Command player, Command bot, Func<bool, Vector3, Part> trace)
@@ -146,5 +228,7 @@ public sealed class DuelRules
         if (Bot.Fired) Bot.Hit = trace(false, Bot.Direction);
         Bot.HP = Math.Max(0, Bot.HP - tuning.Damage(Player.Hit));
         Player.HP = Math.Max(0, Player.HP - tuning.Damage(Bot.Hit));
+        if (Finished && Player.HP > 0) PlayerWins++;
+        if (Finished && Bot.HP > 0) BotWins++;
     }
 }

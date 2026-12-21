@@ -51,7 +51,7 @@ For third-party assets, record the source URL, author, version, license and any 
 
 ## First playable duel
 
-Open [SampleScene](../Assets/Scenes/SampleScene.unity) and press Play. Aim with the mouse, click to fire, tap A/D to lean or S to duck. Escape pauses the duel. Click to resume or, after the result, to start a rematch. The **Halfstep** scene object holds the combat and bot settings.
+Open [SampleScene](../Assets/Scenes/SampleScene.unity) and press Play. Aim with the mouse, click to fire, hold A/D to move sideways or tap S to duck. F cycles through free movement, three fixed positions and returning leans. G toggles shields for both fighters. Shields start on. Hold the right mouse button to guard. Each toggle resets the score and bot memory. Mode choices carry into rematches for this Play session. Escape pauses the duel. Click to resume or advance past a result. The **Halfstep** scene object holds the combat and bot settings.
 
 Build one offline round against a bot. The three amber lights go out once, you dodge a committed shot, and you have time to fire back. Either fighter can win, and one click starts a fresh round. Use one pistol and location-based damage. Leave armor, temporary penalties, extra weapons and networking for [later playtests](game-brief.md#proposed-changes-ideas-to-playtest-later).
 
@@ -84,9 +84,9 @@ Move the head and torso sideways for a lean and lower them for a duck. Leave the
 
 ### 4. Connect the controls and shoot a stationary opponent
 
-Use the project-wide [Input System actions](../Assets/InputSystem_Actions.inputactions). Read mouse aim from `Player/Look` and left click from `Player/Attack`. Use the horizontal component of `Player/Move` for A/D leans and its negative vertical component for S to duck. Keep both fighters' feet on their marks.
+Use the project-wide [Input System actions](../Assets/InputSystem_Actions.inputactions). Read mouse aim from `Player/Look` and left click from `Player/Attack`. Use the horizontal component of `Player/Move` for A/D and its negative vertical component for S. `Player/ToggleFootwork` selects the movement mode. Free movement samples held input every combat tick, with `strafeTime` setting the time to cover one `leanDistance`. Steps and leans use the initial press. `Player/ToggleShield` enables or disables `Player/Guard`. Compare one setting at a time.
 
-Buffer fire presses between ticks so a quick click starts exactly one shot. In Play mode, aim at the torso and press fire. Move the mouse between Commit and Fire. Verify that the camera turns and the shot still hits the torso. Repeat with the target leaning and check that the same shot can miss while a leg remains exposed.
+Buffer fire and stim presses between ticks. Read E with `Player/Interact.WasPressedThisFrame()` so a tap works immediately. A wounded fighter can inject when the pistol is ready and the guard and dodge are inactive. The bot takes the first such opening immediately after your shot if it can use a full dose. In Play mode, aim at the torso and press fire. Move the mouse between Commit and Fire. Verify that the camera turns and the shot still hits the torso. Repeat with the target leaning and check that the same shot can miss while a leg remains exposed.
 
 ### 5. Test the combat rules
 
@@ -100,10 +100,18 @@ Add a test for every combat rule you change. Run each case for both fighters, st
 | Head, torso, then leg | The first two leave 10 HP. The leg hit ends the round. |
 | Aim changes during Raise and again after Commit | Only the change before commitment affects the shot. |
 | A miss followed by another fire press during recovery | HP stays unchanged and no second shot fires during recovery. |
+| A round win, then a draw at match point | Award one point for the win. Replay the draw at the same score. |
+| Either fighter reaches the win target | End the match. A rematch starts at 0–0. |
+| Stim after a head hit | 45 HP becomes 55 after half a second and 65 after one second. Block movement, fire and guard until completion. |
+| Hit during injection | Apply damage normally. A lethal hit ends the round. The charge stays spent through wins, losses and draws until a new match. |
 
 The [combat tests](../Assets/Tests/DuelChecks.cs) use the Unity Test Framework. Run `unity test . --mode EditMode` with the project closed or `unity command test run --mode editor --wait` against the running Editor outside Play mode.
 
-For the [bot aim regression check](../tools/check-bot-aim.cs), open SampleScene and enter Play mode. Run `unity command script eval --file tools/check-bot-aim.cs` from the project root. This restarts the round. The same duck should produce the same shot direction and hit with or without frames drawn between combat ticks. The [balance harness](../tools/duel-harness.cs) runs only combat ticks, so it cannot detect this regression.
+For the [bot aim regression check](../tools/check-bot-aim.cs), open SampleScene and enter Play mode. Run `unity command script eval --file tools/check-bot-aim.cs` from the project root. Each timing starts with the same empty bot memory. The same duck should produce the same shot direction and hit with or without frames drawn between combat ticks.
+
+The [balance harness](../tools/duel-harness.cs) runs only combat ticks. Leave `firstTo` at `null` for single rounds. Set it to 2 or 3 for scored matches and set `matchesPerSession` to control how often the bot forgets the player. The scripted player uses the bot's injection policy. Set `stimHealth` to 0 for the previous baseline.
+
+Both scripts reset the match and bot memory, stop existing audio and mute the duel while running. `DuelAudio` skips playback on a muted source so accelerated shots never enter the mixer. Both scripts check for unexpected playback and restore the previous mute setting. Mute the Game view before entering Play mode and restore it after leaving to cover the time outside the scripts.
 
 ### 6. Give the bot one habit
 
@@ -117,11 +125,11 @@ Drive the pistol animation, recoil, muzzle glint and sound from combat events. P
 
 Check that a player can tell when tracking ends, which body part was hit and when the shooter is ready again. Tune the cue, commitment time, dodge timing and recovery together. Save the chosen values in the tuning data after leaving Play mode.
 
-### 8. Finish the round and rematch
+### 8. Score the match and rematch
 
-Start both fighters at 100 HP. Block shots until the last lamp goes out. Let hits and misses flow straight into recovery. When a fighter runs out of HP, stop combat, show the result and offer an immediate rematch.
+Start each round at 100 HP. Block shots until the last lamp goes out. When a fighter runs out of HP, stop combat and award one point to the survivor. A double knockout scores nothing. The [first-to-three format](proposals.md#p13--make-a-duel-last-longer) uses `Tuning.roundsToWin` (default 3). The match clock includes countdowns and excludes pauses and time on result screens.
 
-Win once and lose once. Rematch from each result without leaving Play mode. Verify that HP, poses, timers and pending inputs reset, the countdown runs once and the rematch click doesn't fire the pistol.
+Click through a win, a loss and a draw. Check that the score and learned responses carry forward while HP, poses and round timers reset. At 2–2, check the deciding-round cue. After the final point, click to rematch at 0–0. The bot retains its free-movement reads across rematches. No continuation click should fire the pistol.
 
 ### 9. Build and playtest on Windows
 

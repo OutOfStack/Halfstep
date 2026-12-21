@@ -6431,6 +6431,7 @@ MonoBehaviour:
     commitTime: 0.26
     recoveryTime: 1.1
     dodgeTime: 0.08
+    leanTime: 0.12
     holdTime: 0.3
     returnTime: 0.18
     dodgeRecovery: 0.32
@@ -6444,7 +6445,6 @@ MonoBehaviour:
   guessChance: 0.2
   guessTime: 0.32
   duckChance: 0.68
-  leanAfterHit: 1
   readAfter: 2
 --- !u!114 &791618727
 MonoBehaviour:

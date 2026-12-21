@@ -15,8 +15,11 @@ public static class DuelStrategies
         ("boot", "fire", null, .19f, 1.58f),
         ("eye level, wait", "wait", null, 0, 0),
         ("chest line, wait", "wait", null, 0, .55f),
-        ("eye level, always lean right + counter", "dodge", [1], 0, 0),
+        ("eye level, always right + counter", "dodge", [1], 0, 0),
         ("eye level, always duck + counter", "dodge", [2], 0, 0),
         ("eye level, right, left, duck + counter", "dodge", [1, -1, 2], 0, 0),
+        ("chest, right, left + counter", "dodge", [1, -1], 0, .55f),
+        ("chest, right, left + re-aim", "track", [1, -1], 0, .55f),
+        ("chest, right, duck, left + re-aim", "track", [1, 2, -1], 0, .55f),
     ];
 }
