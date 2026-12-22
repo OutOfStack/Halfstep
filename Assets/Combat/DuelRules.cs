@@ -1,10 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace Halfstep;
 
 public enum Part { Miss, Head, Torso, GunArm, GuardArm, Leg, Shield }
-public enum Phase { Ready, Raise, Commit, Recover, Inject }
+public enum Phase { Ready, Raise, Commit, Recover, Inject, Feint }
 public enum Footwork { Strafe, Steps, Leans }
 
 [Serializable]
@@ -12,16 +13,17 @@ public sealed class Tuning
 {
     // Keep the field names shared by Unity scene serialization and the playtest scripts.
 #pragma warning disable CA1051
-    public int hp = 100, head = 55, torso = 35, gunArm = 18, guardArm = 15, leg = 20;
+    public int hp = 100, head = 40, torso = 25, gunArm = 13, guardArm = 11, leg = 15;
     public int roundsToWin = 3;
     public int stimHealth = 20;
     public float stimTime = 1f;
     public float countdown = 3f;
     public float raiseTime = 0.24f, commitTime = 0.26f, recoveryTime = 1.1f;
+    public float feintRecovery = .32f;
     public float dodgeTime = 0.08f, leanTime = 0.12f;
     public float holdTime = 0.30f, returnTime = 0.18f, dodgeRecovery = 0.32f;
     public Footwork footwork = Footwork.Strafe;
-    public float strafeTime = .20f; // Seconds from center to either edge at full input.
+    public float strafeTime = .26f; // Seconds from center to either edge at full input.
     public bool shields = true;
     public float guardTime = .15f, guardCooldown = 2f;
 #pragma warning restore CA1051
@@ -41,6 +43,7 @@ public struct Command
 {
     public Vector3 Aim { get; set; }
     public bool Fire { get; set; }
+    public bool Feint { get; set; }
     public bool Stim { get; set; }
     public bool Guard { get; set; }
     public float Move { get; set; } // Held horizontal input, -1 to 1.
@@ -53,6 +56,7 @@ public sealed class Fighter
     public Phase Phase { get; private set; }
     public Vector3 Direction { get; private set; }
     public bool Fired { get; internal set; }
+    public bool FeintUsed { get; private set; }
     public Part Hit { get; internal set; }
     public float Lean { get; private set; }
     public float Duck { get; private set; }
@@ -68,6 +72,7 @@ public sealed class Fighter
     public bool CanInject => !StimUsed && HP > 0 && HP < maxHP && Phase == Phase.Ready && CanDodge;
 
     int dodge, maxHP;
+    bool plannedFeint;
     float dodgeAge, remaining;
     double stimElapsed;
 
@@ -80,6 +85,7 @@ public sealed class Fighter
         Phase = Phase.Ready;
         Direction = default;
         Fired = false;
+        FeintUsed = plannedFeint = false;
         Hit = Part.Miss;
         dodge = 0;
         Lane = 0;
@@ -151,9 +157,15 @@ public sealed class Fighter
         remaining -= dt;
         switch (Phase)
         {
-            case Phase.Ready when input.Fire && Guard == 0:
+            case Phase.Ready when Guard == 0 && (input.Fire || (input.Feint && !FeintUsed)):
+                plannedFeint = input.Feint && !FeintUsed;
                 Phase = Phase.Raise;
                 remaining = t.raiseTime;
+                break;
+            case Phase.Raise when !FeintUsed && (input.Feint || (plannedFeint && remaining <= 0)):
+                FeintUsed = true;
+                Phase = Phase.Feint;
+                remaining = t.feintRecovery;
                 break;
             case Phase.Raise when remaining <= 0:
                 Phase = Phase.Commit;
@@ -164,16 +176,22 @@ public sealed class Fighter
                 Phase = Phase.Recover;
                 remaining = t.recoveryTime;
                 break;
-            case Phase.Recover when remaining <= 0:
+            case Phase.Feint or Phase.Recover when remaining <= 0:
                 Phase = Phase.Ready;
                 break;
         }
     }
 }
 
+// Shots report the target's actual HP change. Stims and feints have no hit location.
+public readonly record struct RoundEvent(float Time, bool Local, Part? Hit, int HpChange, bool Feint = false);
+
 public sealed class DuelRules
 {
     readonly Tuning tuning;
+    readonly List<RoundEvent> history = [];
+    public IReadOnlyList<RoundEvent> History => history;
+    public float RoundTime { get; private set; }
     public Fighter Player { get; } = new Fighter();
     public Fighter Bot { get; } = new Fighter();
     public float Countdown { get; private set; }
@@ -205,6 +223,8 @@ public sealed class DuelRules
 
     void ResetFighters(bool newMatch)
     {
+        history.Clear();
+        RoundTime = 0;
         Countdown = tuning.countdown;
         Player.Reset(tuning.hp, newMatch);
         Bot.Reset(tuning.hp, newMatch);
@@ -221,14 +241,43 @@ public sealed class DuelRules
             return;
         }
 
+        RoundTime += dt;
+        Advance(Player, player, dt, true);
+        Advance(Bot, bot, dt, false);
+
         // Both rays see this tick's poses, even if the first hit would be lethal.
-        Player.Advance(dt, player, tuning);
-        Bot.Advance(dt, bot, tuning);
         if (Player.Fired) Player.Hit = trace(true, Player.Direction);
         if (Bot.Fired) Bot.Hit = trace(false, Bot.Direction);
-        Bot.HP = Math.Max(0, Bot.HP - tuning.Damage(Player.Hit));
-        Player.HP = Math.Max(0, Player.HP - tuning.Damage(Bot.Hit));
+        if (Player.Fired) ApplyShot(true, Player.Hit, Bot);
+        if (Bot.Fired) ApplyShot(false, Bot.Hit, Player);
         if (Finished && Player.HP > 0) PlayerWins++;
         if (Finished && Bot.HP > 0) BotWins++;
+    }
+
+    void ApplyShot(bool local, Part hit, Fighter target)
+    {
+        int before = target.HP;
+        target.HP = Math.Max(0, before - tuning.Damage(hit));
+        history.Add(new(RoundTime, local, hit, target.HP - before));
+    }
+
+    void Advance(Fighter fighter, Command input, float dt, bool local)
+    {
+        int before = fighter.HP;
+        var phase = fighter.Phase;
+        fighter.Advance(dt, input, tuning);
+        if (phase == Phase.Raise && fighter.Phase == Phase.Feint)
+            history.Add(new(RoundTime, local, null, 0, Feint: true));
+        int gain = fighter.HP - before;
+        if (gain <= 0) return;
+        // Combine healing ticks until a shot or feint intervenes.
+        for (int i = history.Count - 1; i >= 0 && history[i].HpChange > 0; i--)
+        {
+            var heal = history[i];
+            if (heal.Local != local) continue;
+            history[i] = heal with { HpChange = heal.HpChange + gain };
+            return;
+        }
+        history.Add(new(RoundTime, local, null, gain));
     }
 }

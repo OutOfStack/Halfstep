@@ -6421,11 +6421,11 @@ MonoBehaviour:
   dark: {fileID: 2100000, guid: b799655cbb04dd045a56b77637db0565, type: 2}
   tuning:
     hp: 100
-    head: 55
-    torso: 35
-    gunArm: 18
-    guardArm: 15
-    leg: 20
+    head: 40
+    torso: 25
+    gunArm: 13
+    guardArm: 11
+    leg: 15
     countdown: 3
     raiseTime: 0.24
     commitTime: 0.26

@@ -119,24 +119,32 @@ Add a test for every combat rule you change. Run each case for both fighters, st
 
 | Case | Expected result |
 | --- | --- |
-| One torso hit | 65 HP remain. |
-| One gun-arm or guard-arm hit | The gun arm leaves 82 HP. The guard arm leaves 85 HP. |
-| Two head hits | The first leaves 45 HP. The second ends the round. |
-| Head, torso, then leg | The first two leave 10 HP. The leg hit ends the round. |
+| One torso hit | 75 HP remain. Four torso hits end the round. |
+| One limb hit | The gun arm leaves 87 HP, the guard arm 89 HP and the leg 85 HP. |
+| Three head hits | The first leaves 60 HP. The second leaves 20 HP. The third ends the round. |
+| Head, torso twice, then leg | The first three hits leave 10 HP. The leg hit ends the round. |
 | Aim changes during Raise and again after Commit | Only the change before commitment affects the shot. |
 | A miss followed by another fire press during recovery | HP stays unchanged and no second shot fires during recovery. |
+| Feint from ready or during a raise | `Player/Feint` (Q) lowers the pistol before commitment. No glint, shot or damage. Movement stays available. A new round restores the feint. |
+| Feint after lock or after spending the charge | The real shot fires normally. |
 | A round win, then a draw at match point | Award one point for the win. Replay the draw at the same score. |
 | Either fighter reaches the win target | End the match. A rematch starts at 0–0. |
-| Stim after a head hit | 45 HP becomes 55 after half a second and 65 after one second. Block movement, fire and guard until completion. |
+| Stim after a head hit | 60 HP becomes 70 after half a second and 80 after one second. Block movement, fire and guard until completion. |
 | Hit during injection | Apply damage normally. A lethal hit ends the round. The charge stays spent through wins, losses and draws until a new match. |
 
 The [combat tests](../Assets/Tests/DuelChecks.cs) use the Unity Test Framework. Run `unity test . --mode EditMode` with the project closed or `unity command test run --mode editor --wait` against the running Editor outside Play mode.
 
-For the [bot aim regression check](../tools/check-bot-aim.cs), open SampleScene and enter Play mode. Run `unity command script eval --file tools/check-bot-aim.cs` from the project root. Each timing starts with the same empty bot memory. The same duck should produce the same shot direction and hit with or without frames drawn between combat ticks.
+For the [bot aim regression check](../tools/check-bot-aim.cs), open SampleScene and enter Play mode with default free movement. Run `unity command script eval --file tools/check-bot-aim.cs` from the project root. The same duck should produce the same shot direction and hit with or without frames drawn between combat ticks. The P22 check also compares one tick of movement with two ticks in either direction and a duck. Only the longer moves and the duck should trigger the occasional lower aim on the following shot.
+
+The P23 check compares standing, ducking before lock and ducking after lock. An early duck should put the bot's aim 55 cm below standing eye level. Learned lateral leads and predicted ducks still apply. All cases must lock and fire on the same ticks, with the direction fixed after lock.
+
+The P25 check makes two early strafes and expects one bluff before the third real shot. In Play mode also try Q from ready, Q during a raise and Q after the glint. Check the rival cue and round log. Set the Duel component's `feintAfter` to zero in Play mode to compare against a bot that never bluffs.
 
 The [balance harness](../tools/duel-harness.cs) runs only combat ticks. Leave `firstTo` at `null` for single rounds. Set it to 2 or 3 for scored matches and set `matchesPerSession` to control how often the bot forgets the player. The scripted player uses the bot's injection policy. Set `stimHealth` to 0 for the previous baseline.
 
 Both scripts reset the match and bot memory, stop existing audio and mute the duel while running. `DuelAudio` skips playback on a muted source so accelerated shots never enter the mixer. Both scripts check for unexpected playback and restore the previous mute setting. Mute the Game view before entering Play mode and restore it after leaving to cover the time outside the scripts.
+
+With shields enabled, run `unity command script eval --file tools/check-guard.cs` in a fresh Play session. The [shield check](../tools/check-guard.cs) fires rays in both directions with the guard up and down. The lower torso should be protected only while guarding. Head and leg shots should still connect. The check resets the match and bot memory.
 
 The [P11 trial](proposals.md#p11--decide-whether-your-own-dodge-moves-your-committed-shot) has a separate local check. If your checkout includes `tools/check-shot-shift.cs`, run `unity command script eval --file tools/check-shot-shift.cs` in a fresh Play session with free movement. It checks that turning alone leaves the diamond hidden, strafing reveals the original aim point, the shot lines up with the amber cross and the cue clears on fire. It resets the match and bot memory.
 

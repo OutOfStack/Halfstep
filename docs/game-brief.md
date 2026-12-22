@@ -27,6 +27,7 @@ The current prototype starts with free movement and shields on. Wait for the thr
 | --- | --- |
 | Mouse | Aim |
 | Left click | Raise the pistol and fire |
+| Q | Fake a raise, or cancel your current raise before the glint. Once per round. |
 | A / D | Hold to move left or right. Release to stop. In step or lean mode, tap once per move. |
 | S | Duck and stand up in the same position |
 | F | Cycle through free movement → three positions → leans |
@@ -35,13 +36,24 @@ The current prototype starts with free movement and shields on. Wait for the thr
 | E | Use your one stim injector for the match |
 | Esc | Pause or resume |
 | Left click while paused | Resume |
+| A / D after a round | Page through a long round log |
 | Left click after a round | Continue, replay a draw or start a rematch after the final score |
+
+**Round log.** Read from top to bottom. Each shot shows who fired, what they hit and how much health the target lost. Blocks and misses deal zero damage. Feints appear when the pistol starts to lower. Green stim entries show health restored to the named fighter. A shot during a heal splits the gain into before and after. Times start when the countdown ends.
+
+**[Feint trial](proposals.md#p25--feint-before-commitment).** Tap **Q** when ready to fake a shot, or press it during a real raise to back out. You can move while lowering the pistol. You can't fire or guard for those 320 ms. A glint always means a real shot. The rival tries a bluff after two consecutive early defenses. If you see **RIVAL FEINT**, you have an opening to fire.
 
 **Your shot.** Keep aiming while the pistol rises. When the cross turns amber, the shot direction locks. You can still look around. Moving or ducking carries the shot with you. In the P11 trial, a small diamond marks where you aimed at lock, and a line connects it to the amber cross where the shot is headed.
 
 **Rival aim.** In free movement, the white tick on the bottom bar shows your position. The amber mark above it shows where the rival is aiming along the line. The rival remembers how you answer from each spot, across rematches. Repeat the same move or duck there and it starts aiming for it. **Rival aim** appears as the rival raises the pistol and turns amber when the direction locks. Height stays uncertain. If the mark leads your movement, try reversing at the lock.
 
-**Shield.** Hold the right mouse button as the rival's pistol rises. A fully raised shield covers your chest and leaves your head and legs exposed. Lower it before firing or dodging. It takes two seconds to recharge.
+**Shield.** Hold the right mouse button as the rival's pistol rises. A fully raised shield covers the torso down to the belt and leaves the head and legs exposed. Lower it before firing or dodging. It takes two seconds to recharge.
+
+**Rival timing.** The rival waits 450–1,150 ms before starting the first raise of a round. After recovering from a shot it waits 150–500 ms while ready. A torso hit gives it a one-in-three chance to prepare a guard against your next shot. It also prepares a guard after ducking into a headshot.
+
+**[P22 playtest](proposals.md#p22--dodge-and-counter).** In free movement, both fighters take 260 ms to travel from center to edge. If you duck at the instant the rival fires or move more than 9% of a step between the glint and the shot, the rival has a 50% chance to aim lower on the next shot. The current shot stays locked. Watch whether moving still feels responsive and whether you want to shoot first.
+
+**[P23 playtest](proposals.md#p23--aim-against-early-ducks).** In free movement, if you're already ducking as the rival locks, it aims at standing chest height. It can still lead you sideways or aim for a duck it has learned to expect. Duck after the glint and the rival can no longer adjust that shot.
 
 **Stim trial.** Each fighter has one charge per match. Tap **E** when wounded, with the pistol ready, shield down and dodge recovery finished. You regain up to 20 HP over one second. You can aim and take damage during that second, but you can't move, fire or guard. Watch the charges beside both health bars. A new round restores health. A new match also restores the charges.
 
@@ -68,19 +80,19 @@ Start each fighter at 100 HP. Test location-based damage alone, without armor or
 
 | Target | Damage |
 | --- | ---: |
-| Head | 55 |
-| Torso | 35 |
-| Gun arm | 18 |
-| Guard arm | 15 |
-| Leg | 20 |
+| Head | 40 |
+| Torso | 25 |
+| Gun arm | 13 |
+| Guard arm | 11 |
+| Leg | 15 |
 
-A head hit and a torso hit leave 10 HP. At that point, a shot at an exposed leg can finish the round. Watch whether players discover that choice on their own.
+Two headshots leave 20 HP. A third headshot or a torso hit finishes the round. A headshot and two torso hits leave 10 HP, so even an exposed limb is enough to finish. Keep aiming, movement and firing responsive as rounds get longer.
 
 ### What to watch for
 
 Watch how players adapt as the bot learns their responses during a first-to-three match. Record round and match lengths and count unprompted rematches separately from clicks to continue a match.
 
-The [P16 injector trial](proposals.md#p16--add-a-strategy-layer) gives each fighter one visible charge per match. A one-second injection restores up to 20 HP and prevents moving, firing or guarding. After a headshot, a full dose takes you from 45 to 65 HP, enough to survive another headshot. Watch when players give up a countershot to heal and when they save the charge for another round.
+The [P16 injector trial](proposals.md#p16--add-a-strategy-layer) gives each fighter one visible charge per match. A one-second injection restores up to 20 HP and prevents moving, firing or guarding. After two headshots, a full dose takes you from 20 to 40 HP, enough to survive a torso hit. Watch when players give up a countershot to heal and when they save the charge for another round.
 
 1. Can players explain which movement made a shot miss?
 2. Can they deliberately bait a dodge and punish it, or dodge a shot and fire back in time?
@@ -105,7 +117,7 @@ Try these individually once the first duel works. Each is an open question.
 
 ### Timing and tactics
 
-- **Feints and steady aim.** Can cancelling a raise before commitment draw out an early dodge? Separately, try holding right click to shorten the time from commitment to fire at the cost of a more obvious tell.
+- **Steady aim.** Try shortening the time from commitment to fire at the cost of a more obvious tell.
 - **Weapon rhythm.** Compare a revolver with a long recovery and roughly 350 ms from commitment to fire against a semi-automatic pistol with roughly 150 ms. Try each in a mirror match. Can players learn when to react and when to predict?
 - **Guard and footwork.** Try a raised forearm that intercepts chest shots but prevents firing. Separately, let a successful dodge earn a step forward while the rival yields the same distance. Does pressure near the platform edge change anyone's decisions?
 - **Stalling.** If waiting dominates, try a timer. The fighter with more HP wins when time runs out. Check whether the leader simply stops attacking. Test slow aim drift separately.

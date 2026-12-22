@@ -8,8 +8,8 @@ public sealed class DuelFighter : MonoBehaviour
     [SerializeField] internal Transform muzzle;
     [SerializeField] Transform hips, spine, shoulder, guard, elbow, pistol;
     [SerializeField] Transform[] thighs, shins, ankles;
-    [SerializeField] Vector3 shieldSize = new(.56f, .58f, .035f);
-    [SerializeField] Vector3 shieldOffset = new(0, -.43f, .38f);
+    [SerializeField] Vector3 shieldSize = new(.56f, .655f, .035f);
+    [SerializeField] Vector3 shieldOffset = new(0, -.4675f, .38f);
     BoxCollider shield;
     Transform plate, injector, dose, offElbow;
     public Transform Eye => eye;

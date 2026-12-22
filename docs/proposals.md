@@ -23,10 +23,10 @@ Updated 2026-12-22. **Accepted** and **Rejected** record owner decisions on the 
 | ID | Proposal | Status | Scope |
 | --- | --- | --- | --- |
 | P01 | Keep the crosshair centered | Accepted | Separate marker shows the committed shot |
-| P02 | Shorten the pistol raise | Not tried | Log clicks during recovery first |
+| P02 | Shorten the pistol raise | Testing | [100 ms trial](#pistol-timing-trials) sped up repeated fire and locked aim mid-move more often |
 | P03 | Flip the bot's dodge preference after a hit | Rejected | Removed. The bot still learns the player's movement |
-| P04 | Give a miss a counterattack window | Not tried | Revisit with P08 active |
-| P05 | Shorten recovery | Not tried | Test separately after P04 |
+| P04 | Give a miss a counterattack window | Testing | [300 ms delay](#pistol-timing-trials) made no difference to the usual counter |
+| P05 | Shorten recovery | Testing | [850 ms trial](#pistol-timing-trials) lost the late counter window. No 700 ms match trial |
 | P06 | Explain hits and near misses | Accepted | Keep tracers, impacts and hit labels |
 | P07 | Dodge clears the center line | Accepted | Keep the hit shapes and eye-level starting aim |
 | P08 | Bot reacts to the glint | Accepted | The early guess rate can still change |
@@ -42,6 +42,28 @@ Updated 2026-12-22. **Accepted** and **Rejected** record owner decisions on the 
 | P18 | Move freely along a line | Accepted | Held A/D is the default. Speed is tunable |
 | P19 | Hide the rival's aim height | Accepted | Keep lateral information and leave height uncertain |
 | P20 | Bot reads free movement | Testing | Compare memory between matches |
+| P21 | [Standing head and belly fire](#p21--standing-head-and-belly-fire) | Accepted | Implemented lower shield coverage, less predictable guarding and a shorter bot pause after recovery |
+| P22 | [Dodge and counter](#p22--dodge-and-counter) | Testing | Playable by default. Both fighters strafe in 260 ms from center to edge. The bot sometimes aims lower after an evasion |
+| P23 | [Aim against early ducks](#p23--aim-against-early-ducks) | Testing | Playable with P24. The bot aims at standing chest height against an early duck and keeps its learned predictions |
+| P24 | [Lower pistol damage](#p24--lower-pistol-damage) | Testing | Playable by default. Two headshots leave 20 HP. No added delays |
+| P25 | [Feint before commitment](#p25--feint-before-commitment) | Testing | Playable. Q bluffs once per round. The bot tries a feint after two early defenses |
+
+## Pistol timing trials
+
+**Codex · 2026-12-22 · Muted Unity Play mode.** Keep the current timings for now. I tested P02, P04 and P05 separately using temporary versions of the [duel harness](../tools/duel-harness.cs). The game defaults stayed unchanged. **Claude CLI** proposed the rapid-fire and counter comparisons, then independently reviewed the first 50-match results. Claude also advised against adopting any of the three. I ran the simulations and follow-up checks. Neither review measures human input feel.
+
+Each cell gives **match wins out of 200**. Times in parentheses are median match lengths including countdowns. Each match used free movement, shields and stims, with bot memory cleared every five matches. Round seeds were `1701 + 100 × match index + round index`, both indices starting at zero. No match hit the 60 s per-round limit.
+
+| Change from current build | Fire when ready | Click 5 times/s | Dodge and counter |
+| --- | ---: | ---: | ---: |
+| Current | 188 (25.9 s) | 179 (31.5 s) | 200 (47.2 s) |
+| P02 · 100 ms raise | 191 (24.2 s) | 192 (24.7 s) | 200 (44.0 s) |
+| P04 · 300 ms delay after missing | 188 | 179 (31.5 s) | 200 |
+| P05 · 850 ms recovery | 195 (23.5 s) | 187 (27.7 s) | 200 (48.9 s) |
+
+Both firing scripts stood still, tracked sideways and alternated head and belly aim. The counter script moved 200 ms after the glint, ducking one third of the time and otherwise reading the horizontal marker. It tracked the chest and clicked 480 ms after the rival fired. P04's ready-fire and counter runs were split into 50 and 150 matches. Each batch matched its control, so no pooled median is reported.
+
+**Sensitivity check.** With up to 12 cm of aim error on each axis, 160–260 ms dodge reactions and 400–560 ms counter delays, the counter won 93/100 at baseline, 91 with P02, 93 with P04 and 90 with P05. Five clicks per second with the same aim error won 80, 86, 80 and 88 respectively. Precise scripts make both strategies look very strong. The next comparison should test why standing still and alternating targets works so well before speeding up the pistol.
 
 ## Removal of P03 and P12
 
@@ -144,6 +166,10 @@ The player reported a laggy crosshair and difficulty understanding the firing de
 
 - **Review · Claude (Opus 5.5) · 2026-12-20 · Need evidence** — Code inspection, not played. "Couldn't tell why the shot was delayed" has two possible causes in the code, and this proposal addresses only the first. (1) A click is silent for 260 ms: the first sound is the latch at commitment. (2) A click during recovery is dropped with no feedback. [DuelRules.cs](../Assets/Combat/DuelRules.cs) only accepts Fire when ready, and the test `TrackUntilCommitAndIgnoreFireWhileRecoveringFromMiss` locks that in. A click 100 ms before the pistol is ready does nothing, and that feels like lag. Before changing timing, log which phase each click lands in during a session. Or try two changes that leave every timing alone: a draw sound on the click, and a dry click when you can't fire. Side effect to flag: the bot starts its dodge a fixed 320 ms after the player's raise begins ([Duel.cs](../Assets/Duel.cs), `botDodge = reactionTime`). Its dodge completes about 160 ms before the shot today. With a 100 ms raise that margin drops to about 20 ms, so win rates would move for reasons unrelated to how readable the raise is to people. Compare with P08 in place, or hold the bot fixed.
 
+**Codex · 2026-12-22 · [P02 trial](#pistol-timing-trials).** Keep the 240 ms raise. At the current 260 ms commitment setting, the shorter raise moved the measured click-to-shot delay from 540 to 400 ms. With the original 340 ms setting it fell from 620 to 480 ms. At five scripted clicks per second, 12,370/20,921 clicks arrived during recovery at baseline and 9,654/17,579 with the shorter raise. These counts describe the script, not the owner's clicks.
+
+Claude asked why early counters took longer with the shorter raise. When the script clicked as it dodged, the shooter's eye moved over 1 cm between lock and fire on 251/768 shots at baseline and 1,015/1,070 with the shorter raise. Of those moving shots, 5 and 305 missed respectively. On the shorter raise, the bot was ducking for 104 of 105 misses attributed to its evasions. The normal glint-to-fire window stayed at 280 ms. Try clearer feedback for a click during recovery before changing the raise.
+
 ### P03 · Make the bot's duck a habit players have to discover
 
 **Codex · 2026-12-20 · Open**
@@ -182,6 +208,10 @@ The player reported a laggy crosshair and difficulty understanding the firing de
 
 - **Review · Claude (Opus 5.5) · 2026-12-20 · Revise** — Code inspection, not played. I don't think recovery-time dodging is why counters fail. The bot starts a dodge 320 ms after the player's raise begins, every time, without waiting for the glint ([Duel.cs](../Assets/Duel.cs)). A human defender only gets the glint 260 ms after the click. Any counter fails against an opponent that reacts to clicks (P08). Timing check on the proposal: a counter clicked on the glint fires about 500 ms after the miss. A lockout short enough to be "brief" ends before that, so it changes nothing. One long enough to matter makes dodge-then-counter a guaranteed hit, the failure the Check already names. The owner should also say what "clean counter" means. The brief promises a shot "before the shooter recovers", one that can't be answered with a shot, and recovery already gives that. It doesn't promise a shot that can't be dodged. Alternative: P08 first, then measure counters again. If they still never land, try a short recoil lock (about 200 ms after any shot, hit or miss) rather than a rule that depends on missing.
 
+**Codex · 2026-12-22 · [P04 trial](#pistol-timing-trials).** Drop the delay from consideration for now. The harness postponed new movement and duck commands for the fighter who missed, preserving movement in progress. At Claude's suggestion I verified that both fighters actually faced the delay. After simultaneous misses, evasions requested at 60 ms began at 60, 300 and 800 ms under the three settings.
+
+The usual 480 ms counter came too late for the 300 ms delay to matter. Even when the player clicked at the start of the dodge, 53 delayed bot evasions left counter hits unchanged at 259/429 in 50 matches. An 800 ms stress test produced 272/441. With a player who both initiated and dodged, the 300 ms rule delayed 3 player and 48 bot responses, with 50/50 wins either way.
+
 ### P05 · Test faster recovery separately
 
 **Codex · 2026-12-20 · Open**
@@ -193,6 +223,8 @@ The player reported a laggy crosshair and difficulty understanding the firing de
 **Reviews and decisions**
 
 - **Review · Claude (Opus 5.5) · 2026-12-20 · Revise, then defer** — Code inspection, not played. The premise doesn't hold under the current rules. Recovery gates only the next shot. Dodging is separate (`CanDodge` in [DuelRules.cs](../Assets/Combat/DuelRules.cs)), so a shorter recovery doesn't close the window for a counter. It only changes whether the original shooter can shoot back. Timing: a counter fires about 840 ms after the shooter's commitment. With 850 ms of recovery, the shooter's next shot fires about 1.8 s after that commitment, so the counter still lands first. What this really tests is tempo. "Rapid clicking" can't win today because clicks during recovery are dropped (see P02). Defer until P04 and P08 are settled, then judge it by shots per round and round length.
+
+**Codex · 2026-12-22 · [P05 trial](#pistol-timing-trials).** Keep 1,100 ms. After a rival miss, 1,795/1,804 countershots fired before the rival was ready at baseline, versus 0/1,920 with 850 ms recovery. The hit rates were still similar (1,079/1,804 and 1,132/1,920). As Claude pointed out, being ready still leaves the rival a full raise and commitment before firing again. Clicking earlier, 300 ms after the miss, restored the window for 443/447 countershots in a 50-match check. The standard deliberate counter lost its margin, so I skipped the 700 ms match trial.
 
 ### P06 · Make hits and near misses easier to explain
 
@@ -757,6 +789,163 @@ The scene used 260 ms commitment, 80 ms dodge, 0.47 m lean, 200–300 ms bot rea
   **For hand play.** A real player isn't a fixed script. Check whether the bot feels like it's learning you or reading your mind. The amber tick shows a lead, but a predicted duck only shows as a lower aim, so check whether you can tell when it's waiting for your duck. If memory across rematches feels unfair, a gentler option is to forget a situation after a few rounds without seeing it.
 
 - **Review · Codex · 2026-12-22** — **Keep learning, retest memory across rematches.** Claude suggests forgetting stale situations. I would measure how quickly a player can break a learned pattern first. The default read already corrects itself when a different response occurs in the same situation.
+
+### P21 · Standing head and belly fire
+
+**Codex · 2026-12-22 · Muted Unity Play mode, temporary trials only.** I reproduced the [timing trial](#pistol-timing-trials) result of 179 wins in 200 matches. Reversing the order to belly first won 199. The player tracked the rival sideways. Keeping the sights fixed instead cut the original 179 wins to 91.
+
+**Why it works.** At six meters, a center-line ray aimed 79–85 cm below eye level passes under a fully raised shield and still deals torso damage. That hit tells the bot to guard the next shot, leaving its head exposed and preventing it from moving or shooting. With belly first, 645 of 659 shots facing a raised guard hit the head. The bot also waits 450–1,150 ms after recovery while the player can fire again immediately.
+
+**Recommended trial.** Extend the bottom of both shields by 7.5 cm, keeping the top fixed (65.5 cm tall, center 46.75 cm below the eyes). After a torso hit, give the bot a one-in-three chance to prepare a guard instead of always preparing one. Keep its existing response to ducking into a headshot. After the bot fires and recovers, let it wait 150–500 ms before starting its next raise. Keep the opening delay, glint reaction, damage and player timings unchanged. A ray sweep from both sides confirmed that the extended shield covers the gap and leaves head and leg shots open.
+
+**Checks.** These are player match wins out of 200 on fresh seeds. Median seconds include countdowns. The standing scripts clicked five times a second unless specified. The [harness](../tools/duel-harness.cs) variants used the timing trial's rules with seeds `50101 + 100 × match index + round index`. All matches finished.
+
+| Player strategy | Current wins | Trial wins | Median seconds, current → trial |
+| --- | ---: | ---: | ---: |
+| Head then belly | 171 | 32 | 32.3 → 33.1 |
+| Belly then head | 191 | 92 | 26.9 → 34.8 |
+| Belly only | 192 | 51 | 26.1 → 35.2 |
+| Belly twice then head | 186 | 63 | 29.8 → 34.8 |
+| Head only | 109 | 62 | 37.7 → 33.5 |
+| Belly then head as soon as ready | 195 | 107 | 22.5 → 33.6 |
+| Dodge on the glint and counter | 200 | 200 | 47.3 → 34.9 |
+
+**Claude CLI · Independent review summarized by Codex.** Claude proposed isolating the bot's extra wait and checking other aim orders and click rates. After reviewing the results, Claude favored testing the combination, questioned the perfect counter win rate and asked for each change separately, a 50% guard chance and a check around the lower edge of the head. Claude reviewed the data. Codex ran the tests.
+
+- **Individual changes.** On the first 100 seeds, belly-first alternation won 98 matches at baseline, 97 with only the shield extension, 89 with only the shorter pause, 84 with only the one-in-three guard and 42 with all three. Using a 50% guard chance in the combination raised this to 56. Shield extension alone cut belly-only wins from 96 to 5.
+- **Other patterns.** Always guarding after two torso hits made belly-belly-head win 34/40. Shortening the pause only against stationary players let tiny sidesteps win 62/80 under input error, compared with 42/80 for the unconditional change. Across five other click intervals from 120 to 340 ms, belly-first alternation won 34–35/60 with the recommended changes.
+- **Limits.** Perfect aim 13 cm below eye level still won 47/65, falling to 15/65 with up to 12 cm of error per axis. The counter won 77/80 with aim error, 160–260 ms reactions and 400–560 ms counter delays, up from 70/80. The trial curbs standing fire but makes countering very reliable. In human play, check whether initiating still feels worthwhile and whether a player can read the bot's shorter pause.
+
+**Owner decision · 2026-12-22 · Implement P21.** Both fighters now use the extended shield. The bot rolls a one-in-three guard after torso hits and waits 150–500 ms when ready after recovery. The opening delay stays at 450–1,150 ms.
+
+**Codex · Implementation checks.** The [shield probe](../tools/check-guard.cs) passed in both directions. In 300 seeded rounds the bot prepared 94 guards after torso hits and both wait times stayed in range. The standard [duel harness](../tools/duel-harness.cs) ran all 14 strategies before and after the change. Standing belly fire fell from 37 to 20 wins in 50 rounds, eye-level fire from 20 to 12, and the fixed right-duck-left chest counter rose from 9 to 15.
+
+Repeating the 200-match comparison on the implemented build gave 39 wins for head then belly, 96 for belly then head and 55 for belly only. The counter still won 200. The prototype used a separate seeded guard roll. The game uses Unity's random stream for all bot decisions, so subsequent choices differ.
+
+### P22 · Dodge and counter
+
+**Codex · 2026-12-22 · Muted Unity Play mode, temporary trials only.** The player can wait for the bot to shoot, move at the glint and counter at chest height. In the first P21 run, this won 600/605 rounds and all 200 matches. Waiting without moving won 0/200. Picking a dodge at random still won 197/200. The problem extends beyond reading the aim marker.
+
+**Why it works.** The two sides fired almost equally often. The script aimed 55 cm below the eyes, hitting the torso when the bot stood still and often hitting the head when it ducked. All 1,061 shots against a ducking bot connected, including 453 headshots. The bot aimed at eye level or 36 cm below and hit only 45 of 812 player ducks. Strafing often left only an arm exposed. The script dealt 24.5 HP per shot and took 7.5, counting actual health lost. The bot can guard or dodge while recovering.
+
+**Claude CLI · Independent reviews summarized by Codex.** Claude suggested matching reaction times, isolating aim height and checking whether the player could bait an adaptation by alternating between standing and ducking. After reviewing the results, Claude favored a human trial of the combined change and flagged the risk of sluggish movement. Codex ran the tests.
+
+**What I tried.** In separate 70-match checks, reacting at 200 ms after the glint still gave the player 70 wins. Preparing a guard for every available counter gave 69. Always aiming 55 cm down cut wins to 31, but guarding every shot then won 40/40 in a separate check. A deeper duck, faster lateral bot responses and tracking five previous evasions each left a reliable winning script. Forcing a long sidestep on repeated counters pushed median matches over 80 seconds.
+
+**Best candidate for a human trial.** Move from center to edge in 260 ms for both fighters, up from 200 ms. If the player was ducking at fire time or shifted more than 9% of a step between the bot's lock and fire, give the bot a 50% chance to aim 55 cm below eye level on its next shot. Otherwise use the existing target selection. Keep the existing movement prediction, glint, shot timing and recovery. No change to a shot already in flight or locked. In separate checks, changing aim alone left the strafe-only player at 40/40, and slower movement alone left it at 38/40.
+
+**Fresh comparison.** Player match wins out of 200 per row. The [harness](../tools/duel-harness.cs) variants used seeds `120101 + 100 × match index + round index`, clearing bot memory every five matches. All matches finished. The standard counter moves 200 ms after the glint and clicks 480 ms after the shot. It ducks one third of the time and otherwise moves away from the horizontal marker. The less precise script adds up to 12 cm of aim error per axis, varies the reaction from 160 to 260 ms and varies the counter delay from 400 to 560 ms.
+
+| Strategy | P21 | P22 trial | Median match seconds, P21 → trial |
+| --- | ---: | ---: | ---: |
+| Read marker, dodge and counter | 200 | 141 | 34.8 → 43.7 |
+| Read marker, strafe only | 200 | 135 | 34.8 → 45.0 |
+| Random dodge and counter | 197 | 120 | 36.5 → 42.8 |
+| Read marker, less precise | 194 | 117 | 37.4 → 45.0 |
+| Strafe only, less precise | 193 | 137 | 36.8 → 42.9 |
+| Random dodge, less precise | 169 | 90 | 42.3 → 43.0 |
+| Stand, belly then head at five clicks/s | 103 | 113 | 33.1 → 33.2 |
+| Stand, belly then head whenever ready | 116 | 124 | 32.7 → 32.4 |
+
+**Still open.** With fixed 180 ms reactions the mixed counter still won 55/55. At 200 ms it won 32/55 and at 240 ms only 2/55 on the same seeds. Alternating a duck and standing still won 1/55. The sharp timing threshold and the small increase in standing-fire wins deserve attention. Compare the two movement speeds by hand before adopting P22. Check whether a late move feels understandable and whether players still choose to shoot first.
+
+**Owner decision · 2026-12-22 · Playable trial.** P22 is on by default for hands-on testing. The bot checks the player's position at lock against the position at fire and checks whether the player is ducking at fire. The lower aim applies only to the next shot. Existing movement predictions still take precedence.
+
+**Codex · Implementation checks.** All 57 EditMode tests passed. The [bot check](../tools/check-bot-aim.cs) found no low follow-ups after standing still or moving for one tick. Two ticks in either direction and a duck each triggered 32/64. The standard [duel harness](../tools/duel-harness.cs) ran all 14 strategies before and after the change. Standing belly fire went from 20 to 17 wins in 50 rounds. The fixed right-duck-left chest counter rose from 15 to 28.
+
+The 2,200-match rerun used the comparison seeds above. All matches finished. The implemented bot draws from Unity's random stream instead of the prototype's separate aim roll. The mixed counter won 128/200 matches (median 43.8 s), strafing alone won 123 and random movement won 108. With input error the same scripts won 112, 125 and 83 respectively. Standing belly-then-head fire still won 113/200 at five clicks per second and 124/200 when firing as soon as ready.
+
+**Review · Claude (Opus 5.6) · 2026-12-23 · 200 ms against 260 ms on the current build.** Muted Unity Play mode with P23–P25 on. The owner asked what changes at the old speed. The default stays at 260 ms. Each cell covers 1,000 matches: 500 from seed 412101 and 500 from 912101, seeds `start + 100 × match index + round index`, bot memory cleared every five matches. Both speeds used the same scripted timings, 180–460 ms strafes, up to 12 cm of aim error per axis and no stim, guard or feint from the player. All matches finished.
+
+| Player strategy | Match wins, 260 → 200 ms | Bot hit rate, 260 → 200 ms |
+| --- | ---: | ---: |
+| Dodge on the glint, one third ducks, then counter | 483 → 747 | 68.2% → 61.9% |
+| Strafe on the glint, then counter | 701 → 881 | 73.7% → 70.3% |
+| Strafe on the raise, then counter | 908 → 954 | 54.7% → 50.0% |
+| Irregular movement and ducks, clicking five times a second | 676 → 691 | 57.7% → 55.2% |
+| Stand and shoot | 66 → 55 | 91.8% → 91.7% |
+
+The faster speed mostly rewards moving after the glint. The last two rows are within noise. The player's hit rate stayed at about 70% in the counter rows and match lengths barely moved. Moving on the raise already wins about nine in ten at 260 ms, so speed alone doesn't fix that routine. In the 50-round [standard harness](../tools/duel-harness.cs) the fixed right-duck-left counter fell from 22 to 13 wins. The other 13 strategies moved by five wins or fewer. Scripts can't judge whether 260 ms feels sluggish.
+
+**Owner decision · 2026-12-23 · Keep 260 ms.** The rest of P22 stays in testing.
+
+### P23 · Aim against early ducks
+
+**Codex · 2026-12-22 · Muted Unity Play mode, no bot change saved.** The owner reported about ten straight wins with ordinary movement and ducks. The current bot subtracts its aim offset from the player's moving eye height. If the player ducks before lock and stands up before the shot, the bot can shoot too low.
+
+**Baseline.** With P22, irregular strafing and occasional ducks won 70/100 matches, strafing alone 52, standing still 28 and timed counters 59. These scripts tracked the opponent horizontally, aimed 55 cm below eye level with up to 12 cm error per axis and used neither guard nor stim. The casual script clicked five times a second, reversed every 280–800 ms and tapped duck every 1–2.2 s after a random first delay. It never read the rival's aim. The counter used P22's less precise timings. Seeds started at 342101 with the P22 schedule. This tests the pattern, not the exact inputs behind the reported streak.
+
+**Trials.** Raising P22's low follow-up chance to 75% barely changed casual wins (57 to 56 of 80) and hurt timed counters (48 to 27). Leading a moving player by the full commitment time cut strafe-only wins from 35 to 2 of 70. Avoid both. Aiming at the current horizontal position and standing chest height during a visible duck cut casual wins from 99 to 66 of 160, with timed counters unchanged at 94. That version also overrode P20's horizontal prediction during the duck.
+
+**Recommendation.** Keep P20 intact. Only when the player is visibly ducking during the raise, aim 55 cm below **standing** eye height unless P20 already predicts a duck. Leave the locked direction, movement speed and recovery alone. In a separate 120-match comparison starting at seed 722101, casual wins fell from 79 to 65, bot hit rate rose from 55% to 61% and timed counters stayed at 57 wins. Median casual match time went from 42.7 to 43.3 s. Applying this on half of raises still gave 74 casual wins. All matches finished.
+
+**Owner decision · 2026-12-22 · Try with P24.** Use the new damage table and preserve the existing movement and shot timings.
+
+**Codex · Muted Unity Play mode, P24 damage on both sides.** I ran the same scripts before and after enabling P23. Each 300-match row used three sets of 100 matches starting at 342101, 722101 and 932101 with the P22 seed and memory schedule. The controls used the first set. All matches finished. Percentages count bot hits per shot.
+
+| Player strategy | Player match wins before → after | Bot hit rate before → after |
+| --- | ---: | ---: |
+| Irregular movement and ducks | 206 → 135 of 300 | 54.3% → 61.4% |
+| Timed mixed counters after the glint | 164 → 164 of 300 | 67.0% → 67.0% |
+| Random ducks without strafing | 133 → 90 of 300 | 75.6% → 81.4% |
+| Irregular strafing alone | 33 → 33 of 100 | 43.3% → 43.3% |
+| Stand and shoot | 7 → 7 of 100 | 91.7% → 91.7% |
+
+Casual wins dropped in all three sets (71 → 51, 70 → 48, 65 → 36). Mean live round time for that script fell from about 11.2 to 10.6 seconds. The 700-round [standard harness](../tools/duel-harness.cs) returned identical results. Its scripted dodges start after commitment. The [aim check](../tools/check-bot-aim.cs) measured lock and fire on ticks 14 and 28 before and after, including a learned lead, a predicted duck and a duck after lock. This checks simulation timing, not end-to-end hardware latency.
+
+**Claude CLI suggested a bait test.** Codex used the bot's private timer to start a duck 20, 140 or 260 ms before its raise, so the player could rise between lock and fire. The test switched between the previous and current targeting formulas in Play mode. Its casual control reproduced the original and updated first set exactly. With no strafing, player wins per 100 matches changed from 100, 4 and 2 to 9, 5 and 4 respectively. With irregular strafing they went from 89, 1 and 0 to zero at all three offsets. This is a deliberately precise stress test. Players cannot see that timer.
+
+**Claude CLI review, summarized by Codex.** Try P23 in the playable build. Check whether anticipating the shot feels unfairly punished. Claude questioned whether the duck ended in time. The offsets were measured before the raise, about 280–520 ms before lock. In the stationary P23 runs, the player was visibly ducking at lock and upright at fire for 4,331 of 4,384 shots. The bot hit 4,157 of those 4,331 shots (96%). Compare an early duck with one just after the glint by hand before adopting P23.
+
+### P24 · Lower pistol damage
+
+**Owner decision · 2026-12-22 · Try.** Rounds often lasted only 6–8 seconds. Lower head damage to 40–45 and scale down the other hits. Keep controls responsive. Avoid extra delays such as P04's post-miss movement penalty.
+
+**Codex · Muted Unity Play mode.** The [duel harness](../tools/duel-harness.cs) ran all 14 strategies on seeds 1701–1750 per setting. All 700 rounds finished at each setting. The two match scripts used the P23 baseline inputs on 100 matches each, starting at seed 342101. Round times exclude countdowns. Match times include them. All figures below are seconds.
+
+| Head / torso / gun arm / guard arm / leg | Harness mean round | Move and duck median round | Timed counter median round | Move and duck median match |
+| --- | ---: | ---: | ---: | ---: |
+| 55 / 35 / 18 / 15 / 20 | 6.44 | 7.76 | 7.40 | 45.0 |
+| 45 / 29 / 15 / 12 / 16 | 7.90 | 9.56 | 8.58 | 54.2 |
+| 40 / 25 / 13 / 11 / 15 | 8.82 | 11.14 | 10.22 | 58.5 |
+
+**Playable choice.** Use 40 head damage for both fighters. Two headshots leave enough health to survive a limb hit. Four torso hits end an unhealed round. HP, stims, shot timing, movement and the bot are unchanged. Casual movement still won 71/100 matches compared with 70/100 before. Recheck P23 separately against this damage table.
+
+### P25 · Feint before commitment
+
+**Codex · 2026-12-22 · Proposed, untried.** The owner found that moving when the rival starts aiming wins consistently. I tested the existing P23/P24 build in muted Unity Play mode. No feints were enabled.
+
+**Current build.** Player match wins out of 200 per column. Both sets used the P22 seed schedule starting at 152101 and 312101, 100 matches each, with memory reset every five matches. All finished. The script aimed at chest height with up to 12 cm error per axis. It moved toward the opposite side on the white raise cue and fired 400–560 ms after the rival shot unless noted. It used no stim. The second column varied the script's reactions and used a horizontal target position sampled 120 ms earlier. This affected only the simulated player's aim.
+
+| Response to the raise | 160–260 ms reaction | 160–340 ms reaction with older aim |
+| --- | ---: | ---: |
+| Strafe for 260 ms every time | 22 | 28 |
+| Vary the strafe from 180 to 460 ms | 174 | 149 |
+| Vary the strafe and fire first, then counter | 193 | 182 |
+| Guard every time | 29 | 29 |
+| Alternate guard and varied strafe, guard first | 197 | 195 |
+
+With the first settings, waiting for the amber glint before the varied strafe won only 7/200. The fixed strafe won 18/40 first matches and 1/40 fifth matches. Guard then strafe still won 39/40 fifth matches. With the second settings, opening with a strafe instead of a guard in the alternating sequence won 180/200. Try these patterns by hand to see whether a simple routine remains stronger than reading each exchange.
+
+**Next trial.** Allow either fighter to cancel a raise before lock. Try one feint per fighter per round. Let the bot try it after seeing two early defenses. Lower the pistol visibly and leave a chance to shoot through the bluff. Only a real shot gets a glint. Keep the current input response, movement and real shot timings. Compare against the same scripts, including firing first. Look for fewer automatic wins and a readable opportunity to punish a feint. Drop the idea if players just wait longer.
+
+**Owner decision · 2026-12-22 · Try.** Both fighters can feint once per round. Tap Q to fake the full raise or cancel a shot during its raise. Both fighters lower the pistol for 320 ms and can move during that time. The bot tries a bluff after two consecutive locks where the player guarded, ducked, leaned or shifted more than 9% of a step during the raise.
+
+**Codex · Muted Unity Play mode.** I repeated both sets above on the same seeds. All matches finished. The table shows player match wins before and after enabling bot feints. These scripts never pressed Q.
+
+| Response | 160–260 ms reaction | 160–340 ms with older aim |
+| --- | ---: | ---: |
+| Fixed strafe | 22 → 43 | 28 → 74 |
+| Varied strafe | 174 → 184 | 149 → 142 |
+| Varied strafe and fire first | 193 → 195 | 182 → 185 |
+| Guard every time | 29 → 29 | 29 → 29 |
+| Guard then strafe | 197 → 198 | 195 → 193 |
+
+Feints did little to break the strongest routines. The bot bluffed in 685 of 737 rounds against the faster varied strafe. In separate runs with that script, opening with Q drew movement in 144 of 699 rounds and won 188/200 matches. Feinting before a counter after a torso hit saw the rival guard during 203 of 634 completed bluffs and won 177/200. Trying to shoot 200 ms after the rival revealed a feint won 191/200. The ordinary counter won 184/200. The [standard harness](../tools/duel-harness.cs) returned identical results across 700 rounds. The [bot check](../tools/check-bot-aim.cs) verified one bluff and three real locks for three shots. I also tested Q, cancelling a mouse shot, the HUD and round reset.
+
+**Claude CLI · Independent review summarized by Codex.** The bot usually waits for the glint, so an opening bluff rarely fools it. Keep P25 available for human play and watch whether players recognize and punish the bluff. Ask whether lowering the pistol feels sluggish. Claude recommends prioritizing the look and feel of shots before another balance pass.
+
+**Codex · Recommendation.** Pause bot tuning. Have a few people play the current duel while improving the rival's pose, gun animation, lighting and impact reactions. Preserve input response and skip hit freezes. Try a second weapon with a distinct rhythm before expanding the skill list.
 
 ## Next comparison · Codex and Claude · 2026-12-22
 
