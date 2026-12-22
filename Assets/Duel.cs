@@ -24,7 +24,20 @@ public sealed class Duel : MonoBehaviour
     public Tuning tuning = new();
     public float leanDistance = .47f;
     [Header("Bot")]
+    [Tooltip("Seconds before the first raise of each round.")]
     [SerializeField] Vector2 thinkTime = new(.45f, 1.15f);
+    [Tooltip("Seconds the bot waits when ready after recovering from a shot.")]
+    [SerializeField] Vector2 followUpTime = new(.15f, .5f);
+    [Tooltip("Chance to prepare a guard after taking a torso hit.")]
+    [SerializeField, Range(0, 1)] float torsoGuardChance = 1f / 3;
+    [Tooltip("P22: minimum sideways shift between lock and fire, in step lengths.")]
+    [SerializeField, Range(0, 2)] float evasionThreshold = .09f;
+    [Tooltip("P25: consecutive early defenses before the bot bluffs. Zero disables bot feints.")]
+    [SerializeField, Min(0)] int feintAfter = 2;
+    [Tooltip("P22: in free movement, chance to aim lower on the next shot after a shift or duck.")]
+    [SerializeField, Range(0, 1)] float lowAimChance = .5f;
+    [Tooltip("Meters below eye level for a low follow-up or below standing eye level against an early duck.")]
+    [SerializeField] float lowAimDrop = .55f;
     [Tooltip("How long the bot holds A/D as a fraction of the center-to-edge travel time.")]
     [SerializeField] Vector2 strafeDuration = new(.5f, 1f);
     [Tooltip("Seconds from the player's commit glint to the bot's dodge, min to max (P08).")]
@@ -45,10 +58,10 @@ public sealed class Duel : MonoBehaviour
     public DuelRules Rules { get; private set; }
     public bool Paused { get; private set; }
     public int Lights { get; private set; }
-    public float RoundTime { get; private set; }
+    public float RoundTime => Rules.RoundTime;
     public float MatchTime { get; private set; }
 
-    InputAction look, attack, move, cancel, toggleFootwork, toggleShield, guard, stim;
+    InputAction look, attack, feint, move, cancel, toggleFootwork, toggleShield, guard, stim;
     DuelAudio sound;
     DuelHud hud;
     HitZone[] playerZones, botZones;
@@ -62,6 +75,9 @@ public sealed class Duel : MonoBehaviour
     Vector3? predictedTarget;
     Vector3 center, eyeRest, playerEyeAtTick, botEyeAtTick;
     float playerStepAtLock, botStepAtLock;
+    float playerStepAtRaise;
+    int earlyDefenses;
+    internal Vector3 PlayerAimAtLock { get; private set; }
     readonly Transform[] lanes = new Transform[3];
     float playerRaise, botRaise, playerKick, botKick;
     GameObject playerFlash, botFlash;
@@ -80,6 +96,7 @@ public sealed class Duel : MonoBehaviour
     {
         look = InputSystem.actions.FindAction("Player/Look", true);
         attack = InputSystem.actions.FindAction("Player/Attack", true);
+        feint = InputSystem.actions.FindAction("Player/Feint", true);
         move = InputSystem.actions.FindAction("Player/Move", true);
         cancel = InputSystem.actions.FindAction("UI/Cancel", true);
         toggleFootwork = InputSystem.actions.FindAction("Player/ToggleFootwork", true);
@@ -163,14 +180,15 @@ public sealed class Duel : MonoBehaviour
 
     void PrepareRound()
     {
-        RoundTime = playerRaise = botRaise = playerKick = botKick = 0;
+        playerRaise = botRaise = playerKick = botKick = 0;
         botDodge = float.PositiveInfinity;
         botMove = botMoveLeft = 0;
         guardNext = false;
+        earlyDefenses = 0;
         playerStepAtLock = botStepAtLock = 0;
         previousMove = default;
         tracerUntil[0] = tracerUntil[1] = 0;
-        NextTarget();
+        NextTarget(thinkTime);
         for (int i = 0; i < lanes.Length; i++)
         {
             lanes[i].gameObject.SetActive(tuning.footwork == Footwork.Steps);
@@ -224,6 +242,10 @@ public sealed class Duel : MonoBehaviour
         }
         if (Rules.Finished)
         {
+            float direction = move.ReadValue<Vector2>().x;
+            if (direction != 0 && direction * previousMove.x <= 0)
+                hud.ChangePage(direction > 0 ? 1 : -1);
+            previousMove.x = direction;
             if (!click) return;
             if (Rules.MatchFinished) Restart();
             else NextRound();
@@ -245,6 +267,7 @@ public sealed class Duel : MonoBehaviour
             player.Hold(Quaternion.LookRotation(new Vector3(shot.X, shot.Y, shot.Z)));
         }
         input.Fire |= click;
+        input.Feint |= feint.WasPressedThisFrame();
         input.Stim |= stim.WasPressedThisFrame();
         input.Guard = guard.IsPressed();
         var movement = move.ReadValue<Vector2>();
@@ -260,9 +283,9 @@ public sealed class Duel : MonoBehaviour
         if (!focused && !Application.isEditor && Rules is { Finished: false }) Focus(false);
     }
 
-    void NextTarget()
+    void NextTarget(Vector2 delay)
     {
-        botShoot = Random.Range(thinkTime.x, thinkTime.y);
+        botShoot = Random.Range(delay.x, delay.y);
         botHeight = Random.value < .4f ? 0 : .36f;
         predictedTarget = null;
     }
@@ -285,14 +308,16 @@ public sealed class Duel : MonoBehaviour
         if (command.Guard) botDodge = float.PositiveInfinity;
         if (!command.Guard && b.Guard == 0 && b.Phase == Phase.Ready && (botShoot -= dt) <= 0)
         {
-            command.Fire = true;
+            command.Feint = !b.FeintUsed && feintAfter > 0 && earlyDefenses >= feintAfter;
+            command.Fire = !command.Feint;
+            predictedTarget = null;
             int prediction = 0;
             if (p.Lane != 0 && edgeResponse != 0 && readAfter > 0)
                 prediction = edgeResponse == 2 ? 2 : -p.Lane;
             else if (readAfter > 0 && repeats >= readAfter && tuning.footwork != Footwork.Strafe)
             {
                 prediction = playerDodge;
-                repeats = 0;
+                if (command.Fire) repeats = 0; // A bluff keeps the read for the real shot.
             }
             if (prediction != 0)
             {
@@ -310,6 +335,8 @@ public sealed class Duel : MonoBehaviour
             var (step, duck) = moves.Predict(p.Step, moveReadAfter);
             target = duck ? center + eyeRest + Vector3.right * (step * leanDistance) - Vector3.up * duckDistance
                 : target + Vector3.right * ((step - p.Step) * leanDistance);
+            // P23: don't follow an early duck down past the standing chest. Keep P20's learned aim.
+            if (!duck && p.Duck > 0) target.y = center.y + eyeRest.y - lowAimDrop;
         }
         var d = (target - botEyeAtTick).normalized;
         command.Aim = new Aim(d.x, d.y, d.z);
@@ -348,8 +375,16 @@ public sealed class Duel : MonoBehaviour
         int fromLane = p.Lane;
         if (!waiting && p.AtBoundary(input.Dodge)) hud.Edge();
         Rules.Tick(dt, input, waiting ? default : BotInput(dt), trace);
-        if (p.Phase == Phase.Commit && prevP != Phase.Commit) botStepAtLock = b.Step;
-        if (b.Phase == Phase.Commit && prevB != Phase.Commit) playerStepAtLock = p.Step;
+        bool locked = p.Phase == Phase.Commit && prevP != Phase.Commit;
+        if (locked) botStepAtLock = b.Step;
+        if (b.Phase == Phase.Raise && prevB == Phase.Ready) playerStepAtRaise = p.Step;
+        if (b.Phase == Phase.Commit && prevB == Phase.Raise)
+        {
+            playerStepAtLock = p.Step;
+            bool defended = p.Guard > 0 || p.Duck > 0 || p.Lean != 0 ||
+                Mathf.Abs(p.Step - playerStepAtRaise) > evasionThreshold;
+            earlyDefenses = defended ? earlyDefenses + 1 : 0;
+        }
         if (couldDodge && !p.CanDodge && p.Guard == 0 && p.Phase != Phase.Inject)
         {
             int kind = input.Dodge;
@@ -357,15 +392,16 @@ public sealed class Duel : MonoBehaviour
             repeats = kind == playerDodge ? repeats + 1 : 1;
             playerDodge = kind;
         }
-        if (p.Fired) guardNext = p.Hit == Part.Torso || (p.Hit == Part.Head && b.Duck > 0);
-        input.Fire = input.Stim = false;
+        if (p.Fired)
+            guardNext = tuning.shields && (p.Hit == Part.Torso && Random.value < torsoGuardChance ||
+                p.Hit == Part.Head && b.Duck > 0);
+        input.Fire = input.Feint = input.Stim = false;
         input.Dodge = 0;
         if (waiting)
         {
             SetLamps(Mathf.CeilToInt(lamps.Length * Rules.Countdown / tuning.countdown));
             return;
         }
-        RoundTime += dt;
         // The bot either reads the raise (a guess) or waits for the glint like a person (P08).
         // A guessChance of 1 skips the draw, so seeded rounds match the original bot.
         if (p.Phase == Phase.Raise && prevP == Phase.Ready)
@@ -373,17 +409,25 @@ public sealed class Duel : MonoBehaviour
             botGuess = guessChance >= 1 || Random.value < guessChance;
             botDodge = botGuess ? guessTime : float.PositiveInfinity;
         }
-        if (p.Phase == Phase.Commit && prevP != Phase.Commit && !botGuess)
-            botDodge = Random.Range(reaction.x, reaction.y);
+        if (locked && !botGuess) botDodge = Random.Range(reaction.x, reaction.y);
         if (b.Fired)
         {
             if (tuning.footwork == Footwork.Strafe) moves.Record(playerStepAtLock, p.Step, p.Duck > 0);
-            NextTarget();
+            NextTarget(followUpTime);
+            bool evaded = tuning.footwork == Footwork.Strafe &&
+                (p.Duck > 0 || Mathf.Abs(p.Step - playerStepAtLock) > evasionThreshold);
+            if (evaded && Random.value < lowAimChance) botHeight = lowAimDrop;
         }
         Present(p, prevP, true, ref playerRaise, ref playerKick, playerFlash);
         Present(b, prevB, false, ref botRaise, ref botKick, botFlash);
         Pose();
         Snapshot();
+        if (locked)
+        {
+            var dir = p.Direction;
+            float distance = (center.z + spacing - playerEyeAtTick.z) / dir.Z;
+            PlayerAimAtLock = playerEyeAtTick + new Vector3(dir.X, dir.Y, dir.Z) * distance;
+        }
         if (Rules.Finished)
         {
             if (p.HP != b.HP) sound.End(p.HP > 0);

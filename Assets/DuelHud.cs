@@ -11,8 +11,13 @@ public sealed class DuelHud : MonoBehaviour
     [Tooltip("P01: show an amber marker where the committed shot will go.")]
     [SerializeField] bool shotMarker = true;
     Duel duel;
-    RectTransform marker, track, playerMark, aimMark;
+    RectTransform marker, lockPoint, shiftLine, track, playerMark, aimMark;
     Text position, warning, modes, shield, score, playerStim, botStim;
+    const int RowsPerPage = 9;
+    RectTransform history;
+    Text pages, times, actors, actions, changes;
+    int page;
+    Vector2 noticeHome;
     float dealtUntil, takenUntil, edgeUntil;
     int previousPlayer = -1, previousBot = -1;
 
@@ -42,6 +47,71 @@ public sealed class DuelHud : MonoBehaviour
         marker.name = "Shot marker";
         foreach (var mark in marker.GetComponentsInChildren<Graphic>())
             mark.color = new Color(1, .67f, .23f);
+        lockPoint = Bar("Aim at lock", marker.parent, 11, 11, new Color(1, .77f, .4f, .85f));
+        lockPoint.localRotation = Quaternion.Euler(0, 0, 45);
+        Bar("Inset", lockPoint, 6, 6, new Color(.15f, .1f, .05f, .9f));
+        shiftLine = Bar("Shot shift", marker.parent, 0, 2, new Color(1, .77f, .4f, .65f));
+        noticeHome = notice.rectTransform.anchoredPosition;
+        history = Bar("Round history", weapon.transform.parent, 510, 0, new Color(.035f, .055f, .09f, .94f));
+        history.pivot = new Vector2(.5f, 1);
+        history.anchoredPosition = new Vector2(0, 128);
+        HistoryLabel("Title", 24, 12, 210).text = "ROUND LOG";
+        pages = HistoryLabel("Pages", 258, 12, 228, TextAnchor.UpperRight);
+        pages.color = botStatus.color;
+        var line = Bar("Divider", history, 462, 1, new Color(.38f, .47f, .54f));
+        line.anchorMin = line.anchorMax = new Vector2(.5f, 1);
+        line.anchoredPosition = new Vector2(0, -43);
+        times = HistoryLabel("Time", 24, 53, 98);
+        times.color = new Color(.7f, .78f, .84f);
+        actors = HistoryLabel("Fighter", 114, 53, 80);
+        actions = HistoryLabel("Hit or heal", 206, 53, 182);
+        changes = HistoryLabel("HP change", 390, 53, 96, TextAnchor.UpperRight);
+    }
+
+    Text HistoryLabel(string title, float x, float y, float width, TextAnchor alignment = TextAnchor.UpperLeft)
+    {
+        var label = Label(title, Vector2.up, 0);
+        var rect = label.rectTransform;
+        rect.SetParent(history, false);
+        rect.pivot = Vector2.up;
+        rect.anchoredPosition = new Vector2(x, -y);
+        rect.sizeDelta = new Vector2(width, RowsPerPage * 30);
+        label.alignment = alignment;
+        label.fontSize = 20;
+        label.lineSpacing = 1.2f;
+        return label;
+    }
+
+    internal void ChangePage(int delta)
+    {
+        var events = duel.Rules.History;
+        int last = (events.Count - 1) / RowsPerPage;
+        page = Mathf.Clamp(page + delta, 0, last);
+        pages.text = last == 0 ? "" : $"[A]    {page + 1} / {last + 1}    [D]";
+        times.text = actors.text = actions.text = changes.text = "";
+        int start = page * RowsPerPage, end = Mathf.Min(start + RowsPerPage, events.Count);
+        string amber = ColorUtility.ToHtmlStringRGB(botStatus.color);
+        for (int i = start; i < end; i++)
+        {
+            var e = events[i];
+            times.text += $"{e.Time:0.00} s\n";
+            actors.text += e.Local ? "YOU\n" : $"<color=#{amber}>RIVAL</color>\n";
+            if (e.Feint)
+            {
+                actions.text += "FEINT\n";
+                changes.text += "-\n";
+                continue;
+            }
+            actions.text += e.Hit switch
+            {
+                null => "STIM\n",
+                Part.Miss => "MISSED\n",
+                Part hit => $"HIT {TargetName(hit)}\n"
+            };
+            changes.text += e.HpChange > 0 ? $"<color=#79E8AF>+{e.HpChange} HP</color>\n" :
+                e.HpChange == 0 ? "<color=#ADBBC9>0 DMG</color>\n" : $"{-e.HpChange} DMG\n";
+        }
+        history.sizeDelta = new Vector2(history.sizeDelta.x, 50 + times.preferredHeight);
     }
 
     Text StimLabel(string title, Text status, bool local)
@@ -83,20 +153,25 @@ public sealed class DuelHud : MonoBehaviour
 
     public void ResetFeedback()
     {
+        history.gameObject.SetActive(false);
+        page = 0;
+        notice.rectTransform.anchoredPosition = noticeHome;
         dealt.text = taken.text = "";
         previousPlayer = previousBot = -1;
         edgeUntil = 0;
     }
 
+    static string TargetName(Part hit) => hit switch
+    {
+        Part.GunArm => "GUN ARM",
+        Part.GuardArm => "GUARD ARM",
+        _ => hit.ToString().ToUpperInvariant()
+    };
+
     // dodged: the shot missed because the target moved, not because it was aimed wide (P06).
     public void Result(bool local, Part hit, bool dodged)
     {
-        string target = hit switch
-        {
-            Part.GunArm => "GUN ARM",
-            Part.GuardArm => "GUARD ARM",
-            _ => hit.ToString().ToUpperInvariant()
-        };
+        string target = TargetName(hit);
         if (local)
         {
             dealt.text = hit == Part.Shield ? "THEY BLOCKED" :
@@ -109,6 +184,32 @@ public sealed class DuelHud : MonoBehaviour
                 hit != Part.Miss ? "HIT   /   " + target : dodged ? "DODGED" : "THEY MISSED";
             takenUntil = Time.time + .7f;
         }
+    }
+
+    void ShowShot(bool pending)
+    {
+        marker.gameObject.SetActive(pending);
+        bool shifted = false;
+        if (pending)
+        {
+            var dir = duel.Rules.Player.Direction;
+            var view = duel.view;
+            marker.anchorMin = marker.anchorMax =
+                view.WorldToViewportPoint(view.transform.position + new Vector3(dir.X, dir.Y, dir.Z));
+            lockPoint.anchorMin = lockPoint.anchorMax = view.WorldToViewportPoint(duel.PlayerAimAtLock);
+            Vector2 delta = marker.localPosition - lockPoint.localPosition;
+            // Leave room for the diamond and crosshair at either end.
+            float length = delta.magnitude - 24;
+            shifted = length > 0;
+            if (shifted)
+            {
+                shiftLine.localPosition = lockPoint.localPosition + (Vector3)(delta.normalized * (8 + length / 2));
+                shiftLine.sizeDelta = new Vector2(length, 2);
+                shiftLine.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+            }
+        }
+        lockPoint.gameObject.SetActive(shifted);
+        shiftLine.gameObject.SetActive(shifted);
     }
 
     void LateUpdate()
@@ -166,6 +267,11 @@ public sealed class DuelHud : MonoBehaviour
             warning.text = free ? "RIVAL AIM" : $"RIVAL AIM     {lane}";
             warning.color = rules.Bot.Phase == Phase.Commit ? botStatus.color : playerStatus.color;
         }
+        else if (!overlay && rules.Bot.Phase == Phase.Feint)
+        {
+            warning.text = "RIVAL FEINT";
+            warning.color = playerStatus.color;
+        }
         else if (!overlay && rules.Bot.Phase == Phase.Inject)
         {
             warning.text = "RIVAL HEALING";
@@ -179,19 +285,14 @@ public sealed class DuelHud : MonoBehaviour
         else warning.text = "";
         shade.SetActive(overlay);
         reticle.SetActive(!overlay);
-        // The crosshair stays centered; the marker shows where the committed shot will go.
-        bool pending = shotMarker && !overlay && rules.Player.Phase == Phase.Commit;
-        marker.gameObject.SetActive(pending);
-        if (pending)
-        {
-            var dir = rules.Player.Direction;
-            marker.anchorMin = marker.anchorMax =
-                duel.view.WorldToViewportPoint(duel.view.transform.position + new Vector3(dir.X, dir.Y, dir.Z));
-        }
+        ShowShot(shotMarker && !overlay && rules.Player.Phase == Phase.Commit);
         if (rules.Finished)
         {
             if (healthChanged)
             {
+                notice.rectTransform.anchoredPosition = new Vector2(0, 190);
+                history.gameObject.SetActive(true);
+                ChangePage(0);
                 if (rules.MatchFinished)
                 {
                     prompt.text = $"{duel.MatchTime:0.0} s MATCH     /     CLICK TO REMATCH";
@@ -219,8 +320,10 @@ public sealed class DuelHud : MonoBehaviour
         }
         weapon.text = hints ? "" : p.Guard > 0 ? "LOWER SHIELD TO FIRE" : p.Phase switch
         {
-            Phase.Ready => rules.Player.CanDodge ? "READY" : "DODGE RECOVERING",
-            Phase.Raise => "RAISING",
+            Phase.Ready when !p.CanDodge => "DODGE RECOVERING",
+            Phase.Ready => p.FeintUsed ? "READY" : "READY     [Q]  FEINT",
+            Phase.Raise => p.FeintUsed ? "RAISING" : "RAISING     [Q]  FEINT",
+            Phase.Feint => "FEINT   /   LOWERING",
             Phase.Commit => "COMMITTED",
             Phase.Inject => "HEALING",
             _ => "RECOVERING"

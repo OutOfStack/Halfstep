@@ -33,7 +33,7 @@ Halfstep is a playable first-person 3D duel prototype in Unity and C#. Read [REA
 
 ## Git
 
-- Commit changes on a new branch, not directly on `main`. Name the branch after the change type, such as `feat/…`, `fix/…`, `docs/…`, `refactor/…`, `test/…` or `chore/…`, for example `feat/near-miss-tracers`.
+- Commit changes on a new branch, never directly on `main`. Start the branch name with the change type, such as `feat/…`, `fix/…`, `docs/…`, `refactor/…`, `test/…` or `chore/…`. Use names like `feat/near-miss-tracers`. Never create branches with a `codex/` prefix.
 - Write commit messages in the Conventional Commits style: `type(optional scope): summary`, such as `fix(bot): read the player's dodge after two repeats`.
 - Don't add `Co-authored-by` lines or any other attribution to Claude, Codex or another agent, in commit messages or in pull or merge request descriptions.
 

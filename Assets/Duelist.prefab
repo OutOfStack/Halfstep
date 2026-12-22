@@ -318,6 +318,8 @@ MonoBehaviour:
   ankles:
   - {fileID: 7366251516802654667}
   - {fileID: 3156355229397701177}
+  shieldSize: {x: 0.56, y: 0.655, z: 0.035}
+  shieldOffset: {x: 0, y: -0.4675, z: 0.38}
 --- !u!1 &429931766428569013
 GameObject:
   m_ObjectHideFlags: 0

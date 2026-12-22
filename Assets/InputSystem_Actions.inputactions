@@ -33,6 +33,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "Feint",
+                    "type": "Button",
+                    "id": "30c05174-4cd7-4601-8c82-bbb7e391052b",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "ToggleFootwork",
                     "type": "Button",
                     "id": "846aef0c-6302-427a-b3b7-1dcf70c3d4c7",
@@ -288,6 +297,17 @@
                     "processors": "",
                     "groups": ";Gamepad",
                     "action": "Attack",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "67293381-e833-41cc-993d-a7e12483ad63",
+                    "path": "<Keyboard>/q",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Feint",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
