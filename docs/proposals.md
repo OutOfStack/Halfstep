@@ -855,6 +855,20 @@ Repeating the 200-match comparison on the implemented build gave 39 wins for hea
 
 The 2,200-match rerun used the comparison seeds above. All matches finished. The implemented bot draws from Unity's random stream instead of the prototype's separate aim roll. The mixed counter won 128/200 matches (median 43.8 s), strafing alone won 123 and random movement won 108. With input error the same scripts won 112, 125 and 83 respectively. Standing belly-then-head fire still won 113/200 at five clicks per second and 124/200 when firing as soon as ready.
 
+**Review · Claude (Opus 5.6) · 2026-12-23 · 200 ms against 260 ms on the current build.** Muted Unity Play mode with P23–P25 on. The owner asked what changes at the old speed. The default stays at 260 ms. Each cell covers 1,000 matches: 500 from seed 412101 and 500 from 912101, seeds `start + 100 × match index + round index`, bot memory cleared every five matches. Both speeds used the same scripted timings, 180–460 ms strafes, up to 12 cm of aim error per axis and no stim, guard or feint from the player. All matches finished.
+
+| Player strategy | Match wins, 260 → 200 ms | Bot hit rate, 260 → 200 ms |
+| --- | ---: | ---: |
+| Dodge on the glint, one third ducks, then counter | 483 → 747 | 68.2% → 61.9% |
+| Strafe on the glint, then counter | 701 → 881 | 73.7% → 70.3% |
+| Strafe on the raise, then counter | 908 → 954 | 54.7% → 50.0% |
+| Irregular movement and ducks, clicking five times a second | 676 → 691 | 57.7% → 55.2% |
+| Stand and shoot | 66 → 55 | 91.8% → 91.7% |
+
+The faster speed mostly rewards moving after the glint. The last two rows are within noise. The player's hit rate stayed at about 70% in the counter rows and match lengths barely moved. Moving on the raise already wins about nine in ten at 260 ms, so speed alone doesn't fix that routine. In the 50-round [standard harness](../tools/duel-harness.cs) the fixed right-duck-left counter fell from 22 to 13 wins. The other 13 strategies moved by five wins or fewer. Scripts can't judge whether 260 ms feels sluggish.
+
+**Owner decision · 2026-12-23 · Keep 260 ms.** The rest of P22 stays in testing.
+
 ### P23 · Aim against early ducks
 
 **Codex · 2026-12-22 · Muted Unity Play mode, no bot change saved.** The owner reported about ten straight wins with ordinary movement and ducks. The current bot subtracts its aim offset from the player's moving eye height. If the player ducks before lock and stands up before the shot, the bot can shoot too low.
