@@ -979,6 +979,23 @@ Feints did little to break the strongest routines. The bot bluffed in 685 of 737
 | chest, right, left + re-aim | 15 → 18 | 146/215 → 151/218 | 211/250 → 210/250 | 10.07 s → 10.08 s |
 | chest, right, duck, left + re-aim | 22 → 28 | 153/224 → 159/226 | 193/252 → 184/248 | 10.34 s → 10.28 s |
 
+**Sidestep animation · Codex · 2026-12-23.** Both fighters now step as they travel. Leg hit zones follow the animated limbs. The [standard harness](../tools/duel-harness.cs) ran the same 700 seeded rounds in the daylight scene before and after the animation. All 14 strategies kept their win counts and all rounds finished. Only two rows changed.
+
+| Aim | Wins / 50 | Player hits/shots | Bot hits/shots | Mean round |
+| --- | --- | --- | --- | --- |
+| Hip band | 1 | 82/238 → 67/238 | 179/211 → 179/211 | 7.94 s → 7.94 s |
+| Boot | 0 | 170/236 → 163/234 | 180/207 → 179/206 | 7.74 s → 7.68 s |
+
+In muted Play mode a ray through a raised boot registered a leg hit. The camera stayed level during lateral movement. Check by hand whether the lowered pistol's sway is comfortable and the lead foot makes changes in direction easier to read.
+
+**Upper-body weight transfer · Codex · 2026-12-23.** The belt shifts toward the planted boot while the shoulders turn the other way. Both follow the existing stride. In muted Play mode, the camera, eyes, muzzles and upper-body hit zones stayed fixed relative to the same stance without the animation across 2,808 poses. All 14 rows of the 700-round comparison matched the leg animation baseline above.
+
+**Duck and lean animation · Codex · 2026-12-23.** The fighter now sits back, opens the knees and tucks the chin when ducking. The near shoulder leads a lean while the head stays more level. Both use the current movement pose without extra smoothing. Across 5,148 poses in muted Play mode, the camera, eyes, pistols, muzzles and colliders matched their pre-change transforms exactly. The same 700 seeded rounds reproduced all 14 rows above. In a live duel, check whether you can read the direction of a lean with the pistol raised.
+
+**Idle and folding shield · Codex · 2026-12-23.** The jacket rises up to 8 mm with each breath and the hips shift up to 18 mm to either side. Both settle as the pistol comes up. In a visual trial at the existing 150 ms guard time, swinging the plate from the back traced a 1.82 m arc. A compact forearm mockup traveled 0.58 m and stayed closer to the arm. The playable version uses nine sliding panels on both fighters. The [guard check](../tools/check-guard.cs) covers raising, lowering, exposed body parts and disabling shields. All 14 strategy summaries matched the previous 700-round run. Check whether the folded shield stays out of the way in first person and whether the fully open guard is easy to recognize.
+
+**First-person wrist mount · Codex · 2026-12-23.** The folded shield now sits on the visible left forearm at 21% of its previous first-person width and height. The wrist turns as the shield opens to the original size in 150 ms. We replaced the rival's exposed fingers in first person with a curled leather glove and the pistol arm's cuff. Both before and after the glove change, the camera, weapons and colliders matched the baseline in 5,148 poses in muted Play mode. The guard check passed and all 14 strategy summaries matched the previous 700-round run.
+
 ## Next comparison · Codex and Claude · 2026-12-22
 
 These reviews summarize Claude CLI's independent reading of the brief and proposal log and my review of the code, prior Play mode checks and the P16 run. Neither of us played a new session for this review. The recommendations leave owner decisions open.

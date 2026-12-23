@@ -353,6 +353,7 @@ public class DuelChecks(bool asPlayer)
         Assert.That(Target.Duck, Is.EqualTo(1));
         if (mode == Footwork.Leans)
         {
+            Assert.That(Shooter.Feet, Is.EqualTo(default(FootPose)));
             Assert.That(Shooter.Lean, Is.EqualTo(2f / 3).Within(.0001f));
             duel.Tick(.04f, default, default, null);
             Assert.That(Shooter.Lean, Is.EqualTo(1));
@@ -463,6 +464,8 @@ public class DuelChecks(bool asPlayer)
         {
             Assert.That(Shooter.Step, Is.EqualTo(-.5f));
             Assert.That(Target.Step, Is.EqualTo(-.5f));
+            Assert.That(Shooter.Feet.Spread, Is.Positive);
+            Assert.That(Shooter.Feet, Is.EqualTo(Target.Feet));
             Assert.That(direction, Is.EqualTo(Vector3.UnitZ));
             return Part.Miss;
         });
@@ -493,6 +496,59 @@ public class DuelChecks(bool asPlayer)
     }
 
     [Test]
+    public void StrafePlantsTheSupportFootAndRetracesOnReversal()
+    {
+        StartRound(Footwork.Strafe);
+        var right = new Command { Move = .5f };
+        var left = new Command { Move = -.5f };
+        Step(right);
+        var first = Shooter.Feet;
+        Assert.That(first.RightLift, Is.Positive);
+        Assert.That(first.LeftLift, Is.Zero);
+        Assert.That(Shooter.Step - first.Spread, Is.Zero, "Left boot stays on the deck");
+        Step(right);
+        Step(left);
+        Assert.That(Shooter.Feet, Is.EqualTo(first));
+        Step(left);
+        Assert.That(Shooter.Feet, Is.EqualTo(default(FootPose)));
+        Step(left);
+        Assert.That(Shooter.Feet, Is.EqualTo(new FootPose(first.Spread, first.RightLift, 0)));
+        Assert.That(Shooter.Step + Shooter.Feet.Spread, Is.Zero);
+        Assert.That(Target.Feet, Is.EqualTo(default(FootPose)));
+    }
+
+    [Test]
+    public void TrailingBootLandsAtTheRailAndStaysStill()
+    {
+        StartRound(Footwork.Strafe);
+        var right = new Command { Move = 1 };
+        for (int i = 0; i < 3; i++) Step(right);
+        Assert.That(Shooter.Feet.LeftLift, Is.Positive);
+        Assert.That(Shooter.Feet.RightLift, Is.Zero);
+        Step(right);
+        Assert.That(Shooter.Feet, Is.EqualTo(default(FootPose)));
+        Step(right);
+        Assert.That(Shooter.Feet, Is.EqualTo(default(FootPose)));
+    }
+
+    [Test]
+    public void StoppingSettlesTheBootsWithoutMovingTheBody()
+    {
+        StartRound(Footwork.Strafe);
+        Step(new Command { Move = 1 });
+        var lift = Shooter.Feet.RightLift;
+        duel.Tick(.05f, default, default, null);
+        Assert.That(Shooter.Feet.RightLift, Is.EqualTo(lift * .5f).Within(.0001f));
+        duel.Tick(.05f, default, default, null);
+        Assert.That(Shooter.Feet, Is.EqualTo(default(FootPose)));
+        Assert.That(Shooter.Step, Is.EqualTo(.25f));
+        Step(new Command { Move = -.5f });
+        Assert.That(Shooter.Feet.LeftLift, Is.Positive);
+        duel.Reset();
+        Assert.That(Shooter.Feet, Is.EqualTo(default(FootPose)));
+    }
+
+    [Test]
     public void GuardAndDuckHoldTheCurrentPosition()
     {
         StartRound(Footwork.Strafe, true);
@@ -500,6 +556,7 @@ public class DuelChecks(bool asPlayer)
         Step(new Command { Guard = true, Move = 1 });
         Step(new Command { Guard = true, Move = 1 });
         Assert.That(Shooter.Guard, Is.EqualTo(1));
+        Assert.That(Shooter.Feet, Is.EqualTo(default(FootPose)));
         Assert.That(Shooter.Step, Is.EqualTo(-.25f));
         Step(default);
         Step(default);

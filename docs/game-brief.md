@@ -50,7 +50,9 @@ The current prototype starts with free movement and shields on. Wait for the thr
 
 **[P26 playtest](proposals.md#p26--lean-while-strafing).** Both fighters can lean about 15 cm in 120 ms without moving their feet. Hold D and Z together to travel right while leaning left. Release Z to straighten up. Your head stays inside the ends of the line. Duck, guard or heal to return upright over your feet. Movement after the glint shifts the shot origin while the firing direction stays locked.
 
-**Shield.** Hold the right mouse button as the rival's pistol rises. A fully raised shield covers the torso down to the belt and leaves the head and legs exposed. Lower it before firing or dodging. It takes two seconds to recharge.
+**Sidesteps.** Both fighters lead with the foot on the side they move toward. Leg hit zones follow the knees and boots. In free movement, releasing A/D stops travel immediately and the feet settle over 100 ms. The lowered pistol sways slightly with each step while the camera stays level.
+
+**Shield.** Hold the right mouse button as the rival's pistol rises. The shield unfolds from the off-hand forearm in 150 ms. It only blocks shots when fully raised, covering the torso down to the belt and leaving the head and legs exposed. Lower it before firing or dodging. It takes two seconds to recharge.
 
 **Rival timing.** The rival waits 450–1,150 ms before starting the first raise of a round. After recovering from a shot it waits 150–500 ms while ready. A torso hit gives it a one-in-three chance to prepare a guard against your next shot. It also prepares a guard after ducking into a headshot.
 

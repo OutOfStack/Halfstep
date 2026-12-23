@@ -24,6 +24,7 @@ public sealed class Tuning
     public float holdTime = 0.30f, returnTime = 0.18f, dodgeRecovery = 0.32f;
     public Footwork footwork = Footwork.Strafe;
     public float strafeTime = .26f; // Seconds from center to either edge at full input.
+    public float footSettleTime = .10f;
     public float strafeLean = .32f; // Fraction of one step, about 15 cm at the default spacing.
     public bool shields = true;
     public float guardTime = .15f, guardCooldown = 2f;
@@ -52,6 +53,32 @@ public struct Command
     public int Dodge { get; set; } // -1 left, 1 right, 2 duck
 }
 
+// One lead-and-follow cycle per step. Reversing travel retraces the current stride.
+public readonly record struct FootPose(float Spread, float LeftLift, float RightLift)
+{
+    public static FootPose At(float travel, float weight)
+    {
+        if (weight == 0) return default;
+        float phase = travel - MathF.Floor(travel);
+        float edge = Math.Min(phase, 1 - phase);
+        // Plant the supporting foot for the outer fifths, rounding the changeover.
+        float bend = Math.Max(0, edge - .2f);
+        float spread = edge - bend * bend / .6f;
+        return new(spread * weight, Lift(1 - phase) * weight, Lift(phase) * weight);
+
+        static float Lift(float t)
+        {
+            const float swing = .59f;
+            if (t >= swing) return 0;
+            float arc = MathF.Sin(MathF.PI * t / swing);
+            return arc * arc;
+        }
+    }
+
+    public static FootPose Lerp(FootPose a, FootPose b, float t) =>
+        new(float.Lerp(a.Spread, b.Spread, t), float.Lerp(a.LeftLift, b.LeftLift, t), float.Lerp(a.RightLift, b.RightLift, t));
+}
+
 public sealed class Fighter
 {
     public int HP { get; internal set; }
@@ -64,6 +91,7 @@ public sealed class Fighter
     public float Duck { get; private set; }
     public int Lane { get; private set; }
     public float Step { get; private set; } // Continuous offset in step lengths, -1 to 1.
+    public FootPose Feet { get; private set; }
     public float HeadOffset => Step + Lean;
     public bool AtBoundary(int move) => move is -1 or 1 && Lane == move;
     public float Guard { get; private set; }
@@ -76,7 +104,7 @@ public sealed class Fighter
 
     int dodge, maxHP;
     bool plannedFeint;
-    float dodgeAge, remaining;
+    float dodgeAge, remaining, stride, strideWeight;
     double stimElapsed;
 
     internal void Reset(int hp, bool newMatch)
@@ -93,10 +121,30 @@ public sealed class Fighter
         dodge = 0;
         Lane = 0;
         Step = 0;
+        Feet = default;
+        stride = strideWeight = 0;
         dodgeAge = remaining = Lean = Duck = Guard = GuardCooldown = 0;
     }
 
     internal void Advance(float dt, Command input, Tuning t)
+    {
+        float start = Step;
+        AdvanceActions(dt, input, t);
+        float blend = t.footSettleTime > 0 ? dt / t.footSettleTime : 1;
+        if (Step != start)
+        {
+            stride += Step - start;
+            strideWeight = strideWeight == 0 ? 1 : Math.Min(1, strideWeight + blend);
+        }
+        else
+        {
+            strideWeight = Math.Max(0, strideWeight - blend);
+            if (strideWeight == 0) stride = 0;
+        }
+        Feet = FootPose.At(stride, strideWeight);
+    }
+
+    void AdvanceActions(float dt, Command input, Tuning t)
     {
         GuardCooldown = Math.Max(0, GuardCooldown - dt);
         if (input.Stim && CanInject && t.stimHealth > 0 && t.stimTime > 0)
