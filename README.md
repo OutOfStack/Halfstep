@@ -2,11 +2,14 @@
 
 Halfstep is a first-person pistol duel for Windows. The offline prototype is playable against a bot in first-to-three matches.
 
+![The mechanical gunslinger on the freight lift in Unity](docs/duelist.png)
+
 ## Current build
 
 - **Playable today** — One arena, one pistol, free sideways movement, ducking, shields and location-based damage. Matches support instant rematches.
-- **In playtesting** — Both fighters can feint once per round and use a stim once per match. The [playtest log](docs/proposals.md#status) tracks decisions and results.
-- **Limitations** — The fighters and arena use placeholder art. Private online duels are planned for a later build.
+- **In playtesting** — Both fighters can lean while moving, feint once per round and use a stim once per match. The [playtest log](docs/proposals.md#status) tracks decisions and results.
+- **Art** — The freight lift and [mechanical gunslinger](docs/duelist-detail.png) are playable. The first-person pistol and hand still use placeholder models.
+- **Multiplayer** — Private online duels are planned for a later build.
 
 ## Play
 
@@ -17,6 +20,8 @@ Halfstep is a first-person pistol duel for Windows. The offline prototype is pla
 [Controls and HUD](docs/game-brief.md#controls-and-hud) · [Duel rules](docs/game-brief.md#how-a-duel-works) · [Playtest questions](docs/game-brief.md#what-to-watch-for)
 
 ## Development
+
+The [roadmap](docs/roadmap.md) covers the freight lift, asset sources and the next visual milestone.
 
 The project uses Unity 7 beta, URP, .NET 10 and C# 14. See the [development guide](docs/development.md) for setup, tests and builds. With the prerequisites installed, run `make setup` once and `make build run` to rebuild and play the latest code.
 
