@@ -29,6 +29,7 @@ The current prototype starts with free movement and shields on. Wait for the thr
 | Left click | Raise the pistol and fire |
 | Q | Fake a raise, or cancel your current raise before the glint. Once per round. |
 | A / D | Hold to move left or right. Release to stop. In step or lean mode, tap once per move. |
+| Z / X or mouse back / forward | In free movement, hold to lean left / right while standing or moving. Release to straighten up. |
 | S | Duck and stand up in the same position |
 | F | Cycle through free movement → three positions → leans |
 | G | Toggle shields |
@@ -45,7 +46,9 @@ The current prototype starts with free movement and shields on. Wait for the thr
 
 **Your shot.** Keep aiming while the pistol rises. When the cross turns amber, the shot direction locks. You can still look around. Moving or ducking carries the shot with you. In the P11 trial, a small diamond marks where you aimed at lock, and a line connects it to the amber cross where the shot is headed.
 
-**Rival aim.** In free movement, the white tick on the bottom bar shows your position. The amber mark above it shows where the rival is aiming along the line. The rival remembers how you answer from each spot, across rematches. Repeat the same move or duck there and it starts aiming for it. **Rival aim** appears as the rival raises the pistol and turns amber when the direction locks. Height stays uncertain. If the mark leads your movement, try reversing at the lock.
+**Rival aim.** In free movement, the white tick on the bottom bar tracks your head. A short white line below it marks your feet while leaning. The amber mark above it shows where the rival is aiming along the line. The rival remembers how you answer from each spot, across rematches. Repeat the same move or duck there and it starts aiming for it. **Rival aim** appears as the rival raises the pistol and turns amber when the direction locks. Height stays uncertain. If the mark leads your movement, try reversing at the lock.
+
+**[P26 playtest](proposals.md#p26--lean-while-strafing).** Both fighters can lean about 15 cm in 120 ms without moving their feet. Hold D and Z together to travel right while leaning left. Release Z to straighten up. Your head stays inside the ends of the line. Duck, guard or heal to return upright over your feet. Movement after the glint shifts the shot origin while the firing direction stays locked.
 
 **Shield.** Hold the right mouse button as the rival's pistol rises. A fully raised shield covers the torso down to the belt and leaves the head and legs exposed. Lower it before firing or dodging. It takes two seconds to recharge.
 

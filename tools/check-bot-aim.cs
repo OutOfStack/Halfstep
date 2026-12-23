@@ -114,6 +114,24 @@ try
         throw new System.Exception($"Expected one bluff between shots two and three. Got {shots} shots, {locks} locks, {bluffs} bluffs.");
     rows.Add("Two early strafes | one feint | three real locks and shots");
 
+    // A lean held since before the raise isn't a defense. Releasing it during the raise is.
+    foreach (bool release in new[] { false, true })
+    {
+        duel.ForgetPlayer();
+        duel.Restart();
+        duel.Rules.Tick(duel.tuning.countdown + 1, default, default, null);
+        int fired = 0;
+        for (int tick = 0; tick < 500 && fired < 3 && !bot.FeintUsed; tick++)
+        {
+            input.SetValue(duel, new Command { Lean = release && bot.Phase == Phase.Raise ? 0 : 1 });
+            step();
+            if (bot.Fired) fired++;
+        }
+        if (bot.FeintUsed != release || fired != (release ? 2 : 3))
+            throw new System.Exception($"Lean released={release}: feint {bot.FeintUsed} after {fired} shots.");
+        rows.Add($"Lean {(release ? "released during the raise | feint after two shots" : "held | three shots, no feint")}");
+    }
+
     // At 260 ms per step, one tick moves 7.7% and two move 15.4%. Only the latter clears 9%.
     foreach (var (ticks, duck) in new[] { (0, false), (1, false), (2, false), (-2, false), (0, true) })
     {

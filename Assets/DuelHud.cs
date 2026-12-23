@@ -11,7 +11,7 @@ public sealed class DuelHud : MonoBehaviour
     [Tooltip("P01: show an amber marker where the committed shot will go.")]
     [SerializeField] bool shotMarker = true;
     Duel duel;
-    RectTransform marker, lockPoint, shiftLine, track, playerMark, aimMark;
+    RectTransform marker, lockPoint, shiftLine, track, playerMark, feetMark, aimMark;
     Text position, warning, modes, shield, score, playerStim, botStim;
     const int RowsPerPage = 9;
     RectTransform history;
@@ -31,6 +31,7 @@ public sealed class DuelHud : MonoBehaviour
         Mark(Bar("Left edge", track, 3, 12, playerStatus.color), -1, 0);
         Mark(Bar("Right edge", track, 3, 12, playerStatus.color), 1, 0);
         playerMark = Bar("You", track, 10, 17, playerStatus.color);
+        feetMark = Bar("Foot position", track, 16, 4, playerStatus.color);
         aimMark = Bar("Rival target", track, 22, 6, botStatus.color);
         score = Label("Match score", new Vector2(.5f, 1), -40);
         score.supportRichText = true;
@@ -248,7 +249,9 @@ public sealed class DuelHud : MonoBehaviour
         track.gameObject.SetActive(free && !hints);
         if (free && !hints)
         {
-            Mark(playerMark, p.Step, 0);
+            Mark(playerMark, p.HeadOffset, 0);
+            feetMark.gameObject.SetActive(p.Lean != 0);
+            Mark(feetMark, p.Step, -11);
             aimMark.gameObject.SetActive(aiming);
         }
         position.text = footwork != Footwork.Steps || hints ? "" : Time.time < edgeUntil ? "EDGE   /   STEP IN OR DUCK" :
@@ -314,9 +317,9 @@ public sealed class DuelHud : MonoBehaviour
         else
         {
             notice.text = "";
-            string action = free ? "HOLD TO MOVE" : footwork == Footwork.Steps ? "STEP" : "LEAN";
+            string action = free ? "MOVE   Z/X (M4/5) LEAN" : footwork == Footwork.Steps ? "STEP" : "LEAN";
             prompt.text = rules.Countdown <= 0 ? "" :
-                $"A / D   {action}      S   DUCK      LMB   FIRE" + (shields ? "      RMB   GUARD" : "");
+                $"A/D {action}   S DUCK   LMB FIRE" + (shields ? "   RMB GUARD" : "");
         }
         weapon.text = hints ? "" : p.Guard > 0 ? "LOWER SHIELD TO FIRE" : p.Phase switch
         {
