@@ -184,13 +184,13 @@ public class DuelChecks(bool asPlayer)
         Step(inject);
         Assert.That(Shooter.StimUsed, Is.False);
         Shoot(Part.Head);
-        var busy = new Command { Stim = true, Guard = true, Move = 1, Dodge = 2, Fire = true };
+        var busy = new Command { Stim = true, Guard = true, Move = 1, Lean = -1, Dodge = 2, Fire = true };
         for (int i = 1; i <= 8; i++)
         {
             duel.Tick(Dt, busy, busy, null);
             Assert.That(Target.HP, Is.EqualTo(60 + i * 20 / 8));
             Assert.That(Target.Phase, Is.EqualTo(i == 8 ? Phase.Ready : Phase.Inject));
-            Assert.That((Target.Guard, Target.Duck, Target.Step), Is.EqualTo((0f, 0f, 0f)));
+            Assert.That((Target.Guard, Target.Duck, Target.Step, Target.Lean), Is.EqualTo((0f, 0f, 0f, 0f)));
         }
         Assert.That(Target.StimUsed, Is.True);
         Assert.That(Shooter.StimUsed, Is.False);
@@ -512,16 +512,78 @@ public class DuelChecks(bool asPlayer)
     }
 
     [Test]
+    public void LeanCanOpposeTravelAndReturnsOverTheNewFootPosition()
+    {
+        StartRound(Footwork.Strafe);
+        var right = new Command { Move = 1, Lean = -1 };
+        Step(right);
+        Assert.That(Shooter.Step, Is.EqualTo(.25f));
+        Assert.That(Shooter.Lean, Is.EqualTo(-.16f));
+        Step(right);
+        Assert.That(Shooter.HeadOffset, Is.EqualTo(.18f).Within(1e-5f));
+        Step(new Command { Lean = -1 });
+        Assert.That(Shooter.Lean, Is.EqualTo(-.32f));
+        Step(default);
+        Step(default);
+        Assert.That(Shooter.Lean, Is.Zero);
+        Assert.That(Shooter.Step, Is.EqualTo(.5f));
+    }
+
+    [TestCase(-1)]
+    [TestCase(1)]
+    public void OnlyTheOutwardLeanIsLimitedAtTheRail(int side)
+    {
+        StartRound(Footwork.Strafe);
+        var outward = new Command { Move = side, Lean = side };
+        for (int tick = 0; tick < 4; tick++)
+        {
+            Step(outward);
+            Assert.That(Shooter.HeadOffset, Is.InRange(-1f, 1f));
+        }
+        Assert.That(Shooter.Step, Is.EqualTo(side));
+        Assert.That(Shooter.Lean, Is.Zero);
+        Step(new Command { Lean = -side });
+        Assert.That(Shooter.Lean, Is.EqualTo(-side * .16f));
+        duel.Reset();
+        Assert.That(Shooter.Lean, Is.Zero);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void GuardAndDuckBringALeanBackToCenter(bool guard)
+    {
+        StartRound(Footwork.Strafe, true);
+        Step(new Command { Lean = 1 });
+        Step(new Command { Lean = 1 });
+        var defense = new Command { Lean = 1, Guard = guard, Dodge = guard ? 0 : 2 };
+        Step(defense);
+        Assert.That(Shooter.Lean, Is.EqualTo(.16f));
+        Step(defense);
+        Assert.That(Shooter.Lean, Is.Zero);
+    }
+
+    [TestCase(Footwork.Steps)]
+    [TestCase(Footwork.Leans)]
+    public void HeldLeanDoesNotChangeTheComparisonModes(Footwork footwork)
+    {
+        StartRound(footwork);
+        Step(new Command { Lean = 1 });
+        Assert.That(Shooter.HeadOffset, Is.Zero);
+    }
+
+    [Test]
     public void StrafingMovesTheShotOriginButPreservesTheLockedDirection()
     {
         StartRound(Footwork.Strafe);
         Step(fire);
         Step(fire);
-        var moving = new Command { Move = 1, Aim = Vector3.UnitX };
+        var moving = new Command { Move = 1, Lean = -1, Aim = Vector3.UnitX };
         duel.Tick(Dt, moving, moving, (_, direction) =>
         {
             Assert.That(Shooter.Step, Is.EqualTo(.25f));
             Assert.That(Target.Step, Is.EqualTo(.25f));
+            Assert.That(Shooter.HeadOffset, Is.EqualTo(.09f).Within(1e-5f));
+            Assert.That(Target.HeadOffset, Is.EqualTo(.09f).Within(1e-5f));
             Assert.That(direction, Is.EqualTo(Vector3.UnitZ));
             return Part.Miss;
         });

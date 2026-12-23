@@ -24,6 +24,7 @@ public sealed class Tuning
     public float holdTime = 0.30f, returnTime = 0.18f, dodgeRecovery = 0.32f;
     public Footwork footwork = Footwork.Strafe;
     public float strafeTime = .26f; // Seconds from center to either edge at full input.
+    public float strafeLean = .32f; // Fraction of one step, about 15 cm at the default spacing.
     public bool shields = true;
     public float guardTime = .15f, guardCooldown = 2f;
 #pragma warning restore CA1051
@@ -47,6 +48,7 @@ public struct Command
     public bool Stim { get; set; }
     public bool Guard { get; set; }
     public float Move { get; set; } // Held horizontal input, -1 to 1.
+    public float Lean { get; set; } // Held independently of travel in free movement.
     public int Dodge { get; set; } // -1 left, 1 right, 2 duck
 }
 
@@ -62,6 +64,7 @@ public sealed class Fighter
     public float Duck { get; private set; }
     public int Lane { get; private set; }
     public float Step { get; private set; } // Continuous offset in step lengths, -1 to 1.
+    public float HeadOffset => Step + Lean;
     public bool AtBoundary(int move) => move is -1 or 1 && Lane == move;
     public float Guard { get; private set; }
     public float GuardCooldown { get; private set; }
@@ -103,6 +106,7 @@ public sealed class Fighter
         }
         if (Phase == Phase.Inject)
         {
+            if (t.footwork == Footwork.Strafe) LeanTowards(0, dt, t);
             // Apply just this tick's gain so a hit during the injection still counts.
             int previous = (int)(StimProgress * t.stimHealth);
             stimElapsed += dt;
@@ -145,11 +149,14 @@ public sealed class Fighter
                 if (returning >= t.returnTime) reach = 0;
                 else if (returning > 0) reach -= returning / t.returnTime;
                 Duck = dodge == 2 ? reach : 0;
-                Lean = dodge == 2 ? 0 : dodge * reach;
+                if (dodge != 2) Lean = dodge * reach;
             }
             if (returning >= t.returnTime + t.dodgeRecovery)
                 dodge = 0;
         }
+
+        if (t.footwork == Footwork.Strafe)
+            LeanTowards(CanDodge ? input.Lean : 0, dt, t);
 
         if (Phase is Phase.Ready or Phase.Raise)
             Direction = input.Aim;
@@ -180,6 +187,16 @@ public sealed class Fighter
                 Phase = Phase.Ready;
                 break;
         }
+    }
+
+    void LeanTowards(float input, float dt, Tuning t)
+    {
+        float reach = Math.Clamp(t.strafeLean, 0, 1);
+        float target = Math.Clamp(input, -1, 1) * reach;
+        float delta = t.leanTime > 0 ? reach * dt / t.leanTime : float.PositiveInfinity;
+        // Feet keep their full travel. Only the upper body runs out of room at the rail.
+        float next = Math.Clamp(target, Lean - delta, Lean + delta);
+        Lean = Math.Clamp(next, -1 - Step, 1 - Step);
     }
 }
 

@@ -16,7 +16,7 @@ The [game brief](game-brief.md) records the design. This file is where we discus
 
 ## Status
 
-Updated 2026-12-22. **Accepted** and **Rejected** record owner decisions on the specific change named. **Testing** means the decision is still open. **Not tried** means the proposed change itself has yet to be tested. Earlier entries below preserve their original status.
+Updated 2026-12-23. **Accepted** and **Rejected** record owner decisions on the specific change named. **Testing** means the decision is still open. **Not tried** means the proposed change itself has yet to be tested. Earlier entries below preserve their original status.
 
 **Owner decision · 2026-12-22 · Recorded by Codex.** Apply the previous review's recommendations. Accept P01, P06, P07, P08, P10, P13, P14, P18 and P19 alongside P15 and P17. Reject P03's one-dodge odds flip and P12's faster lean as a balance fix. Keep P09, P16 and P20 open for the three [balance experiments](#balance-experiments). Those measurements preceded the [removal of P03 and P12](#removal-of-p03-and-p12).
 
@@ -47,6 +47,7 @@ Updated 2026-12-22. **Accepted** and **Rejected** record owner decisions on the 
 | P23 | [Aim against early ducks](#p23--aim-against-early-ducks) | Testing | Playable with P24. The bot aims at standing chest height against an early duck and keeps its learned predictions |
 | P24 | [Lower pistol damage](#p24--lower-pistol-damage) | Testing | Playable by default. Two headshots leave 20 HP. No added delays |
 | P25 | [Feint before commitment](#p25--feint-before-commitment) | Testing | Playable. Q bluffs once per round. The bot tries a feint after two early defenses |
+| P26 | [Lean while strafing](#p26--lean-while-strafing) | Testing | Both fighters can lean in free movement. Hold Z/X or mouse back/forward. |
 
 ## Pistol timing trials
 
@@ -946,6 +947,37 @@ Feints did little to break the strongest routines. The bot bluffed in 685 of 737
 **Claude CLI · Independent review summarized by Codex.** The bot usually waits for the glint, so an opening bluff rarely fools it. Keep P25 available for human play and watch whether players recognize and punish the bluff. Ask whether lowering the pistol feels sluggish. Claude recommends prioritizing the look and feel of shots before another balance pass.
 
 **Codex · Recommendation.** Pause bot tuning. Have a few people play the current duel while improving the rival's pose, gun animation, lighting and impact reactions. Preserve input response and skip hit freezes. Try a second weapon with a distinct rhythm before expanding the skill list.
+
+### P26 · Lean while strafing
+
+**Owner idea · Recorded by Codex · 2026-12-22 · Not tried.** Let players move along the line and lean independently to make their next position harder to predict. Today free movement shifts the whole fighter, while the separate lean mode moves the hips and torso over planted feet.
+
+**Proposed trial.** Keep A/D and S. Hold a side mouse button to lean left or right, with Z/X as keyboard alternatives. Releasing it returns the torso over the current stance. Keep Q and E for feint and stim. Try 15 cm of head travel over 120 ms in either direction, without moving the feet or delaying mouse aim. Limit the combined head position to the current ends of the line. Give both fighters the same range and timing.
+
+**What to watch.** Can you sell a move right while your feet travel left? Can an opponent see that the head moved while the lower body stayed exposed? Compare with free movement alone, including opponents aiming at the chest. Reconsider if rapidly alternating leans dodges most shots, if the edge limit feels sticky or if the controls interfere with aiming.
+
+**Owner decision · Try. Result · Codex · 2026-12-23.** Playable in free movement. Both fighters get 32% of a step (15 cm) over 120 ms each way, clipped to the rail. Releasing the button, ducking, guarding or injecting returns the head over the feet. The bot tries a lean on 60% of sideways defenses, half of those with planted feet. It holds for 300 ms. The bot reads head travel for P20 and P22. Set `strafeLean` to zero on Halfstep to compare with the original free movement.
+
+**Muted Play mode.** I verified A/D with opposite leans, simultaneous Z+X, mouse back and forward, release and the camera displacement through virtual Input System devices. In a separate 50-round check (seeds 1701–1750), the player tracked the chest and alternated held leans at each lock. The bot leaned in 35 rounds, combining it with a strafe in 20. Both sides leaned in both directions. All rounds finished and the head stayed inside the rails.
+
+**[Standard harness](../tools/duel-harness.cs), before → P26.** Same seeds, shields on, 50 rounds per strategy, zero unfinished. The standard scripts never press lean, so these rows measure how existing strategies fare against the updated bot. The extra bot choices change the random sequence. These runs don't establish a human balance verdict.
+
+| Strategy | Player wins / 50 | Player hits/shots | Bot hits/shots | Mean round |
+| --- | --- | --- | --- | --- |
+| eye level | 15 → 13 | 86/242 → 77/228 | 155/190 → 155/182 | 7.71 s → 7.24 s |
+| upper chest | 9 → 5 | 133/266 → 132/251 | 175/213 → 173/205 | 8.75 s → 8.36 s |
+| chest line (old start aim) | 13 → 13 | 162/257 → 158/257 | 171/201 → 167/204 | 8.35 s → 8.36 s |
+| belly | 12 → 10 | 175/261 → 171/256 | 165/205 → 165/204 | 8.49 s → 8.36 s |
+| hip band | 1 → 1 | 76/246 → 82/238 | 184/216 → 179/211 | 8.14 s → 7.94 s |
+| boot | 1 → 0 | 169/240 → 170/236 | 183/210 → 180/207 | 7.93 s → 7.74 s |
+| eye level, wait | 10 → 12 | 77/197 → 79/190 | 211/237 → 203/228 | 9.31 s → 8.95 s |
+| chest line, wait | 6 → 7 | 126/196 → 126/191 | 216/240 → 213/234 | 9.45 s → 9.23 s |
+| eye level, always right + counter | 1 → 1 | 16/192 → 18/190 | 225/241 → 223/239 | 9.17 s → 9.09 s |
+| eye level, always duck + counter | 0 → 0 | 37/103 → 37/103 | 150/153 → 150/153 | 5.47 s → 5.48 s |
+| eye level, right, left, duck + counter | 1 → 1 | 31/212 → 24/213 | 211/261 → 211/262 | 9.93 s → 10.00 s |
+| chest, right, left + counter | 0 → 1 | 108/217 → 114/224 | 231/267 → 230/273 | 10.40 s → 10.59 s |
+| chest, right, left + re-aim | 15 → 18 | 146/215 → 151/218 | 211/250 → 210/250 | 10.07 s → 10.08 s |
+| chest, right, duck, left + re-aim | 22 → 28 | 153/224 → 159/226 | 193/252 → 184/248 | 10.34 s → 10.28 s |
 
 ## Next comparison · Codex and Claude · 2026-12-22
 

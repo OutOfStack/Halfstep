@@ -76,7 +76,7 @@ For third-party assets, record the source URL, author, version, license and any 
 
 ## First playable duel
 
-Open [SampleScene](../Assets/Scenes/SampleScene.unity) and press Play. Aim with the mouse, click to fire, hold A/D to move sideways or tap S to duck. F cycles through free movement, three fixed positions and returning leans. G toggles shields for both fighters. Shields start on. Hold the right mouse button to guard. Each toggle resets the score and bot memory. Mode choices carry into rematches for this Play session. Escape pauses the duel. Click to resume or advance past a result. The **Halfstep** scene object holds the combat and bot settings.
+Open [SampleScene](../Assets/Scenes/SampleScene.unity) and press Play. Aim with the mouse, click to fire, hold A/D to move sideways or tap S to duck. In free movement, hold Z/X or mouse back/forward to lean independently. F cycles through free movement, three fixed positions and returning leans. G toggles shields for both fighters. Shields start on. Hold the right mouse button to guard. Each toggle resets the score and bot memory. Mode choices carry into rematches for this Play session. Escape pauses the duel. Click to resume or advance past a result. The **Halfstep** scene object holds the combat and bot settings.
 
 Build one offline round against a bot. The three amber lights go out once, you dodge a committed shot, and you have time to fire back. Either fighter can win, and one click starts a fresh round. Use one pistol and location-based damage. Leave armor, temporary penalties, extra weapons and networking for [later playtests](game-brief.md#proposed-changes-ideas-to-playtest-later).
 
