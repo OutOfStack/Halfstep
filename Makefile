@@ -34,10 +34,7 @@ setup:
 open:
 	unity open .
 
-build:
-	unity build . --target StandaloneWindows64 --output $(PLAYER)
-
-$(PLAYER):
+build $(PLAYER):
 	unity build . --target StandaloneWindows64 --output $(PLAYER)
 
 run: $(PLAYER)
@@ -46,10 +43,7 @@ run: $(PLAYER)
 test:
 	unity test . --mode EditMode --output test-results.xml
 
-format:
-	& '$(DOTNET)' format whitespace Assets --folder
-	& '$(DOTNET)' format whitespace tools --folder
-
-check-format:
-	& '$(DOTNET)' format whitespace Assets --folder --verify-no-changes
-	& '$(DOTNET)' format whitespace tools --folder --verify-no-changes
+check-format: VERIFY := --verify-no-changes
+format check-format:
+	& '$(DOTNET)' format whitespace Assets --folder $(VERIFY)
+	& '$(DOTNET)' format whitespace tools --folder $(VERIFY)

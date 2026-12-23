@@ -18,7 +18,8 @@ public sealed class Tuning
     public int stimHealth = 20;
     public float stimTime = 1f;
     public float countdown = 3f;
-    public float raiseTime = 0.24f, commitTime = 0.26f, recoveryTime = 1.1f;
+    public float raiseTime = .10f, commitTime = .26f, recoveryTime = .75f;
+    public float fireBufferTime = .15f;
     public float feintRecovery = .32f;
     public float dodgeTime = 0.08f, leanTime = 0.12f;
     public float holdTime = 0.30f, returnTime = 0.18f, dodgeRecovery = 0.32f;
@@ -81,9 +82,12 @@ public readonly record struct FootPose(float Spread, float LeftLift, float Right
 
 public sealed class Fighter
 {
+    // Five Unity ticks of 0.019999992 s should finish a 100 ms raise.
+    const float TimingTolerance = .000001f;
     public int HP { get; internal set; }
     public Phase Phase { get; private set; }
     public Vector3 Direction { get; private set; }
+    public bool Entered(Phase phase) => Phase == phase && lastPhase != phase; // On this combat tick.
     public bool Fired { get; internal set; }
     public bool FeintUsed { get; private set; }
     public Part Hit { get; internal set; }
@@ -96,14 +100,19 @@ public sealed class Fighter
     public bool AtBoundary(int move) => move is -1 or 1 && Lane == move;
     public float Guard { get; private set; }
     public float GuardCooldown { get; private set; }
-    public bool CanGuard => dodge == 0 && GuardCooldown == 0 && Phase is Phase.Ready or Phase.Recover;
+    public bool CanGuard => dodge is 0 or 2 && GuardCooldown == 0 && Phase is Phase.Ready or Phase.Recover;
     public bool CanDodge => dodge == 0 && Guard == 0 && Phase != Phase.Inject;
     public bool StimUsed { get; private set; }
     public float StimProgress { get; private set; }
     public bool CanInject => !StimUsed && HP > 0 && HP < maxHP && Phase == Phase.Ready && CanDodge;
+    public bool FireQueued { get; private set; }
+    public bool CanQueueFire(Tuning t) => Phase == Phase.Recover && Guard == 0 &&
+        t.fireBufferTime > 0 && remaining <= t.fireBufferTime + TimingTolerance;
+    public void CancelQueuedFire() => FireQueued = false;
 
+    Phase lastPhase;
     int dodge, maxHP;
-    bool plannedFeint;
+    bool plannedFeint, guardReachedFull, duckInterrupted;
     float dodgeAge, remaining, stride, strideWeight;
     double stimElapsed;
 
@@ -113,10 +122,12 @@ public sealed class Fighter
         if (newMatch) StimUsed = false;
         stimElapsed = 0;
         StimProgress = 0;
-        Phase = Phase.Ready;
+        Phase = lastPhase = Phase.Ready;
         Direction = default;
         Fired = false;
+        FireQueued = false;
         FeintUsed = plannedFeint = false;
+        guardReachedFull = false;
         Hit = Part.Miss;
         dodge = 0;
         Lane = 0;
@@ -128,6 +139,7 @@ public sealed class Fighter
 
     internal void Advance(float dt, Command input, Tuning t)
     {
+        lastPhase = Phase;
         float start = Step;
         AdvanceActions(dt, input, t);
         float blend = t.footSettleTime > 0 ? dt / t.footSettleTime : 1;
@@ -147,6 +159,18 @@ public sealed class Fighter
     void AdvanceActions(float dt, Command input, Tuning t)
     {
         GuardCooldown = Math.Max(0, GuardCooldown - dt);
+        // P27: remember only the trigger press. Use live aim on the first ordinary ready tick.
+        // Holding guard while the shield can't move leaves the press alone.
+        if (input.Stim || input.Feint || (t.shields && input.Guard && (Guard > 0 || CanGuard)))
+            FireQueued = false;
+        else if (FireQueued && Phase == Phase.Ready)
+        {
+            input.Fire = true;
+            FireQueued = false;
+        }
+        else if (input.Fire && CanQueueFire(t))
+            FireQueued = true;
+
         if (input.Stim && CanInject && t.stimHealth > 0 && t.stimTime > 0)
         {
             StimUsed = true;
@@ -166,11 +190,18 @@ public sealed class Fighter
         }
         bool guarding = t.shields && input.Guard && CanGuard;
         if (guarding)
+        {
             Guard = Math.Min(1, Guard + dt / t.guardTime);
+            guardReachedFull |= Guard == 1;
+        }
         else if (Guard > 0)
         {
             Guard = Math.Max(0, Guard - dt / t.guardTime);
-            if (Guard == 0) GuardCooldown = t.guardCooldown;
+            if (Guard == 0 && guardReachedFull)
+            {
+                GuardCooldown = t.guardCooldown;
+                guardReachedFull = false;
+            }
         }
 
         if (CanDodge && t.footwork == Footwork.Strafe && input.Dodge != 2)
@@ -182,6 +213,7 @@ public sealed class Fighter
         {
             dodge = input.Dodge;
             dodgeAge = 0;
+            duckInterrupted = false;
             if (t.footwork == Footwork.Steps && dodge != 2) Lane += dodge;
         }
         if (dodge != 0)
@@ -196,8 +228,13 @@ public sealed class Fighter
             {
                 if (returning >= t.returnTime) reach = 0;
                 else if (returning > 0) reach -= returning / t.returnTime;
-                Duck = dodge == 2 ? reach : 0;
-                if (dodge != 2) Lean = dodge * reach;
+                if (dodge == 2)
+                {
+                    // Stand up with the shield, even on a tap. Keep the original dodge recovery.
+                    duckInterrupted |= guarding;
+                    Duck = duckInterrupted ? Math.Clamp(Duck - dt / t.guardTime, 0, reach) : reach;
+                }
+                else Lean = dodge * reach;
             }
             if (returning >= t.returnTime + t.dodgeRecovery)
                 dodge = 0;
@@ -217,12 +254,12 @@ public sealed class Fighter
                 Phase = Phase.Raise;
                 remaining = t.raiseTime;
                 break;
-            case Phase.Raise when !FeintUsed && (input.Feint || (plannedFeint && remaining <= 0)):
+            case Phase.Raise when !FeintUsed && (input.Feint || (plannedFeint && remaining <= TimingTolerance)):
                 FeintUsed = true;
                 Phase = Phase.Feint;
                 remaining = t.feintRecovery;
                 break;
-            case Phase.Raise when remaining <= 0:
+            case Phase.Raise when remaining <= TimingTolerance:
                 Phase = Phase.Commit;
                 remaining = t.commitTime;
                 break;
@@ -315,8 +352,11 @@ public sealed class DuelRules
         if (Bot.Fired) Bot.Hit = trace(false, Bot.Direction);
         if (Player.Fired) ApplyShot(true, Player.Hit, Bot);
         if (Bot.Fired) ApplyShot(false, Bot.Hit, Player);
-        if (Finished && Player.HP > 0) PlayerWins++;
-        if (Finished && Bot.HP > 0) BotWins++;
+        if (!Finished) return;
+        Player.CancelQueuedFire();
+        Bot.CancelQueuedFire();
+        if (Player.HP > 0) PlayerWins++;
+        if (Bot.HP > 0) BotWins++;
     }
 
     void ApplyShot(bool local, Part hit, Fighter target)
@@ -329,9 +369,8 @@ public sealed class DuelRules
     void Advance(Fighter fighter, Command input, float dt, bool local)
     {
         int before = fighter.HP;
-        var phase = fighter.Phase;
         fighter.Advance(dt, input, tuning);
-        if (phase == Phase.Raise && fighter.Phase == Phase.Feint)
+        if (fighter.Entered(Phase.Feint))
             history.Add(new(RoundTime, local, null, 0, Feint: true));
         int gain = fighter.HP - before;
         if (gain <= 0) return;

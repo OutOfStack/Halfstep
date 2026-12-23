@@ -9,6 +9,10 @@ public class DuelChecks(bool asPlayer)
 {
     const float Dt = 0.125f;
     readonly Command fire = new() { Aim = Vector3.UnitZ, Fire = true };
+    readonly Command guard = new() { Guard = true };
+    readonly Command stim = new() { Stim = true };
+    readonly Command fake = new() { Feint = true };
+    readonly Command duck = new() { Dodge = 2 };
     DuelRules duel;
     Fighter Shooter => asPlayer ? duel.Player : duel.Bot;
     Fighter Target => asPlayer ? duel.Bot : duel.Player;
@@ -68,10 +72,23 @@ public class DuelChecks(bool asPlayer)
     }
 
     [Test]
+    public void DefaultRaiseLocksOrFeintsAfterFiveCombatTicks()
+    {
+        const float tick = .019999992f;
+        duel = new DuelRules(new Tuning { countdown = 0 });
+        duel.Tick(tick, asPlayer ? fire : fake, asPlayer ? fake : fire, null);
+        for (int i = 0; i < 4; i++) duel.Tick(tick, default, default, null);
+        Assert.That(Shooter.Phase, Is.EqualTo(Phase.Raise));
+        Assert.That(Target.Phase, Is.EqualTo(Phase.Raise));
+        duel.Tick(tick, default, default, null);
+        Assert.That(Shooter.Phase, Is.EqualTo(Phase.Commit));
+        Assert.That(Target.Phase, Is.EqualTo(Phase.Feint));
+    }
+
+    [Test]
     public void FeintLowersWithoutCommitOrDamageAndResetsNextRound()
     {
         StartRound(Footwork.Strafe);
-        var fake = new Command { Feint = true };
         Step(fake);
         Assert.That(Shooter.Phase, Is.EqualTo(Phase.Raise));
         Assert.That(Shooter.FeintUsed, Is.False);
@@ -102,7 +119,6 @@ public class DuelChecks(bool asPlayer)
     [Test]
     public void CancelOnlyDuringRaiseAndNeverAfterLock()
     {
-        var fake = new Command { Feint = true };
         Step(fire);
         Step(default);
         Step(fake, Part.Torso);
@@ -141,7 +157,6 @@ public class DuelChecks(bool asPlayer)
         Shoot(Part.Head);
         Step(fire);
         Step(default);
-        var stim = new Command { Stim = true };
         duel.Tick(Dt, stim, stim, (_, _) => Part.Head);
         Assert.That(duel.History, Is.EqualTo(new RoundEvent[]
         {
@@ -161,7 +176,6 @@ public class DuelChecks(bool asPlayer)
     public void ShotDuringInjectionSplitsHealingInTimeOrder()
     {
         Shoot(Part.Head);
-        var stim = new Command { Stim = true };
         duel.Tick(Dt, stim, stim, null);
         Shoot(Part.Leg);
         for (int i = 0; i < 3; i++) Step(default);
@@ -180,8 +194,7 @@ public class DuelChecks(bool asPlayer)
     public void StimRestoresTwentyOverOneSecondAndLocksActionsForBothFighters()
     {
         StartRound(Footwork.Strafe, true);
-        var inject = new Command { Stim = true };
-        Step(inject);
+        Step(stim);
         Assert.That(Shooter.StimUsed, Is.False);
         Shoot(Part.Head);
         var busy = new Command { Stim = true, Guard = true, Move = 1, Lean = -1, Dodge = 2, Fire = true };
@@ -194,7 +207,7 @@ public class DuelChecks(bool asPlayer)
         }
         Assert.That(Target.StimUsed, Is.True);
         Assert.That(Shooter.StimUsed, Is.False);
-        duel.Tick(Dt, inject, inject, null);
+        duel.Tick(Dt, stim, stim, null);
         Assert.That(Target.Phase, Is.EqualTo(Phase.Ready));
         Shoot(Part.Head);
         Assert.That(Target.HP, Is.EqualTo(40));
@@ -213,7 +226,6 @@ public class DuelChecks(bool asPlayer)
     public void StimRestoresHalfAtTwentyFiveCombatTicks(float dt)
     {
         Shoot(Part.Head);
-        var stim = new Command { Stim = true };
         for (int tick = 1; tick <= 50; tick++)
         {
             duel.Tick(dt, stim, stim, null);
@@ -227,7 +239,6 @@ public class DuelChecks(bool asPlayer)
     public void StimCapsHealthAndCannotOverwriteDamageOrRevive()
     {
         Shoot(Part.GuardArm);
-        var stim = new Command { Stim = true };
         for (int i = 0; i < 8; i++) duel.Tick(Dt, stim, stim, null);
         Assert.That(Target.HP, Is.EqualTo(100));
         Assert.That(duel.History, Has.Count.EqualTo(2));
@@ -249,12 +260,9 @@ public class DuelChecks(bool asPlayer)
     {
         StartRound(Footwork.Strafe, true);
         Shoot(Part.Torso);
-        var stim = new Command { Stim = true };
-        var block = new Command { Guard = true };
-        duel.Tick(Dt, block, block, null);
+        duel.Tick(Dt, guard, guard, null);
         duel.Tick(Dt, stim, stim, null);
         Assert.That(Target.StimUsed, Is.False);
-        var duck = new Command { Dodge = 2 };
         duel.Tick(Dt, duck, duck, null);
         duel.Tick(Dt, stim, stim, null);
         Assert.That(Target.StimUsed, Is.False);
@@ -321,7 +329,7 @@ public class DuelChecks(bool asPlayer)
     }
 
     [Test]
-    public void TrackUntilCommitAndIgnoreFireWhileRecoveringFromMiss()
+    public void TrackUntilCommitAndKeepFullRecoveryAfterMiss()
     {
         Step(fire);
         Assert.That(Shooter.Phase, Is.EqualTo(Phase.Raise));
@@ -339,6 +347,98 @@ public class DuelChecks(bool asPlayer)
         Assert.That(Target.HP, Is.EqualTo(100));
         Assert.That(Shooter.Fired, Is.False);
         Assert.That(Shooter.Phase, Is.EqualTo(Phase.Ready));
+        Assert.That(Shooter.FireQueued, Is.True);
+    }
+
+    [TestCase(.151f, false)]
+    [TestCase(.150f, true)]
+    [TestCase(.020f, true)]
+    public void OnlyLatePressesQueueOneShotWithLiveAim(float left, bool accepted)
+    {
+        var tuning = new Tuning { countdown = 0, raiseTime = Dt, commitTime = Dt, recoveryTime = .5f };
+        duel = new DuelRules(tuning);
+        Step(fire);
+        Step(default);
+        Step(default);
+        duel.Tick(tuning.recoveryTime - left, default, default, null);
+        Assert.That(Shooter.CanQueueFire(tuning), Is.EqualTo(accepted));
+        duel.Tick(left / 2, fire, fire, null);
+        Assert.That(Shooter.FireQueued, Is.EqualTo(accepted));
+        Step(accepted ? fire : default);
+        Assert.That(Shooter.Phase, Is.EqualTo(Phase.Ready));
+        Step(new Command { Aim = Vector3.UnitX });
+        Assert.That(Shooter.FireQueued, Is.False);
+        Assert.That(Shooter.Phase, Is.EqualTo(accepted ? Phase.Raise : Phase.Ready));
+        if (!accepted) return;
+        Assert.That(Shooter.Direction, Is.EqualTo(Vector3.UnitX));
+        Step(new Command { Aim = Vector3.UnitY });
+        Assert.That(Shooter.Phase, Is.EqualTo(Phase.Commit));
+        Step(default);
+        Assert.That(Shooter.Fired, Is.True);
+        Assert.That(Shooter.Direction, Is.EqualTo(Vector3.UnitY));
+        for (int i = 0; i < 5; i++) Step(default);
+        Assert.That(Shooter.Phase, Is.EqualTo(Phase.Ready));
+    }
+
+    [Test]
+    public void ChangingIntentClearsAnEarlyPress()
+    {
+        foreach (var cancel in new[] { guard, stim, fake })
+        {
+            StartRound(Footwork.Strafe, true);
+            Step(fire);
+            Step(default);
+            Step(default);
+            duel.Tick(Dt / 2, fire, fire, null);
+            Assert.That(Shooter.FireQueued, Is.True);
+            duel.Tick(Dt / 2, cancel, cancel, null);
+            Assert.That(Shooter.FireQueued, Is.False);
+            Step(default);
+            Assert.That(Shooter.Phase, Is.EqualTo(Phase.Ready));
+        }
+    }
+
+    [Test]
+    public void GuardHeldDuringCooldownKeepsAnEarlyPress()
+    {
+        duel = new DuelRules(new Tuning
+        {
+            countdown = 0,
+            raiseTime = Dt,
+            commitTime = Dt,
+            recoveryTime = Dt,
+            guardTime = Dt,
+            guardCooldown = 20 * Dt
+        });
+        Step(guard);
+        Step(default);
+        Step(fire);
+        Step(default);
+        Step(default);
+        Assert.That(Shooter.Phase, Is.EqualTo(Phase.Recover));
+        Assert.That(Shooter.CanGuard, Is.False);
+        var both = new Command { Guard = true, Fire = true };
+        duel.Tick(Dt, both, both, null);
+        Assert.That(Shooter.FireQueued, Is.True);
+        Step(guard);
+        Assert.That(Shooter.Phase, Is.EqualTo(Phase.Raise));
+    }
+
+    [Test]
+    public void LosingTheRoundDiscardsAQueuedShot()
+    {
+        duel = new DuelRules(new Tuning { hp = 25, countdown = 0, raiseTime = Dt, commitTime = Dt, recoveryTime = 3 * Dt });
+        Step(fire);
+        Step(default);
+        Step(default);
+        duel.Tick(Dt, fire, fire, null);
+        duel.Tick(Dt, default, default, null);
+        duel.Tick(Dt, fire, fire, (_, _) => Part.Torso);
+        Assert.That(duel.Finished, Is.True);
+        Assert.That(Shooter.FireQueued, Is.False);
+        Assert.That(duel.NextRound(), Is.True);
+        Step(default);
+        Assert.That(Shooter.Phase, Is.EqualTo(Phase.Ready));
     }
 
     [TestCase(Footwork.Leans)]
@@ -347,7 +447,6 @@ public class DuelChecks(bool asPlayer)
     public void ReturningLeanTimingIsIndependentOfDuckStepAndStrafe(Footwork mode)
     {
         var lateral = new Command { Dodge = 1, Move = 1 };
-        var duck = new Command { Dodge = 2 };
         duel = new DuelRules(new Tuning { countdown = 0, footwork = mode });
         duel.Tick(.08f, asPlayer ? lateral : duck, asPlayer ? duck : lateral, null);
         Assert.That(Target.Duck, Is.EqualTo(1));
@@ -366,7 +465,7 @@ public class DuelChecks(bool asPlayer)
     {
         Step(new Command { Dodge = -1 });
         Assert.That(Shooter.Lean, Is.EqualTo(-0.5f));
-        Step(new Command { Dodge = 2 });
+        Step(duck);
         Assert.That(Shooter.Lean, Is.EqualTo(-1));
         Assert.That(Shooter.Duck, Is.Zero);
         Step(default);
@@ -375,6 +474,39 @@ public class DuelChecks(bool asPlayer)
         Assert.That(Shooter.CanDodge, Is.False);
         Step(default);
         Assert.That(Shooter.CanDodge, Is.True);
+    }
+
+    [Test]
+    public void PartialGuardCanBeRetriedWithoutCooldown()
+    {
+        StartRound(Footwork.Strafe, true);
+        for (int i = 0; i < 3; i++)
+        {
+            Step(guard);
+            Assert.That(Shooter.Guard, Is.EqualTo(.5f));
+            Step(default);
+            Assert.That(Shooter.Guard, Is.Zero);
+            Assert.That(Shooter.GuardCooldown, Is.Zero);
+        }
+        Step(guard);
+        Step(guard);
+        Assert.That(Shooter.Guard, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void FullGuardCostsCooldownEvenWhenLoweringIsInterrupted()
+    {
+        StartRound(Footwork.Strafe, true);
+        Step(guard);
+        Step(guard);
+        Step(default);
+        Assert.That(Shooter.GuardCooldown, Is.Zero);
+        duel.Tick(Dt / 2, guard, guard, null);
+        Assert.That(Shooter.Guard, Is.EqualTo(.75f));
+        Step(default);
+        Step(default);
+        Assert.That(Shooter.GuardCooldown, Is.EqualTo(3 * Dt));
+        Assert.That(Target.GuardCooldown, Is.Zero);
     }
 
     [Test]
@@ -404,11 +536,29 @@ public class DuelChecks(bool asPlayer)
     }
 
     [Test]
-    public void GuardCannotCancelAShotOrInterruptMovement()
+    public void DefaultRecoveryAllowsGuardImmediatelyAndAnotherRaiseAfter750ms()
+    {
+        var tuning = new Tuning { countdown = 0 };
+        duel = new DuelRules(tuning);
+        Step(fire);
+        Step(default);
+        duel.Tick(tuning.commitTime, default, default, (_, _) => Part.Miss);
+        Assert.That(Shooter.Phase, Is.EqualTo(Phase.Recover));
+        Assert.That(Shooter.CanGuard, Is.True);
+        for (int i = 0; i < 5; i++) Step(default);
+        Assert.That(Shooter.Phase, Is.EqualTo(Phase.Recover));
+        Step(fire);
+        Assert.That(Shooter.Phase, Is.EqualTo(Phase.Ready));
+        Assert.That(Shooter.FireQueued, Is.True);
+        Step(default);
+        Assert.That(Shooter.Phase, Is.EqualTo(Phase.Raise));
+    }
+
+    [Test]
+    public void GuardCannotCancelAShotOrInterruptASideLean()
     {
         StartRound(Footwork.Leans, true);
         Step(fire);
-        var guard = new Command { Guard = true };
         Step(guard);
         Step(guard, Part.Shield);
         Assert.That(Shooter.Guard, Is.Zero);
@@ -418,6 +568,40 @@ public class DuelChecks(bool asPlayer)
         Step(guard);
         Assert.That(Shooter.Guard, Is.Zero);
         Assert.That(Shooter.Lean, Is.EqualTo(-1));
+    }
+
+    [Test]
+    public void GuardRaisesWhileStandingUpFromADuck()
+    {
+        StartRound(Footwork.Strafe, true);
+        Step(duck);
+        Step(default);
+        Assert.That(Shooter.Duck, Is.EqualTo(1));
+        Assert.That(Shooter.CanGuard, Is.True);
+        Step(guard);
+        Assert.That(Shooter.Guard, Is.EqualTo(.5f));
+        Assert.That(Shooter.Duck, Is.EqualTo(.5f));
+        Step(guard);
+        Assert.That(Shooter.Guard, Is.EqualTo(1));
+        Assert.That(Shooter.Duck, Is.Zero);
+    }
+
+    [Test]
+    public void GuardTapEndsDuckWithoutResettingDodgeRecovery()
+    {
+        StartRound(Footwork.Strafe, true);
+        Step(duck);
+        Step(guard);
+        Step(default);
+        Assert.That(Shooter.Duck, Is.Zero);
+        Assert.That(Shooter.GuardCooldown, Is.Zero);
+        Step(duck);
+        Assert.That(Shooter.CanDodge, Is.False);
+        Assert.That(Shooter.CanGuard, Is.True);
+        Step(default);
+        Assert.That(Shooter.CanDodge, Is.True);
+        Step(duck);
+        Assert.That(Shooter.Duck, Is.EqualTo(.5f));
     }
 
     [Test]
@@ -440,7 +624,7 @@ public class DuelChecks(bool asPlayer)
         for (int i = 0; i < 3; i++) Step(default);
         Step(new Command { Dodge = 1 });
         Assert.That(Shooter.CanDodge, Is.True, "An outward tap must not cost recovery");
-        Step(new Command { Dodge = 2 });
+        Step(duck);
         Assert.That(Shooter.Duck, Is.EqualTo(.5f));
         for (int i = 0; i < 4; i++) Step(default);
         Assert.That(Shooter.Duck, Is.Zero);
@@ -660,7 +844,7 @@ public class DuelChecks(bool asPlayer)
         duel.Tick(Dt, fire, fire, null);
         duel.Tick(Dt, fire, fire, null);
         var lean = new Command { Dodge = asPlayer ? -1 : 1 };
-        duel.Tick(Dt, lean, new Command { Dodge = 2 }, (_, _) =>
+        duel.Tick(Dt, lean, duck, (_, _) =>
         {
             Assert.That(duel.Player.Lean, Is.EqualTo(lean.Dodge * 0.5f));
             Assert.That(duel.Bot.Duck, Is.EqualTo(0.5f));
@@ -702,6 +886,51 @@ public class MatchChecks
         Round(Part.Torso, Part.Miss);
         Assert.That((duel.PlayerWins, duel.BotWins), Is.EqualTo((2, 1)));
         Assert.That(duel.MatchFinished, Is.True);
+    }
+}
+
+public class FireReadChecks
+{
+    [Test]
+    public void OnlyTheLatestPairOfShotsInThisRoundCounts()
+    {
+        var read = new FireRead();
+        read.Record(.5f, 1.22f, 1.64f);
+        Assert.That(read.Strength, Is.Zero);
+        read.Record(1.65f, 1.22f, 1.64f);
+        Assert.That(read.Strength, Is.EqualTo(1));
+        read.Record(3.08f, 1.22f, 1.64f);
+        Assert.That(read.Strength, Is.EqualTo(.5f).Within(1e-5f));
+        read.Record(5, 1.22f, 1.64f);
+        Assert.That(read.Strength, Is.Zero);
+        read.Record(6.2f, 1.22f, 1.64f);
+        read.Reset();
+        Assert.That(read.Strength, Is.Zero);
+        read.Record(.5f, 1.22f, 1.64f);
+        Assert.That(read.Strength, Is.Zero);
+    }
+
+    [Test]
+    public void FixedTicksAtTheIntervalLimitsGiveTheExactResponse()
+    {
+        var read = new FireRead();
+        float time = 20;
+        read.Record(time, 1.22f, 1.64f);
+        for (int i = 0; i < 61; i++) time += .019999992f;
+        read.Record(time, 1.22f, 1.64f);
+        Assert.That(read.Strength, Is.EqualTo(1));
+        for (int i = 0; i < 82; i++) time += .019999992f;
+        read.Record(time, 1.22f, 1.64f);
+        Assert.That(read.Strength, Is.Zero);
+    }
+
+    [Test]
+    public void ZeroIntervalsDisableTheRapidFireResponse()
+    {
+        var read = new FireRead();
+        read.Record(1, 0, 0);
+        read.Record(2, 0, 0);
+        Assert.That(read.Strength, Is.Zero);
     }
 }
 

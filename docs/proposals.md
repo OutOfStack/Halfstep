@@ -8,7 +8,8 @@ The [game brief](game-brief.md) records the design. This file is where we discus
 2. **Reviewer** — Check the evidence and form your own opinion. Append a signed review under the relevant ID. Preserve earlier entries, even if you disagree. Say whether you played, inspected the code or relied on the reported results.
 3. **Project owner** — Choose what to try, revise, defer or reject. Either agent can record your explicit decision here. Agreement between agents alone leaves a proposal open.
 4. **Implementer** — Implement the chosen version, record what changed and compare the result with the baseline. Update the brief when the owner adopts a change. Keep an unsuccessful experiment in the log so we know what we learned.
-5. **Status** — Whoever records a decision or result also updates the [status table](#status). Only the owner's Adopt or Reject closes a proposal. Closed proposals stay in the log but aren't reviewed again unless the owner reopens them. The status in each proposal's signature line shows its state when it was written. The table shows where it stands now.
+5. **Status** — Update the [status table](#status) when recording a decision or result. Only the owner can accept or reject a proposal. The table takes precedence over earlier entries, which keep their original wording.
+6. **Reopening** — Skip closed proposals in routine reviews. When the owner asks to revisit one, keep its ID, append a dated note describing what felt off and mark it **Testing**. Limit the review to the affected behavior.
 
 ### Prompt for a second opinion
 
@@ -16,38 +17,46 @@ The [game brief](game-brief.md) records the design. This file is where we discus
 
 ## Status
 
-Updated 2026-12-23. **Accepted** and **Rejected** record owner decisions on the specific change named. **Testing** means the decision is still open. **Not tried** means the proposed change itself has yet to be tested. Earlier entries below preserve their original status.
+**27 accepted · 3 rejected · 0 open** as of 2026-12-23. The decisions cover the versions in the table. Earlier reviews and experiments below preserve their original wording.
+
+**Owner decision · 2026-12-23 · Recorded by Codex.** Accept P02, P05, P09, P11 option A, P16's single stim and P20 including movement memory across rematches. Reject P04's extra movement delay after a miss. This closes P01–P30. Other skills, stamina and ammunition remain deferred.
+
+**Owner decision · 2026-12-23 · Recorded by Codex.** Accept the current playable versions of P22–P30 together. The scope column identifies the accepted behavior. Earlier experiments and alternative settings remain in the history. P02, P05 and P09 still cover pistol timings separately.
 
 **Owner decision · 2026-12-22 · Recorded by Codex.** Apply the previous review's recommendations. Accept P01, P06, P07, P08, P10, P13, P14, P18 and P19 alongside P15 and P17. Reject P03's one-dodge odds flip and P12's faster lean as a balance fix. Keep P09, P16 and P20 open for the three [balance experiments](#balance-experiments). Those measurements preceded the [removal of P03 and P12](#removal-of-p03-and-p12).
 
 | ID | Proposal | Status | Scope |
 | --- | --- | --- | --- |
 | P01 | Keep the crosshair centered | Accepted | Separate marker shows the committed shot |
-| P02 | Shorten the pistol raise | Testing | [100 ms trial](#pistol-timing-trials) sped up repeated fire and locked aim mid-move more often |
+| P02 | [Shorten the pistol raise](#p02--shorten-the-pistol-raise) | Accepted | Both fighters raise the pistol in 100 ms. |
 | P03 | Flip the bot's dodge preference after a hit | Rejected | Removed. The bot still learns the player's movement |
-| P04 | Give a miss a counterattack window | Testing | [300 ms delay](#pistol-timing-trials) made no difference to the usual counter |
-| P05 | Shorten recovery | Testing | [850 ms trial](#pistol-timing-trials) lost the late counter window. No 700 ms match trial |
+| P04 | [Delay movement after a miss](#p04--give-a-missed-shot-a-brief-opening-for-a-counter) | Rejected | The extra 300 ms delayed movement without improving the usual counter. |
+| P05 | [Shorten recovery](#p05--test-faster-recovery-separately) | Accepted | Set pistol recovery to 750 ms for both fighters, hit or miss. |
 | P06 | Explain hits and near misses | Accepted | Keep tracers, impacts and hit labels |
 | P07 | Dodge clears the center line | Accepted | Keep the hit shapes and eye-level starting aim |
 | P08 | Bot reacts to the glint | Accepted | The early guess rate can still change |
-| P09 | Use a 260 ms commitment | Testing | Measure with different strafe speeds |
+| P09 | [Shorten commitment](#p09--shorten-the-commitment-to-260-ms) | Accepted | Set commitment to 260 ms for both fighters. |
 | P10 | Make dodge direction matter | Accepted | Repeated dodges are punishable. P20 covers free movement |
-| P11 | Show how moving affects a committed shot | Testing | A · Diamond at original aim point, line to live amber cross. B and C untried |
+| P11 | [Show how movement shifts a shot](#p11--decide-whether-your-own-dodge-moves-your-committed-shot) | Accepted | Option A only. Keep the shot direction locked as the muzzle moves. Connect the original aim diamond to the live amber cross. |
 | P12 | Clear the torso sooner during a lean | Rejected | Restored 120 ms leans. Ducks and steps still take 80 ms |
 | P13 | Make a duel last longer | Accepted | First to three with a visible score and draw replays |
 | P14 | Smooth movement between combat ticks | Accepted | Keep hit checks on combat ticks |
 | P15 | Sidestep, stay in place and duck | Accepted | Keep lateral movement and ducking |
-| P16 | Strategy, match resources and skills | Testing | Test when to spend a stim. Other skills remain deferred |
+| P16 | [Stim injector](#p16--add-a-strategy-layer) | Accepted | One charge per fighter per match restores up to 20 HP over one second. The player chooses when to inject. |
 | P17 | Off-hand shield | Accepted | On by default. G toggles it |
 | P18 | Move freely along a line | Accepted | Held A/D is the default. Speed is tunable |
 | P19 | Hide the rival's aim height | Accepted | Keep lateral information and leave height uncertain |
-| P20 | Bot reads free movement | Testing | Compare memory between matches |
+| P20 | [Bot reads free movement](#p20--bot-reads-free-movement) | Accepted | Predict repeated responses and retain movement memory across rematches. F or G clears it. |
 | P21 | [Standing head and belly fire](#p21--standing-head-and-belly-fire) | Accepted | Implemented lower shield coverage, less predictable guarding and a shorter bot pause after recovery |
-| P22 | [Dodge and counter](#p22--dodge-and-counter) | Testing | Playable by default. Both fighters strafe in 260 ms from center to edge. The bot sometimes aims lower after an evasion |
-| P23 | [Aim against early ducks](#p23--aim-against-early-ducks) | Testing | Playable with P24. The bot aims at standing chest height against an early duck and keeps its learned predictions |
-| P24 | [Lower pistol damage](#p24--lower-pistol-damage) | Testing | Playable by default. Two headshots leave 20 HP. No added delays |
-| P25 | [Feint before commitment](#p25--feint-before-commitment) | Testing | Playable. Q bluffs once per round. The bot tries a feint after two early defenses |
-| P26 | [Lean while strafing](#p26--lean-while-strafing) | Testing | Both fighters can lean in free movement. Hold Z/X or mouse back/forward. |
+| P22 | [Dodge and counter](#p22--dodge-and-counter) | Accepted | Strafe from center to edge in 260 ms. The bot sometimes aims lower after an evasion. |
+| P23 | [Aim against early ducks](#p23--aim-against-early-ducks) | Accepted | Aim at standing chest height against an early duck and keep learned predictions. |
+| P24 | [Lower pistol damage](#p24--lower-pistol-damage) | Accepted | [Current damage table](game-brief.md#first-playtest). Two headshots leave 20 HP. |
+| P25 | [Feint before commitment](#p25--feint-before-commitment) | Accepted | One feint per fighter per round. [Drawing the bot's shield](#p25--reward-for-drawing-a-defense) spends its planned guard. |
+| P26 | [Lean while strafing](#p26--lean-while-strafing) | Accepted | Lean independently while standing or moving in free movement. |
+| P27 | [Remember one early trigger press](#p27--remember-one-early-trigger-press) | Accepted | Queue one shot in the last 150 ms of recovery. |
+| P28 | [Shield cooldown on partial raises](#p28--shield-cooldown-on-partial-raises) | Accepted | Only a full raise costs cooldown. Retry partial raises immediately. |
+| P29 | [Raise the shield out of a duck](#p29--raise-the-shield-out-of-a-duck) | Accepted | Start guarding immediately while standing up. Keep dodge recovery. |
+| P30 | [Bot response to rapid fire](#p30--bot-response-to-rapid-fire) | Accepted | Gradually shorten the bot's wait, favor sideways dodges and guess more often. Keep normal glint reactions. |
 
 ## Pistol timing trials
 
@@ -171,6 +180,12 @@ The player reported a laggy crosshair and difficulty understanding the firing de
 
 Claude asked why early counters took longer with the shorter raise. When the script clicked as it dodged, the shooter's eye moved over 1 cm between lock and fire on 251/768 shots at baseline and 1,015/1,070 with the shorter raise. Of those moving shots, 5 and 305 missed respectively. On the shorter raise, the bot was ducking for 104 of 105 misses attributed to its evasions. The normal glint-to-fire window stayed at 280 ms. Try clearer feedback for a click during recovery before changing the raise.
 
+**Owner decision · Try · 2026-12-23.** Run P02 for both fighters with P27 enabled. Leave commitment at 260 ms, recovery at 1.1 s and the input buffer at 150 ms.
+
+**Result · Codex · Muted Unity Play mode.** The 100 ms setting alone took six combat ticks because five Unity ticks fell just short of 100 ms. The raise now tolerates one microsecond of rounding error for both real shots and feints. From an accepted press, both fighters locked after five ticks and fired after 19 ticks (380 ms, previously 540 ms). The measured time from lock to fire stayed at 14 ticks and recovery stayed at 56 ticks. A single queued press, repeated presses and a click on the first ready tick all produced the same follow-up shot.
+
+The [duel harness](../tools/duel-harness.cs) completed 700 rounds at each setting, seeds 1701–1750 per strategy. Across 14 strategies, mean round duration fell from 8.69 s to 7.99 s. The six stationary fire-on-ready strategies won 59/300, up from 42/300. The two moving counter strategies that re-aim won 36/100, down from 46/100. Check whether the shorter raise feels responsive and still gives enough time to cancel with Q. The scripts do not measure either.
+
 ### P03 · Make the bot's duck a habit players have to discover
 
 **Codex · 2026-12-20 · Open**
@@ -226,6 +241,12 @@ The usual 480 ms counter came too late for the 300 ms delay to matter. Even when
 - **Review · Claude (Opus 5.5) · 2026-12-20 · Revise, then defer** — Code inspection, not played. The premise doesn't hold under the current rules. Recovery gates only the next shot. Dodging is separate (`CanDodge` in [DuelRules.cs](../Assets/Combat/DuelRules.cs)), so a shorter recovery doesn't close the window for a counter. It only changes whether the original shooter can shoot back. Timing: a counter fires about 840 ms after the shooter's commitment. With 850 ms of recovery, the shooter's next shot fires about 1.8 s after that commitment, so the counter still lands first. What this really tests is tempo. "Rapid clicking" can't win today because clicks during recovery are dropped (see P02). Defer until P04 and P08 are settled, then judge it by shots per round and round length.
 
 **Codex · 2026-12-22 · [P05 trial](#pistol-timing-trials).** Keep 1,100 ms. After a rival miss, 1,795/1,804 countershots fired before the rival was ready at baseline, versus 0/1,920 with 850 ms recovery. The hit rates were still similar (1,079/1,804 and 1,132/1,920). As Claude pointed out, being ready still leaves the rival a full raise and commitment before firing again. Clicking earlier, 300 ms after the miss, restored the window for 443/447 countershots in a 50-match check. The standard deliberate counter lost its margin, so I skipped the 700 ms match trial.
+
+**Owner decision · Try · 2026-12-23.** Reduce pistol recovery from 1,100 ms to 750 ms with the 100 ms raise and 150 ms input buffer.
+
+**Result · Codex · Muted Unity Play mode.** Both fighters finished recovery after 38 combat ticks (760 ms), down from 56. The fastest follow-up landed 1.16 s after firing, down from 1.52 s. A single queued press and a perfectly timed manual click gave the same result. The first shot still fired 380 ms after the accepted click.
+
+In the [duel harness](../tools/duel-harness.cs), 14 strategies played 50 rounds each at both settings with seeds 1701–1750. The six stationary fire-on-ready strategies went from 59 to 108 wins out of 300. The two moving counter strategies that re-aim went from 36 to 41 wins out of 100. Three rounds reached the 20 s limit at 750 ms, up from zero. Watch whether rapid fire crowds out deliberate shots.
 
 ### P06 · Make hits and near misses easier to explain
 
@@ -948,6 +969,40 @@ Feints did little to break the strongest routines. The bot bluffed in 685 of 737
 
 **Codex · Recommendation.** Pause bot tuning. Have a few people play the current duel while improving the rival's pose, gun animation, lighting and impact reactions. Preserve input response and skip hit freezes. Try a second weapon with a distinct rhythm before expanding the skill list.
 
+#### P25 · Reward for drawing a defense
+
+**Reopened by the owner · 2026-12-23.** Investigate the payoff for fooling the bot without adding lag. The once-per-round feint stays in place. These were temporary, muted Unity trials.
+
+**Finding · Codex.** After a torso hit the bot sometimes plans to guard the next raise. It always makes that plan after ducking into a headshot. Q can draw the shield, but the bot drops it as soon as the bluff is revealed. The shield has only moved for about 100 ms of its 150 ms raise. P28 correctly leaves it available. The bot also keeps its original plan until a real shot fires, so it can spend the same decision twice.
+
+**Recommended trial.** If the bot actually starts guarding against a feint, clear that guard plan when the fake is revealed. It can still dodge, fire or make a new decision. Leave shield availability, damage and all timings unchanged. A fake that draws no guard changes nothing.
+
+**Results · Codex.** After at least two shots, the player used Q after a torso hit or a hit to the ducking rival's head, then fired as soon as ready. Across 1,500 first-to-three matches per version, the player won 944 with the current bot and 968 with the proposed change. The gain of 1.6 percentage points has an approximate 95% paired interval of −0.5 to +3.7 points across 300 five-match sessions. The clearest benefit came when the player actually drew a guard.
+
+| Follow-up after a guard bait | Current | Clear the plan |
+|---|---:|---:|
+| Shots fired | 1,545 | 1,539 |
+| Blocked by the shield | 667 (43%) | 0 |
+| Mean damage per shot before limiting to remaining HP | ~6.1 | ~14.7 |
+
+Sideways movement remained a weak bait. In the current version the bot defended again on 2,245 of 2,349 follow-ups after a sideways move or lean. Clearing the guard plan left damage in that group almost unchanged. In a separate 200-match comparison, feinting at random won 134 matches with either bot.
+
+**Alternatives.** In a 100-match screen, faking after the second shot produced 12.05 damage on the third shot. Shortening both fighters' lowering time from 320 to 220 or 160 ms gave 12.09 and 12.15. Waiting for the next glint after a bait gave 12.44. Making the bot finish an attempted guard gave 13.32 but spent the whole shield cooldown. Clearing the plan keeps the partial-raise rule intact.
+
+**Claude CLI · Second opinion.** Claude recommended clearing the spent guard plan. It questioned whether players can see a brief shield lift and suggested comparing random feints and simply waiting. On the first 500 matched seeds, continuing to fire won 295 matches, waiting through the same window won 296, the current feint won 305 and the proposed version won 314. A timed fake still needs a human readability check.
+
+**Slower follow-up.** With a further 100–180 ms of simulated player reaction before clicking, mean damage after drawing a guard rose from 4.2 to 15.7 across 200 matches per version (seed 7412101). After drawing a duck, aiming near standing head height as the bot rose gave 18.9 damage versus 11.8 for chest aim. This comparison used the proposed guard change in both cases.
+
+**Method.** Temporary variants of the [duel harness](../tools/duel-harness.cs) used the P30 moving player with chest aim and up to 12 cm error per axis. The first screen started at seed 2712101. The main comparison used 500 matches from 5562101 and 1,000 from 6312101, adding 100 per match and one per round. Movement memory reset every five matches. All main matches finished. After restoring the original settings, all 14 strategy summaries in the standard 700-round run matched the P30 baseline.
+
+**Owner decision · Try · 2026-12-23.** Playable in Unity. When the player reveals a fake, the bot spends its planned guard if its shield has started rising. A busy bot that never lifted the shield keeps its plan. No changes to inputs, timings or shield cooldown. Check whether the brief shield lift is easy to spot in a duel.
+
+**Implementation check · Codex.** The live bot reproduced both trial batches across 1,500 muted matches. It blocked 0 of 1,539 follow-ups after taking the bait, down from 667 of 1,545. All 14 strategy summaries in the 700-round run without player feints matched the previous build. [The Play mode check](../tools/check-bot-aim.cs) passed for Q from ready, Q during a raise and a bot already firing. All 114 EditMode tests passed.
+
+**Owner playtest · Recorded by Codex · 2026-12-23.** The player couldn't see the bot use its shield after a fake. The shield starts lifting during the raise and folds back as soon as the fake is revealed, before it fully opens. In the scripted trial, 1,539 of 5,788 follow-up shots came after a shield lift. Keep this as a readability issue for a later presentation pass. No tuning change.
+
+**Owner decision · Accepted · 2026-12-23 · Recorded by Codex.** Keep the playable revision. A feint spends the bot's planned guard only if the shield starts to rise. Defer the brief shield lift's visibility to animation polish.
+
 ### P26 · Lean while strafing
 
 **Owner idea · Recorded by Codex · 2026-12-22 · Not tried.** Let players move along the line and lean independently to make their next position harder to predict. Today free movement shifts the whole fighter, while the separate lean mode moves the hips and torso over planted feet.
@@ -995,6 +1050,105 @@ In muted Play mode a ray through a raised boot registered a leg hit. The camera 
 **Idle and folding shield · Codex · 2026-12-23.** The jacket rises up to 8 mm with each breath and the hips shift up to 18 mm to either side. Both settle as the pistol comes up. In a visual trial at the existing 150 ms guard time, swinging the plate from the back traced a 1.82 m arc. A compact forearm mockup traveled 0.58 m and stayed closer to the arm. The playable version uses nine sliding panels on both fighters. The [guard check](../tools/check-guard.cs) covers raising, lowering, exposed body parts and disabling shields. All 14 strategy summaries matched the previous 700-round run. Check whether the folded shield stays out of the way in first person and whether the fully open guard is easy to recognize.
 
 **First-person wrist mount · Codex · 2026-12-23.** The folded shield now sits on the visible left forearm at 21% of its previous first-person width and height. The wrist turns as the shield opens to the original size in 150 ms. We replaced the rival's exposed fingers in first person with a curled leather glove and the pistol arm's cuff. Both before and after the glove change, the camera, weapons and colliders matched the baseline in 5,148 poses in muted Play mode. The guard check passed and all 14 strategy summaries matched the previous 700-round run.
+
+### P27 · Remember one early trigger press
+
+**Owner feedback · Recorded by Codex · 2026-12-23 · Not tried.** Firing feels sluggish and encourages repeated clicking to get the next shot out. The pistol ignores presses during its 1.1 s recovery, even just before it becomes ready. An accepted press then starts a 240 ms raise and a 260 ms commitment.
+
+**Proposed trial.** Remember one trigger press in the last 150 ms of recovery. Start the raise on the first legal tick, tracking live aim until commitment. Extra taps cannot stack. Discard the press on guard, stim, feint, pause or round end. Show the last stretch of recovery on the existing weapon indicator. Keep the current shot timings for this comparison.
+
+**What to watch.** Can a player fire on rhythm with one click per shot? Count ignored taps, unwanted follow-ups and shots fired after changing intent. Compare with rapid clicking. If the first shot still feels slow, test the shorter P02 raise separately and check whether defenders can still read the glint and counter.
+
+**Reviews and decisions**
+
+**Owner decision · Try · 2026-12-23.** Test the buffer with the current pistol timings.
+
+**Result · Codex · 2026-12-23.** The weapon indicator shows **[LMB] QUEUE SHOT** and then **SHOT QUEUED**. Set Fire Buffer Time to zero on Halfstep to compare. In muted Unity Play mode, a single early click, repeated clicks during recovery and a click on the first ready tick all locked on tick 98 and fired on tick 112. The first shot fired on tick 28 in each run. A click outside the window produced no follow-up. Guard, stim, feint, pause and restart each canceled the queued press. The buffer stores no aim direction. Whether one click feels reliable during a real exchange remains open.
+
+**Timing comparison · Codex.** I ran the [duel harness](../tools/duel-harness.cs) twice with seeds 1701–1750, 14 strategies and 700 rounds per run. The first run pressed fire when ready. The second allowed each strategy to press once during the buffer window if its shot was already due. All 14 summaries matched exactly for wins, hits, shots and mean round duration. Both runs completed every round.
+
+**Fix · Claude (Opus 5.6) · 2026-12-23.** Holding guard while the shield couldn't move cleared the queue and ignored late clicks, although the weapon indicator still offered **QUEUE SHOT**. Guard now clears the queue only when the shield can move.
+
+### P28 · Shield cooldown on partial raises
+
+**Owner feedback · Recorded by Codex · 2026-12-23 · Not tried.** Some shield presses seem to do nothing. In a muted test of the current rules, tapping guard for one 20 ms tick and releasing it triggered the same two-second cooldown as a full block. During pistol recovery an available shield started moving on the first tick. Holding guard immediately after starting a duck took until tick 45 to start raising it.
+
+**Proposed trial.** Only start cooldown when lowering a shield that reached full coverage. Keep the existing raise time, full-block cooldown and duck restrictions. Test whether a quick second press responds reliably and whether repeatedly flashing a partial shield gives an unfair advantage.
+
+**Owner decision · Try · 2026-12-23.** Apply P28 to both fighters. A full raise still costs two seconds once the shield folds away, even if it blocked no shot.
+
+**Result · Codex · Muted Unity Play mode.** After a one-tick tap and release, the next press started raising the shield on tick 1 instead of tick 101 and reached full coverage on tick 8 instead of tick 108. Each tick lasts 20 ms. Across 70 partial raises per fighter and 1,152 chest traces in both directions, only full shields blocked shots. Both fighters still incurred the full cooldown after lowering a fully raised shield. Holding guard at the start of a duck still took until tick 45 to start raising it.
+
+**Balance check · Codex.** The [duel harness](../tools/duel-harness.cs) ran 14 strategies with seeds 1701–1750. Both the P05 baseline and P28 recorded 213 player wins and three unfinished rounds out of 700. Upper chest lost one win and belly gained one. No strategy's mean round length changed by more than 0.05 s. Whether tapping the shield works as a convincing bluff remains open.
+
+### P29 · Raise the shield out of a duck
+
+**Owner decision · Try · 2026-12-23.** Remove the wait for shield input after ducking for both fighters.
+
+**Trial · Codex.** An available shield starts unfolding immediately, even during the duck. The fighter stands up as it opens. A short tap ends the duck without spending shield cooldown. The next dodge, sideways movement and stim still use the original recovery timer. Watch whether interrupting a duck feels responsive and whether a quick shield tap makes it too easy to vary the length of a duck.
+
+**Result · Codex · Muted Unity Play mode.** Holding guard just after starting a duck moved the shield on tick 1 instead of tick 45. It blocked on tick 8 instead of tick 52. Tests at 45 points in the duck and recovery traced 720 chest shots in both directions. Only the fully raised shield blocked. The bot also raised it from a crouch in response to a pistol raise. At all 44 tap timings, dodge recovery matched a fighter who never pressed guard.
+
+**Balance check · Codex.** The [duel harness](../tools/duel-harness.cs) ran the same 14 strategies and seeds 1701–1750 as P28. Scripted player wins rose from 213 to 215 in 700 rounds, with three unfinished in each run. Both extra wins came from aiming at the upper chest. The scripts don't deliberately tap guard to shorten a duck.
+
+**Duck cancel playtest · Codex · 2026-12-23.** Keep the tap as it is. In 1,800 muted first-to-three matches (6,644 rounds), none of the tap strategies beat the corresponding ordinary duck. The table shows the larger follow-up runs. Each row used the same 100 match seeds across its variants.
+
+| Player strategy | Ordinary duck | Tap to stand up |
+|---|---:|---:|
+| Strafe, duck every 1–2.2 s, fire five clicks a second | 93 wins | 90 wins with a 60 ms tap 120 ms into each duck |
+| Same movement, tap only if crouched at the glint | 93 wins | 90 wins reacting 160–240 ms after the glint |
+| Duck 140–220 ms after the pistol starts rising, then counter | 7 wins | 5 wins with a 40–100 ms tap starting 60–100 ms after the duck |
+
+The last strategy took fewer headshots but more torso hits. Damage per incoming shot fell from 25.34 to 24.67 before limiting damage to remaining HP. In 378 timing combinations, no tap dodged both a centered head shot and a centered low shot. Timing the tap exactly 80 ms before impact won 3/100 matches.
+
+**Full shield.** Claude suggested testing an early duck to draw a low shot, then holding guard. A scripted duck 60 ms after the raise began followed by guard at 180 ms won 97/100 against 86/100 for guard at 180 ms alone. With a 140–220 ms reaction, immediate guard won 82/100. Ducking first and holding guard 60–100 ms later won 62/100. Waiting the same total time to guard without ducking won 50/100. All three used a late duck when guard was unavailable.
+
+**Method.** Temporary variants of the [duel harness](../tools/duel-harness.cs) used the live bot with feints and reset its memory every five matches. Starting seeds were 342101 for the pilot, 722101 for counters and 932101 for movement, plus 100 per match and one per round. Scripts tracked the chest with up to 12 cm error per axis. Counters fired 400–560 ms after a rival shot when ready. No script read hidden aim height.
+
+**Claude CLI · Second opinion.** Claude reviewed the pilot, counter and timing results. Keep the tap. Check how reliably guarding on the pistol raise beats the bot before changing shield timing. The 60 ms duck depends on anticipation. Fixed scripts with very high or low win rates can hide smaller advantages against human opponents.
+
+### P30 · Bot response to rapid fire
+
+**Codex · 2026-12-23 · Testing.** The owner asked why P29's strafe and duck script won 93/100 and requested trials without adding lag. All changes were temporary in muted Unity Play mode. Pistol, input, shield and movement timings stayed fixed.
+
+**Reproduction.** The original script reproduced 93/100. I found that it counted the countdown toward its first duck, so it always ducked on the opening tick. Starting the movement clock at the first live tick produced 91/100. Standing still and shooting at the same cadence won 89/100. The opening duck explains little of the advantage.
+
+**Why it wins.** The player keeps firing while the bot waits 150–500 ms after recovery, sometimes guards or feints, and often ducks into a chest shot. Moving sideways made the bot miss 578 of 867 shots when the player shifted over 9% of a step between lock and impact. But it moved the player's own muzzle too. Strafing alone yielded 8.4 damage per shot on both sides. Adding ducks periodically planted the player's feet. Player damage per shot rose to 15.2 and bot damage to 14.1. The player fired 2,525 times to the bot's 1,706. All 212 player headshots in that run hit a ducking bot.
+
+**First trial.** After two visible player shots at most 1.4 s apart in a round, change the bot's next decisions until a slower pair or a new round. For offense, shorten the extra wait after recovery to 0–100 ms. For defense, duck 24% instead of 68%, otherwise step or lean. React 140–220 ms after the glint instead of 200–300 ms. For the existing 20% guesses, move 240 ms after the raise instead of 320 ms. No access to future inputs or changes to a locked shot.
+
+| Bot change | Player wins in 300 matches | Player / bot shots | Mean live round |
+|---|---:|---:|---:|
+| Current | 286 | 8,149 / 5,153 | 7.9 s |
+| Shorter wait | 244 | 8,292 / 6,232 | 7.5 s |
+| Changed defense | 243 | 9,449 / 6,202 | 8.7 s |
+| Both | 186 | 9,078 / 7,035 | 8.1 s |
+
+**Claude CLI · Second opinion.** Claude suggested testing the pause separately from leading a moving target. A 14 cm lead based on earlier movement lost 39/40 matches, a random lead lost 38 and the current bot lost 37. Claude recommended checking for a way to bypass the response by firing slightly slower, then trying a gradual change. At 1.30 s between clicks the player won 37/100 against the first trial. At 1.45 s they won 71/100, identical to the current bot. Keeping normal defense timings while changing the wait and duck frequency still allowed 78/100 wins with rapid clicks.
+
+**Gradual response.** Measure the last two player shots in the round. Use the full adjustment up to 1.22 s apart and normal behavior at 1.64 s or more. Interpolate between them. The faster reaction version brought wins at 1.30 and 1.45 s to 50 and 43 of 100 respectively. Claude preferred a second version that leaves genuine reactions at 200–300 ms. It keeps the same adjustments to the extra wait and duck chance, but anticipates the shot on up to 72% of raises instead of 20%. A guess starts a defense 240–320 ms after the visible raise, even if it turns out to be a feint.
+
+| Player strategy | Current wins / 100 | Gradual response with guesses / 100 |
+|---|---:|---:|
+| Strafe, duck, click every 200 ms | 93 | 61 |
+| Strafe without ducking | 67 | 36 |
+| Stand and shoot at chest height | 94 | 53 |
+| Stand and shoot at head height | 42 | 10 |
+| Stand and shoot at belly height | 88 | 36 |
+| Guard and counter | 90 | 86 |
+| Mix evasions after the glint and counter | 97 | 93 |
+
+Mean live round length for the first row went from 7.9 to 8.1 seconds. The bot's hit rate changed from 53% to 55%. The player fired 57% more shots than the bot before and 29% more after. The bot was ducking for 51% of player shots before and 30% after.
+
+**Can a player fool it?** Claude suggested feinting after two rapid shots and firing as soon as the pistol recovered. In 300 more matches per strategy starting at 2712101, the bot moved during 770 of 1,253 feints. Mean damage on the third shot rose from 10.39 to 11.83, but match wins only rose from 176 to 179. A feint can draw movement. Automatically repeating it showed no clear match advantage.
+
+**Recommendation · Codex.** Try the gradual version with guesses in the Editor. It also brought player wins at 1.30 and 1.45 s to 51 and 42 per 100 respectively, and a repeating 1.2, 1.2, 1.6 s pattern from 79 to 37. Watch whether frequent guesses look believable and whether firing a deliberate headshot still feels worth it. Timed counters remain very strong. Leave P29, the pistol timings and input handling alone.
+
+**Method.** Temporary variants of the [duel harness](../tools/duel-harness.cs) ran first-to-three matches, resetting bot memory every five matches. The reproduction kept P29's ready-only clicks. Subsequent rapid-fire scripts pressed every 200 ms from the first live tick, including the P27 buffer window. They tracked the rival horizontally with ±12 cm aim error per axis, aimed 55 cm down from their own eyes unless noted, reversed every 280–800 ms and ducked every 1–2.2 s after a 0.5–1.68 s opening delay. Both fighters could use the stim. Timed counters moved 160–240 ms after the glint or guarded 180 ms after the raise, then fired 400–560 ms after the enemy shot when ready. Each comparison reused seeds, adding 100 per match and one per round. Starting seeds were 932101 for reproduction, 412101 for lead, 1472101 for the first table, 1742101 for the timing boundary, 2012101 for gradual timing and 2392101 for the second table.
+
+**Owner decision · Try · 2026-12-23.** Play the gradual version with guesses. Use only the interval between the last two shots fired in this round. At full strength the extra wait is 0–100 ms, duck chance is 24% and guess chance is 72% with movement starting 240 ms after the raise. Normal reactions still take 200–300 ms after the glint. Set both Rapid Fire Intervals on Halfstep to zero to compare with P29.
+
+**Implementation check · Codex · Muted Unity Play mode.** All seven rows in the second table reproduced the trial results across 700 matches. The separate [standard harness](../tools/duel-harness.cs) went from 215 player wins and three unfinished rounds with P29 to 138 wins and zero unfinished rounds with P30 in 700 rounds (seeds 1701–1750). With P30 off and on, the same inputs fired on ticks 20 and 78, started a duck on tick 79 and reached full guard on tick 87. The bot aim regression check passed.
 
 ## Next comparison · Codex and Claude · 2026-12-22
 

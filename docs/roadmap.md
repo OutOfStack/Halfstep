@@ -2,37 +2,37 @@
 
 ## Suggested priorities
 
-1. **Visual overhaul.** Finish one view of the freight lift, one recognizable rival and the player's pistol and hands. Animate the movements that tell the player what the rival is doing.
-2. **Game feel.** Give shots weight through recoil, hit reactions, sparks and layered audio. Keep the crosshair responsive throughout.
-3. **Weapon variety.** Give a revolver and a semi-automatic pistol distinct firing rhythms. Test whether players change how they fight when they switch.
-4. **Skills and equipment.** Try a small set of loadout choices once the weapons give players a reason to choose between them.
-5. **Private multiplayer.** Let two people play and rematch in a private duel.
+1. **Weapon choice.** Keep the current pistol as the baseline. Add a revolver with a recognizable silhouette, visible cylinder action and distinct recoil. Start with a pre-match choice that gives both fighters the same weapon. Make sure players can identify it across the lift.
+2. **Skills and equipment.** Try a small set of loadout choices once the weapons give players a reason to choose between them.
+3. **Private multiplayer.** Let two people play and rematch in a private duel.
 
-Invite people to play the offline build after each visible change. Watch what they notice without coaching. Use scripted duels to catch regressions and obvious exploits. A particular bot win rate shouldn't hold up the art pass.
+## How to check balance
+
+Keep the current pistol and bot as a reference. When combat changes, replay the same seeds and strategies with the [duel harness](../tools/duel-harness.cs). Compare round duration, hit rates, wins by strategy and unfinished rounds. Investigate reproducible exploits or regressions before changing values. Record comparisons in the [proposal log](proposals.md).
+
+Use human playtests for things the harness can't tell us. Can players recognize the rival's weapon, see a shield lift and understand what hit them? Do they want another match? Keep working on content between balance checks.
 
 ## First milestone — one playable freight lift
 
-The [daylight arena](duelist.png) is playable in [SampleScene](../Assets/Scenes/SampleScene.unity). The horizon sits below the rival's head so the mask reads against open sky. Compare the [original enclosed lift](lift.png) with the [current combat view](canyon-duel.png).
+The [daylight arena](duelist.png) is playable in [SampleScene](../Assets/Scenes/SampleScene.unity). The horizon sits below the rival's head so the mask reads against open sky.
 
 In Unity, **Freight lift → Canyon** contains the curved **Horizon**, the nearer **Badlands** cliffs and the **Headframe** towers, cables and rails. Tune the sun on **Directional Light** and the character and pistol lights under **Freight lift → Lift lighting**. The three **Signal** renderers still drive the countdown. The old shutter, side walls and work lights are disabled.
 
-### Before the overhaul
-
-![The original lift has bright white strips framing a flat shutter](lift-before.png)
-
-### Temporary Unity study
-
-![The rival aims against a cool steel shutter, framed by warm work lights and cables](lift-study.png)
-
-The study used the gameplay camera at the existing six-meter distance. The muzzle glint stands out in this frame. In the [guard view](lift-guard.png), the amber shield edge is clear but the raised pistol obscures part of the shield. Check that overlap before choosing a larger weapon.
+At the six-meter duel distance, the raised pistol can obscure part of the shield. Check that the amber shield edge stays visible when testing larger weapons.
 
 ### Implementation order
 
 1. **Lift — playable.** Warm sunlight from the left, cool skylight and reflected ground light illuminate the steel deck. The 3D cliffs shift against the distant mesas as the player strafes.
-2. **Rival — playable.** Compare the [gameplay view](duelist.png) and [Unity close-up](duelist-detail.png) with the [concept art](halfstep-concept.png). The rival starts in a wide stance with the off hand raised, then steps into the original fighting stance before the countdown ends. The [duelist prefab](../Assets/Duelist.prefab) keeps all 13 body hit zones and the original muzzle and eye anchors.
-3. **Pistol and hands — playable.** The first-person pistol has a cycling slide, gloved hand and armored forearm. The front sight lights up at commitment. The pistol moves right to clear the [shield](guard.png). Both fighters grip the [injector](injector.png) in their left hand. The player presses it to the gun-arm cuff. The rival draws it from the belt, presses it to the chest and returns the empty injector. The dose drains on contact while healing follows the full one-second action.
+2. **Rival — playable.** Compare the [gameplay view](duelist.png) with the [concept art](halfstep-concept.png). The rival starts in a wide stance with the off hand raised, then steps into the original fighting stance before the countdown ends. The [duelist prefab](../Assets/Duelist.prefab) keeps all 13 body hit zones and the original muzzle and eye anchors.
+3. **Pistol and hands — playable.** The first-person pistol has a cycling slide, gloved hand and armored forearm. The front sight lights up at commitment. The pistol moves right to clear the shield. Both fighters grip the stim injector in their left hand. The player presses it to the gun-arm cuff. The rival draws it from the belt, presses it to the chest and returns the empty injector. The dose drains on contact while healing follows the full one-second action.
 
 In a short muted Editor check at 1355×538, the original scene averaged 118 FPS and the new lift averaged 117 FPS over three seconds each. The countdown ran from three lights to zero. The rival was visible at both movement limits in 16:9 camera renders. Next, watch a new player at normal speed. Can they tell when the round starts, when the rival commits to a shot and what the shield covers?
+
+## Hit reactions
+
+The rival's mask snaps back, the jacket twists, each arm recoils independently and the struck knee buckles. First-person hits move the hands while the camera stays steady. Headshots and shield blocks throw sparks. The final hit drops the player's hands or brings the rival to the floor. The result appears immediately and the round log follows the fall. Click at any time to continue.
+
+Tune **Flinch Time** and **Fall Time** on the duelist prefab. Run [check-reactions.cs](../tools/check-reactions.cs) in muted Play mode to check recovery, aim and hit zones. At normal speed, watch whether a flinch can be mistaken for a dodge or an interrupted shot.
 
 ## Closing the gap with the concept
 

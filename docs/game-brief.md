@@ -2,7 +2,7 @@
 
 [Current prototype](../README.md) · [Playtest questions](#what-to-watch-for) · [Gameplay review log](proposals.md)
 
-Three amber lights go out. Across the platform, a duelist in a battered leather jacket raises a mechanical arm. You slip left. Their shot chips your shoulder plate. You have time for one clean shot before they recover. Do you crack their visor, slow their gun arm, or hit the knee they keep dodging on?
+Three amber lights go out. Across the platform, a duelist in a battered leather jacket raises a mechanical arm. You slip left. Their shot chips your shoulder plate. You have time for one clean shot before they can fire again. Do you aim for the visor, the gun arm, or the knee they keep dodging on?
 
 ![Early concept art of a robot duelist facing the player's pistol on an industrial lift](halfstep-concept.png)
 
@@ -10,11 +10,13 @@ Three amber lights go out. Across the platform, a duelist in a battered leather 
 
 ## What we've decided
 
-- **Combat.** Aim freely in first person. Both fighters visibly commit to a shot before it fires. Weapons have believable weight and recoil. Dodges are a little faster and wider than life, with enough recovery time to punish a bad guess.
-- **Matches.** First to three round wins. Show the score and replay draws at the same score. Each round starts with full health and one countdown. A well-timed dodge gives you a chance to shoot back before your opponent recovers.
-- **Movement.** Hold A or D to move freely along the line. Release to stop anywhere. Duck in place or raise the off-hand shield. Smooth movement between combat ticks while resolving hits at the exact combat pose.
+- **Combat.** Aim freely in first person. Both fighters use a 100 ms pistol raise, 260 ms commitment and 750 ms recovery. Each can feint once per round and queue one shot in the final 150 ms of recovery. Use the [pistol damage table](#first-playtest). Weapons have believable weight and recoil.
+- **Matches.** First to three round wins. Show the score and replay draws at the same score. Each round starts with full health and one countdown. A well-timed dodge gives you a chance to shoot back before your opponent can fire again.
+- **Stim.** Each fighter gets one charge per match. The player chooses when to spend it to restore up to 20 HP over one second.
+- **Movement.** Hold A or D to move freely along the line. Travel from center to edge takes 260 ms. Lean independently while standing or moving. Duck in place and keep enough recovery to punish a bad guess. Smooth movement between combat ticks while resolving hits at the exact combat pose.
+- **Shield.** Raise the shield immediately out of a duck. A partial raise can be retried immediately. A fully raised shield blocks torso shots and costs two seconds of cooldown once lowered.
 - **Aiming and feedback.** Start at eye level. Keep the crosshair centered and mark the committed shot separately. A full dodge should clear the center line above the hips. Show tracers, impacts and hit labels. Show the rival's horizontal aim and leave the height uncertain.
-- **Bot.** React to the commitment glint with occasional early guesses. Punish predictable dodges. The timing and how long the bot remembers remain open.
+- **Bot.** React to the glint or anticipate the raise. Punish predictable dodges, aim lower against early ducks and adapt to rapid fire. Retain [learned movement patterns](proposals.md#p20--bot-reads-free-movement) across rematches. Start tracking the player's firing rhythm afresh each round.
 - **Characters.** Pick a base fighter, then customize weapons, clothing, armor and mechanical parts. A different fighter should still be recognizable after changing gear.
 - **World.** A gritty industrial tournament connects different realities. A tactical officer, a gunslinger and a humanoid mech can share the same arena. Scuffed metal, worn fabric, practical lighting and visible repairs tie them together. Aim for realistic 3D proportions and materials.
 - **Development.** Use Unity with C# and start with free assets. Build an offline duel against a bot first. Private online 1v1 is the next multiplayer goal.
@@ -42,25 +44,37 @@ The current prototype starts with free movement and shields on. Wait for the thr
 
 **Round log.** Read from top to bottom. Each shot shows who fired, what they hit and how much health the target lost. Blocks and misses deal zero damage. Feints appear when the pistol starts to lower. Green stim entries show health restored to the named fighter. A shot during a heal splits the gain into before and after. Times start when the countdown ends.
 
-**[Feint trial](proposals.md#p25--feint-before-commitment).** Tap **Q** when ready to fake a shot, or press it during a real raise to back out. You can move while lowering the pistol. You can't fire or guard for those 320 ms. A glint always means a real shot. The rival tries a bluff after two consecutive early defenses. If you see **RIVAL FEINT**, you have an opening to fire.
+**[Feints](proposals.md#p25--feint-before-commitment).** Tap **Q** when ready to fake a shot, or press it during a real raise to back out. You can move while lowering the pistol. You can't fire or guard for those 320 ms. A glint always means a real shot. The rival tries a bluff after two consecutive early defenses. If you see **RIVAL FEINT**, you have an opening to fire.
 
-**Your shot.** Keep aiming while the pistol rises. When the cross turns amber, the shot direction locks. You can still look around. Moving or ducking carries the shot with you. In the P11 trial, a small diamond marks where you aimed at lock, and a line connects it to the amber cross where the shot is headed.
+If the rival starts lifting its shield against your fake, it spends its planned guard. It can still dodge or shoot back when you follow up. If the shield stays down, the rival keeps its plan.
+
+**[Pistol raise](proposals.md#p02--shorten-the-pistol-raise).** Keep aiming during the 100 ms raise. When the cross turns amber, the shot direction locks. You can still look around.
+
+**[Shot indicator](proposals.md#p11--decide-whether-your-own-dodge-moves-your-committed-shot).** Moving or ducking carries the muzzle with you. If the shot shifts, a diamond marks where you aimed at lock. A line connects it to the amber cross where the shot is headed.
+
+**[Queuing a shot](proposals.md#p27--remember-one-early-trigger-press).** During the final 150 ms of pistol recovery, the weapon indicator shows **[LMB] QUEUE SHOT**. Click once to queue the next raise. **SHOT QUEUED** confirms the press. Keep aiming as usual. Extra clicks don't stack. Raising the shield, stim, feint, pause and the end of the round clear the queue. Holding guard while the shield recharges leaves it alone.
 
 **Rival aim.** In free movement, the white tick on the bottom bar tracks your head. A short white line below it marks your feet while leaning. The amber mark above it shows where the rival is aiming along the line. The rival remembers how you answer from each spot, across rematches. Repeat the same move or duck there and it starts aiming for it. **Rival aim** appears as the rival raises the pistol and turns amber when the direction locks. Height stays uncertain. If the mark leads your movement, try reversing at the lock.
 
-**[P26 playtest](proposals.md#p26--lean-while-strafing).** Both fighters can lean about 15 cm in 120 ms without moving their feet. Hold D and Z together to travel right while leaning left. Release Z to straighten up. Your head stays inside the ends of the line. Duck, guard or heal to return upright over your feet. Movement after the glint shifts the shot origin while the firing direction stays locked.
+**[Leaning](proposals.md#p26--lean-while-strafing).** Both fighters can lean about 15 cm in 120 ms without moving their feet. Hold D and Z together to travel right while leaning left. Release Z to straighten up. Your head stays inside the ends of the line. Duck, guard or heal to return upright over your feet. Movement after the glint shifts the shot origin while the firing direction stays locked.
 
 **Sidesteps.** Both fighters lead with the foot on the side they move toward. Leg hit zones follow the knees and boots. In free movement, releasing A/D stops travel immediately and the feet settle over 100 ms. The lowered pistol sways slightly with each step while the camera stays level.
 
-**Shield.** Hold the right mouse button as the rival's pistol rises. The shield unfolds from the off-hand forearm in 150 ms. It only blocks shots when fully raised, covering the torso down to the belt and leaving the head and legs exposed. Lower it before firing or dodging. It takes two seconds to recharge.
+**Shield.** Hold the right mouse button as the rival's pistol rises. The shield unfolds from the off-hand forearm in 150 ms. It only blocks shots when fully raised, covering the torso down to the belt and leaving the head and legs exposed. Lower it before firing or dodging.
 
-**Rival timing.** The rival waits 450–1,150 ms before starting the first raise of a round. After recovering from a shot it waits 150–500 ms while ready. A torso hit gives it a one-in-three chance to prepare a guard against your next shot. It also prepares a guard after ducking into a headshot.
+**[Shield cooldown](proposals.md#p28--shield-cooldown-on-partial-raises).** Release early and you can raise the shield again immediately. Once either fighter raises it fully, the two-second cooldown starts when the shield folds away, even if it blocked no shot.
 
-**[P22 playtest](proposals.md#p22--dodge-and-counter).** In free movement, both fighters take 260 ms to travel from center to edge. If you duck at the instant the rival fires or move more than 9% of a step between the glint and the shot, the rival has a 50% chance to aim lower on the next shot. The current shot stays locked. Watch whether moving still feels responsive and whether you want to shoot first.
+**[Guarding out of a duck](proposals.md#p29--raise-the-shield-out-of-a-duck).** Hold right mouse during a duck or its recovery to start raising an available shield immediately. Both fighters stand up as the shield opens. Even a tap ends the duck. You still have to wait the usual time before ducking again.
 
-**[P23 playtest](proposals.md#p23--aim-against-early-ducks).** In free movement, if you're already ducking as the rival locks, it aims at standing chest height. It can still lead you sideways or aim for a duck it has learned to expect. Duck after the glint and the rival can no longer adjust that shot.
+**Rival timing.** The rival waits 450–1,150 ms before starting the first raise of a round. After recovering from a shot it normally waits 150–500 ms while ready. A torso hit gives it a one-in-three chance to prepare a guard against your next shot. It also prepares a guard after ducking into a headshot.
 
-**Stim trial.** Each fighter has one charge per match. Tap **E** when wounded, with the pistol ready, shield down and dodge recovery finished. You regain up to 20 HP over one second. You can aim and take damage during that second, but you can't move, fire or guard. Watch the charges beside both health bars. A new round restores health. A new match also restores the charges.
+**[Rapid fire](proposals.md#p30--bot-response-to-rapid-fire).** Fire twice in quick succession and the rival waits less between shots, dodges sideways more and guesses more often. It decides to guess as your pistol starts to rise but moves just after the glint, so a guess can look like a quick reaction. A feint can still draw one out. The response is strongest when your last two shots were at most 1.22 s apart. It fades as you space them out, returning to normal at 1.64 s or on a new round.
+
+**[Dodge and counter](proposals.md#p22--dodge-and-counter).** In free movement, both fighters take 260 ms to travel from center to edge. If you duck at the instant the rival fires or move more than 9% of a step between the glint and the shot, the rival has a 50% chance to aim lower on the next shot. The current shot stays locked. Watch whether moving still feels responsive and whether you want to shoot first.
+
+**[Early ducks](proposals.md#p23--aim-against-early-ducks).** In free movement, if you're already ducking as the rival locks, it aims at standing chest height. It can still lead you sideways or aim for a duck it has learned to expect. Duck after the glint and the rival can no longer adjust that shot.
+
+**[Stim injector](proposals.md#p16--add-a-strategy-layer).** Each fighter has one charge per match. Tap **E** when wounded, with the pistol ready, shield down and dodge recovery finished. You regain up to 20 HP over one second. You can aim and take damage during that second, but you can't move, fire or guard. Watch the charges beside both health bars. A new round restores health. A new match also restores the charges.
 
 ## How a duel works
 
@@ -69,9 +83,9 @@ Both fighters face each other across the platform. Moving sideways changes where
 Every shot follows the same sequence for the player and the bot.
 
 1. **Raise.** The pistol starts to rise as soon as you press fire. You can still track your opponent.
-2. **Commit.** The barrel settles and a distinct sound and muzzle glint tell your opponent it's time to dodge. You can still look around, but the shot's direction is fixed.
+2. **[Commit](proposals.md#p09--shorten-the-commitment-to-260-ms).** The barrel settles and a distinct sound and muzzle glint tell your opponent it's time to dodge. The 260 ms commitment setting locks the shot direction while you look around.
 3. **Fire.** The shot hits the first shield or body part in its path at that instant. A raised shield leaves the head and legs exposed.
-4. **Recover.** A miss leaves an opening. A fighter who read the shot correctly should have time to aim and fire back before the shooter recovers.
+4. **[Recover](proposals.md#p05--test-faster-recovery-separately).** Both fighters use the same 750 ms pistol recovery, hit or miss. A miss adds no movement delay. You can raise an available shield immediately after firing.
 
 **Learn the other fighter.** Last round, the bot ducked twice as your pistol came up. This time you aim where its head will be if it ducks again.
 
@@ -97,7 +111,7 @@ Two headshots leave 20 HP. A third headshot or a torso hit finishes the round. A
 
 Watch how players adapt as the bot learns their responses during a first-to-three match. Record round and match lengths and count unprompted rematches separately from clicks to continue a match.
 
-The [P16 injector trial](proposals.md#p16--add-a-strategy-layer) gives each fighter one visible charge per match. A one-second injection restores up to 20 HP and prevents moving, firing or guarding. After two headshots, a full dose takes you from 20 to 40 HP, enough to survive a torso hit. Watch when players give up a countershot to heal and when they save the charge for another round.
+After two headshots, a full stim takes you from 20 to 40 HP, enough to survive a torso hit. Watch when players give up a countershot to heal and when they save the charge for another round.
 
 1. Can players explain which movement made a shot miss?
 2. Can they deliberately bait a dodge and punish it, or dodge a shot and fire back in time?
@@ -124,7 +138,7 @@ Try these individually once the first duel works. Each is an open question.
 
 - **Steady aim.** Try shortening the time from commitment to fire at the cost of a more obvious tell.
 - **Weapon rhythm.** Compare a revolver with a long recovery and roughly 350 ms from commitment to fire against a semi-automatic pistol with roughly 150 ms. Try each in a mirror match. Can players learn when to react and when to predict?
-- **Guard and footwork.** Try a raised forearm that intercepts chest shots but prevents firing. Separately, let a successful dodge earn a step forward while the rival yields the same distance. Does pressure near the platform edge change anyone's decisions?
+- **Forward steps.** Let a successful dodge earn a step forward while the rival yields the same distance. Does pressure near the platform edge change anyone's decisions?
 - **Stalling.** If waiting dominates, try a timer. The fighter with more HP wins when time runs out. Check whether the leader simply stops attacking. Test slow aim drift separately.
 - **Short rounds.** If rounds end before players can learn a habit, try splitting them into exchanges. Restart the countdown after the first hit or once both fighters have fired. Compare counterattack opportunities and rematch rates with continuous rounds. Treat the pitch's 20–60 seconds as a starting guess.
 
@@ -136,7 +150,7 @@ Try these individually once the first duel works. Each is an open question.
 
 ### Opponents and progression
 
-- **Bot habits.** Try improving the bot's aim the longer it tracks you, or changing its preferred dodge after it gets hit. Can players still learn its habits?
+- **Bot tracking.** Try improving the bot's aim the longer it tracks you. Can players still learn its habits?
 - **Fighter variety.** Try a gunslinger who recovers from dodges faster, an officer with a stronger guard and a heavy robot that absorbs more damage but leans more slowly. Reuse a humanoid skeleton where possible. One freight lift could stop in different worlds between matches.
 - **Progression.** Award credits after wins. Try equipment grades from D to S and trade protection against weight or recovery time. For competitive matches, test equal equipment budgets so experience unlocks more choices without deciding the outcome.
 

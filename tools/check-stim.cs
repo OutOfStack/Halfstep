@@ -1,22 +1,15 @@
 // Run in SampleScene Play mode with unity command script eval --file tools/check-stim.cs.
 using Halfstep;
 using System.Linq;
-using System.Reflection;
 using UnityEngine;
 
-var duel = Object.FindAnyObjectByType<Duel>();
-if (!Application.isPlaying || duel == null)
-    throw new System.InvalidOperationException("Enter Play mode in SampleScene.");
-var pose = typeof(Duel).GetMethod("Pose", BindingFlags.Instance | BindingFlags.NonPublic).CreateDelegate<System.Action>(duel);
-var audio = duel.GetComponent<AudioSource>();
-var wasMuted = audio.mute;
-var saved = Random.state;
+var session = new DuelSession();
+var duel = session.Duel;
+var pose = DuelSession.Method<System.Action>(duel, "Pose");
 var tuning = duel.tuning;
 var originalShields = tuning.shields;
 try
 {
-    audio.mute = true;
-    audio.Stop();
     var rules = duel.Rules;
     var fire = new Command { Fire = true };
     var stim = new Command { Stim = true };
@@ -60,9 +53,6 @@ try
 finally
 {
     tuning.shields = originalShields;
-    duel.Restart();
-    audio.Stop();
-    audio.mute = wasMuted;
-    Random.state = saved;
+    session.Dispose();
 }
 return "PASS";

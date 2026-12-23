@@ -7,7 +7,7 @@
 // To test a setting without saving it, fill in an override below; the scene's value is restored afterwards.
 // P13: set firstTo to 2 or 3 for 50 matches per strategy. Set matchesPerSession to 1 to reset learning each match.
 // P16: set stimHealth to 0 to reproduce the pre-injector baseline for both fighters.
-using System.Reflection;
+// P30: set rapidFire to false to turn off the bot's response to rapid fire.
 using Halfstep;
 
 float? commitTime = null, dodgeTime = null, leanTime = null, leanDistance = null, duckChance = null, guessChance = null;
@@ -16,22 +16,18 @@ int? readAfter = null;
 int? firstTo = null;
 int? stimHealth = null;
 int matchesPerSession = 50;
+bool rapidFire = true;
 
 if (!Application.isPlaying) return "Enter Play mode first.";
-var duel = UnityEngine.Object.FindAnyObjectByType<Duel>();
+var session = new DuelSession();
+var duel = session.Duel;
 var t = duel.tuning;
 var audio = duel.GetComponent<AudioSource>();
-var wasMuted = audio.mute;
-int savedTarget = t.roundsToWin;
-int savedStim = t.stimHealth;
-var randomState = UnityEngine.Random.state;
-var saved = (t.commitTime, t.dodgeTime, t.leanTime, duel.leanDistance, duel.duckChance, duel.guessChance, duel.reaction, duel.readAfter);
+var saved = (t.commitTime, t.dodgeTime, t.leanTime, duel.leanDistance, duel.duckChance, duel.guessChance, duel.reaction, duel.readAfter, duel.rapidFireIntervals, t.roundsToWin, t.stimHealth);
 try
 {
-    audio.mute = true;
-    audio.Stop();
-    t.stimHealth = stimHealth ?? savedStim;
-    t.roundsToWin = firstTo ?? savedTarget;
+    t.stimHealth = stimHealth ?? t.stimHealth;
+    t.roundsToWin = firstTo ?? t.roundsToWin;
     t.commitTime = commitTime ?? t.commitTime;
     t.dodgeTime = dodgeTime ?? t.dodgeTime;
     t.leanTime = leanTime ?? t.leanTime;
@@ -40,10 +36,8 @@ try
     duel.guessChance = guessChance ?? duel.guessChance;
     duel.reaction = reaction ?? duel.reaction;
     duel.readAfter = readAfter ?? duel.readAfter;
+    if (!rapidFire) duel.rapidFireIntervals = Vector2.zero;
 
-    var flags = BindingFlags.NonPublic | BindingFlags.Instance;
-    var input = typeof(Duel).GetField("input", flags);
-    var tick = typeof(Duel).GetMethod("FixedUpdate", flags).CreateDelegate<System.Action>(duel);
     float dt = Time.fixedDeltaTime;
     int ticks = Mathf.RoundToInt((t.countdown + 20) / dt);
 
@@ -53,7 +47,7 @@ try
     report.AppendLine($"commit {t.commitTime * 1000:0} ms, duck/step {t.dodgeTime * 1000:0} ms, lean {t.leanTime * 1000:0} ms, " +
         $"distance {duel.leanDistance} m, " +
         $"bot reaction {duel.reaction.x * 1000:0}-{duel.reaction.y * 1000:0} ms, guess {duel.guessChance:P0}, duck {duel.duckChance:P0}, " +
-        $"readAfter {duel.readAfter}");
+        $"readAfter {duel.readAfter}, rapid-fire response {(duel.rapidFireIntervals == Vector2.zero ? "off" : "on")}");
     if (firstTo.HasValue)
     {
         report.AppendLine($"First to {t.roundsToWin}, matches per session: {matchesPerSession}");
@@ -129,7 +123,7 @@ try
                 if (s.plan is "track" or "vary")
                     aim = new Vector3(duel.Bot.transform.position.x - duel.Player.transform.position.x,
                         -s.drop, duel.Bot.transform.position.z - eye.z).normalized;
-                input.SetValue(duel, new Command
+                session.Step(new Command
                 {
                     Aim = new System.Numerics.Vector3(aim.x, aim.y, aim.z),
                     Fire = fire,
@@ -138,7 +132,6 @@ try
                     Move = moveTicks > 0 ? move : 0
                 });
                 if (moveTicks > 0) moveTicks--;
-                tick();
                 if (rules.Player.Fired) { shots++; if (rules.Player.Hit is not (Part.Miss or Part.Shield)) hits++; }
                 if (rules.Bot.Fired) { rivalShots++; fireAt = now + .48f; if (rules.Bot.Hit is not (Part.Miss or Part.Shield)) taken++; }
                 if (s.dodges != null && rules.Bot.Phase == Phase.Commit && rivalPhase != Phase.Commit) dodgeAt = now + .2f;
@@ -150,12 +143,6 @@ try
 }
 finally
 {
-    (t.commitTime, t.dodgeTime, t.leanTime, duel.leanDistance, duel.duckChance, duel.guessChance, duel.reaction, duel.readAfter) = saved;
-    t.roundsToWin = savedTarget;
-    t.stimHealth = savedStim;
-    duel.ForgetPlayer();
-    duel.Restart();
-    UnityEngine.Random.state = randomState;
-    audio.Stop();
-    audio.mute = wasMuted;
+    (t.commitTime, t.dodgeTime, t.leanTime, duel.leanDistance, duel.duckChance, duel.guessChance, duel.reaction, duel.readAfter, duel.rapidFireIntervals, t.roundsToWin, t.stimHealth) = saved;
+    session.Dispose();
 }
