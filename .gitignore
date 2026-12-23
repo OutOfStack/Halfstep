@@ -33,5 +33,10 @@
 .DS_Store
 Thumbs.db
 
-.claude
-.codex
+# Share skills while keeping local agent settings and scratch files private.
+/.claude/*
+!/.claude/skills/
+/.codex/*
+!/.codex/skills/
+/.agents/*
+!/.agents/skills/

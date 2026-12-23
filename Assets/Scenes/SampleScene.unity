@@ -6980,9 +6980,10 @@ MonoBehaviour:
     stimHealth: 20
     stimTime: 1
     countdown: 3
-    raiseTime: 0.24
+    raiseTime: 0.1
     commitTime: 0.26
-    recoveryTime: 1.1
+    recoveryTime: 0.75
+    fireBufferTime: 0.15
     feintRecovery: 0.32
     dodgeTime: 0.08
     leanTime: 0.12

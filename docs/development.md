@@ -102,10 +102,12 @@ Move the head and torso sideways for a lean and lower them for a duck. Leave the
 
 | Phase | What happens |
 | --- | --- |
-| Raise | Begin raising the pistol on the fire press. Aim can still follow the opponent. |
-| Commit | Save the shot direction and give the dodge cue. The camera can still turn freely. |
+| Raise | Start the 100 ms raise on the fire press. Aim can still follow the opponent. |
+| Commit | Lock the shot direction and give the dodge cue. Use the 260 ms commitment setting. The camera can still turn freely. |
 | Fire | Apply both fighters' poses for this tick, then trace a ray along the saved direction. Ignore the shooter's own colliders. Pass the first hit location or a miss back to the rules. Apply damage once per hit. |
-| Recover | Prevent another shot until recovery ends, even after a miss. A well-timed dodge should leave enough time to aim and return fire. |
+| Recover | Set recovery to 750 ms, hit or miss. Queue one press in the final 150 ms. A miss adds no movement delay. |
+
+These are tuning values. At the current 20 ms combat tick, the measured raise, commitment and recovery take 5, 14 and 38 ticks respectively. A counter can land after the rival recovers but before their next shot fires.
 
 ### 4. Connect the controls and shoot a stationary opponent
 
@@ -138,7 +140,7 @@ For the [bot aim regression check](../tools/check-bot-aim.cs), open SampleScene 
 
 The P23 check compares standing, ducking before lock and ducking after lock. An early duck should put the bot's aim 55 cm below standing eye level. Learned lateral leads and predicted ducks still apply. All cases must lock and fire on the same ticks, with the direction fixed after lock.
 
-The P25 check makes two early strafes and expects one bluff before the third real shot. In Play mode also try Q from ready, Q during a raise and Q after the glint. Check the rival cue and round log. Set the Duel component's `feintAfter` to zero in Play mode to compare against a bot that never bluffs.
+The P25 check makes two early strafes and expects one bluff before the third real shot. It also checks that a fake from ready or during a raise spends the bot's planned guard only if the shield starts to lift. A partial lift leaves the shield available. In Play mode also try Q after the glint and check the rival cue and round log. Set the Duel component's `feintAfter` to zero in Play mode to compare against a bot that never bluffs.
 
 The [balance harness](../tools/duel-harness.cs) runs only combat ticks. Leave `firstTo` at `null` for single rounds. Set it to 2 or 3 for scored matches and set `matchesPerSession` to control how often the bot forgets the player. The scripted player uses the bot's injection policy. Set `stimHealth` to 0 for the previous baseline.
 
@@ -148,7 +150,7 @@ With shields enabled, run `unity command script eval --file tools/check-guard.cs
 
 Run `unity command script eval --file tools/check-stim.cs` in SampleScene Play mode for the [stim check](../tools/check-stim.cs). Both fighters inject with shields on and off. The injector should stay in the hand, touch the injection site at half dose and be put away afterwards. The check resets the match.
 
-The [P11 trial](proposals.md#p11--decide-whether-your-own-dodge-moves-your-committed-shot) has a separate local check. If your checkout includes `tools/check-shot-shift.cs`, run `unity command script eval --file tools/check-shot-shift.cs` in a fresh Play session with free movement. It checks that turning alone leaves the diamond hidden, strafing reveals the original aim point, the shot lines up with the amber cross and the cue clears on fire. It resets the match and bot memory.
+The [P11 shot indicator](proposals.md#p11--decide-whether-your-own-dodge-moves-your-committed-shot) has a separate local check. If your checkout includes `tools/check-shot-shift.cs`, run `unity command script eval --file tools/check-shot-shift.cs` in a fresh Play session with free movement. It checks that turning alone leaves the diamond hidden, strafing reveals the original aim point, the shot lines up with the amber cross and the cue clears on fire. It resets the match and bot memory.
 
 ### 6. Give the bot one habit
 
@@ -160,7 +162,7 @@ Try leaning early enough for the bot to follow, then leaning just after commitme
 
 Drive the pistol animation, recoil, muzzle glint and sound from combat events. Pair the glint with a distinct sound at commitment. Give hits and misses their own visible and audible responses. Aim for feedback within 100 ms of each event and consistent frame timing.
 
-Check that a player can tell when tracking ends, which body part was hit and when the shooter is ready again. Tune the cue, commitment time, dodge timing and recovery together. Save the chosen values in the tuning data after leaving Play mode.
+Check that a player can tell when tracking ends, which body part was hit and when the shooter is ready again. Record any timing problems against the relevant [proposal](proposals.md#status) so the owner can decide whether to reopen it.
 
 ### 8. Score the match and rematch
 

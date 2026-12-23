@@ -193,10 +193,9 @@ public sealed class DuelHud : MonoBehaviour
         bool shifted = false;
         if (pending)
         {
-            var dir = duel.Rules.Player.Direction;
             var view = duel.view;
             marker.anchorMin = marker.anchorMax =
-                view.WorldToViewportPoint(view.transform.position + new Vector3(dir.X, dir.Y, dir.Z));
+                view.WorldToViewportPoint(view.transform.position + duel.Rules.Player.Direction.ToUnity());
             lockPoint.anchorMin = lockPoint.anchorMax = view.WorldToViewportPoint(duel.PlayerAimAtLock);
             Vector2 delta = marker.localPosition - lockPoint.localPosition;
             // Leave room for the diamond and crosshair at either end.
@@ -286,7 +285,8 @@ public sealed class DuelHud : MonoBehaviour
             warning.color = rules.BotWins > rules.PlayerWins ? botStatus.color : playerStatus.color;
         }
         else warning.text = "";
-        shade.SetActive(overlay);
+        // Keep the result and rematch input immediate, but let the final hit play behind them.
+        shade.SetActive(overlay && !duel.ShowingFall);
         reticle.SetActive(!overlay);
         ShowShot(shotMarker && !overlay && rules.Player.Phase == Phase.Commit);
         if (rules.Finished)
@@ -308,6 +308,7 @@ public sealed class DuelHud : MonoBehaviour
                     notice.text = hp == enemy ? "DRAW" : hp > 0 ? "ROUND WON" : "ROUND LOST";
                 }
             }
+            history.gameObject.SetActive(!duel.ShowingFall);
         }
         else if (duel.Paused)
         {
@@ -321,7 +322,7 @@ public sealed class DuelHud : MonoBehaviour
             prompt.text = rules.Countdown <= 0 ? "" :
                 $"A/D {action}   S DUCK   LMB FIRE" + (shields ? "   RMB GUARD" : "");
         }
-        weapon.text = hints ? "" : p.Guard > 0 ? "LOWER SHIELD TO FIRE" : p.Phase switch
+        weapon.text = hints ? "" : p.Guard > 0 ? "LOWER SHIELD TO FIRE" : p.FireQueued ? "SHOT QUEUED" : p.Phase switch
         {
             Phase.Ready when !p.CanDodge => "DODGE RECOVERING",
             Phase.Ready => p.FeintUsed ? "READY" : "READY     [Q]  FEINT",
@@ -329,6 +330,7 @@ public sealed class DuelHud : MonoBehaviour
             Phase.Feint => "FEINT   /   LOWERING",
             Phase.Commit => "COMMITTED",
             Phase.Inject => "HEALING",
+            Phase.Recover when p.CanQueueFire(duel.tuning) => "[LMB]  QUEUE SHOT",
             _ => "RECOVERING"
         };
     }

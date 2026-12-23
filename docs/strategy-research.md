@@ -1,5 +1,7 @@
 # Strategy layer research
 
+**Current status · 2026-12-23.** This note describes the early prototype. The owner accepted [P16](proposals.md#status) for the once-per-match stim only. Stamina, ammunition and additional skills remain deferred. See the [game brief](game-brief.md#what-weve-decided) for the current rules.
+
 **Claude (Opus 5.5) · 2026-12-20 · Research only, nothing implemented**
 
 The owner asked how Halfstep could become more like checkers: give the duel some strategy, perhaps with skills such as slowing time or healing. This ties into [P13](proposals.md#p13--make-a-duel-last-longer), longer duels. This note collects ideas and precedents. None of it changes the [brief](game-brief.md). Each idea needs an owner decision before it becomes a proposal to try.
@@ -107,7 +109,7 @@ Add one idea at a time and measure it. Each step keeps the brief's rule that the
 
 ## Open questions
 
-These are the owner's decisions to make. Each lists the options, what each one changes and how a playtest could settle it. Nothing here is decided. Answers go under [P16](proposals.md#p16--add-a-strategy-layer) in the review log, and every answer is playtested before the brief changes.
+These questions describe the original options and possible playtests. Give any new skill its own proposal ID if the owner chooses to explore it.
 
 ### Q1 · How grounded should skills be?
 

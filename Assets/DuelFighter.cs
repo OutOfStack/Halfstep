@@ -37,17 +37,23 @@ public sealed class DuelFighter : MonoBehaviour
     [Header("Countdown stance")]
     [SerializeField] float settleTime = .7f;
     [SerializeField] float footSpread = .213f, hipDrop = .052f, stepHeight = .035f;
+    [Header("Hit reactions")]
+    [SerializeField, Min(.01f)] float flinchTime = .27f, fallTime = .62f;
+    Part hit;
+    float hitAge, hitSide, flinch, fall;
+    bool fatal;
+    internal bool Falling => fatal && fall < 1;
     Vector3[] feetAtRest;
     BoxCollider shield;
     SkinnedMeshRenderer panels;
     Vector3 plateScale;
     Transform offElbow;
-    Transform belt, jacket, gunSleeve, guardSleeve, helmet;
+    Transform belt, jacket, gunSleeve, guardSleeve, helmet, gunHand;
     Quaternion helmetRest;
     public Transform Eye => eye;
     bool firstPerson;
     Quaternion guardRest, elbowRest, pistolRotation;
-    Vector3 pistolPosition;
+    Vector3 pistolPosition, gunGrip;
 
     void Awake()
     {
@@ -58,6 +64,8 @@ public sealed class DuelFighter : MonoBehaviour
         jacket = spine.Find("Jacket shell");
         gunSleeve = shoulder.Find("GunArm shell");
         guardSleeve = guard.Find("GuardArm shell");
+        gunHand = elbow.Find("Trigger arm shell");
+        gunGrip = pistol.localPosition;
         helmet = eye.Find("Optics shell");
         helmetRest = helmet.localRotation;
         feetAtRest = System.Array.ConvertAll(ankles, foot => foot.localPosition);
@@ -74,6 +82,26 @@ public sealed class DuelFighter : MonoBehaviour
         plateScale = new Vector3(shieldSize.x / PlateSize.x, shieldSize.y / PlateSize.y, shieldSize.z / PlateSize.z);
     }
 
+    internal void React(Part part, Vector3 point, bool lethal)
+    {
+        hit = part;
+        hitSide = Mathf.Sign(spine.InverseTransformPoint(point).x);
+        fatal = lethal;
+        hitAge = flinch = fall = 0;
+    }
+
+    internal bool AdvanceReaction(float dt)
+    {
+        if (hit == Part.Miss || fall >= 1) return false;
+        hitAge += dt;
+        float t = hitAge / flinchTime;
+        // A sharp blow followed by a slower recovery. Only a finished round can collapse the rig.
+        flinch = t < .17f ? Mathf.SmoothStep(0, 1, t / .17f) : Mathf.SmoothStep(1, 0, (t - .17f) / .83f);
+        if (fatal) fall = Mathf.SmoothStep(0, 1, hitAge / fallTime);
+        else if (t >= 1) hit = Part.Miss;
+        return true;
+    }
+
     void StowStim()
     {
         injector.SetParent(belt, false);
@@ -83,6 +111,7 @@ public sealed class DuelFighter : MonoBehaviour
 
     public void Inject(float progress, bool spent = false)
     {
+        if (fall > 0 && progress > 0) progress = Mathf.Lerp(progress, 1, Mathf.Min(1, fall * 3));
         float time = Mathf.Min(progress, 1 - progress);
         float drained = progress == 0 && spent ? 1 : Mathf.InverseLerp(.34f, .66f, progress);
         dose.localScale = new Vector3(1, 1 - drained, 1);
@@ -94,7 +123,8 @@ public sealed class DuelFighter : MonoBehaviour
         }
         else if (time < .1f && injector.parent != belt) StowStim();
         offElbow.localRotation = elbowRest;
-        guardHand.transform.localRotation = Quaternion.identity;
+        guardHand.transform.localRotation = hit == Part.GuardArm
+            ? Quaternion.Euler(14 * flinch, 0, -9 * flinch) : Quaternion.identity;
         if (time <= 0) return;
 
         float reach = Mathf.SmoothStep(0, 1, time * 4);
@@ -142,6 +172,7 @@ public sealed class DuelFighter : MonoBehaviour
 
     public void Guard(float amount, bool shields = true)
     {
+        amount *= 1 - fall;
         shield.enabled = shields && amount >= 1;
         plate.gameObject.SetActive(shields);
         if (firstPerson) viewWrist.gameObject.SetActive(shields || injector.gameObject.activeSelf);
@@ -172,9 +203,10 @@ public sealed class DuelFighter : MonoBehaviour
             // Roll the wrist first, then extend the panels down to keep the top edge below the sights.
             var position = Vector3.Lerp(foldedView, new(-.18f, -.142f, .52f), lift);
             position.y += arc;
+            position += LeftHandImpact();
             SetGrip(viewGlove, roll);
             viewWrist.SetLocalPositionAndRotation(position, Quaternion.Slerp(WristRest, Quaternion.identity, roll));
-            plate.localPosition = Vector3.down * (.233f * lift);
+            plate.SetLocalPositionAndRotation(Vector3.down * (.233f * lift), Quaternion.identity);
         }
         else
         {
@@ -186,6 +218,45 @@ public sealed class DuelFighter : MonoBehaviour
             var position = Vector3.Lerp(forearmMount, target, lift) + rotation * Vector3.forward * arc;
             plate.SetLocalPositionAndRotation(position, rotation);
         }
+        if (hit == Part.Shield)
+        {
+            float shake = flinch * Mathf.Cos(hitAge * 93);
+            plate.localRotation *= Quaternion.Euler(2 * shake, 4 * hitSide * shake, 2 * shake);
+            plate.localPosition -= plate.localRotation * Vector3.forward * ((firstPerson ? .012f : .03f) * flinch);
+        }
+    }
+
+    Vector3 LeftHandImpact()
+    {
+        var offset = hit switch
+        {
+            Part.Head => new Vector3(-hitSide * .01f, -.017f, -.012f),
+            Part.Torso => new Vector3(-hitSide * .014f, -.009f, -.018f),
+            Part.Leg => new Vector3(hitSide * .006f, -.022f, 0),
+            Part.GuardArm => new Vector3(-.035f, -.022f, -.012f),
+            Part.Shield => Vector3.back * .012f,
+            _ => Vector3.zero
+        };
+        return offset * flinch + Vector3.down * (.38f * fall);
+    }
+
+    void PoseGunHand(Vector3 sway, float raise)
+    {
+        // Roll the grip around the bore. Keep the muzzle planted, even during a committed shot.
+        float roll = hit switch
+        {
+            Part.GunArm => 13,
+            Part.GuardArm => -4,
+            Part.Head => -8 * hitSide,
+            Part.Torso => -6 * hitSide,
+            Part.Leg => 4 * hitSide,
+            _ => 0
+        };
+        float dip = hit == Part.Leg ? 5 : 3;
+        var bend = Quaternion.Euler(roll == 0 ? 0 : -dip * (1 - raise) * flinch, 0, roll * flinch);
+        var pivot = muzzle.localPosition;
+        var kick = pivot - bend * pivot;
+        viewPistol.transform.SetLocalPositionAndRotation(sway + kick + Vector3.down * (.38f * fall), bend);
     }
 
     static void SetGrip(SkinnedMeshRenderer hand, float roll)
@@ -251,7 +322,13 @@ public sealed class DuelFighter : MonoBehaviour
         }
         float support = feet.LeftLift - feet.RightLift;
         if (firstPerson)
-            viewPistol.transform.localPosition = new Vector3(support, -feet.Spread, 0) * (pistolSway * (1 - raise));
+            PoseGunHand(new Vector3(support, -feet.Spread, 0) * (pistolSway * (1 - raise)), raise);
+        if (fall > 0 && !firstPerson)
+        {
+            lean = Mathf.Lerp(lean, -.48f * hitSide, fall);
+            duck = Mathf.Lerp(duck, 1, fall);
+            raise *= 1 - fall;
+        }
         PoseBody(lean, duck, raise, recoil, leanDistance, duckDistance);
         ShiftWeight(support, feet.Spread, lean, duck, raise, poseTime);
     }
@@ -272,11 +349,31 @@ public sealed class DuelFighter : MonoBehaviour
         float roll = Mathf.Atan2(shift, collarHeight) * Mathf.Rad2Deg;
         float back = sitBack * tuck;
         float pitch = duckPitch * tuck;
+        float twist = hit switch
+        {
+            Part.Torso => 12 * hitSide,
+            Part.GunArm => 9,
+            Part.GuardArm => -9,
+            Part.Head => 4 * hitSide,
+            _ => 0
+        };
+        turn += twist * flinch;
+        float buckle = hit == Part.Leg ? flinch : 0;
+        float snap = hit == Part.Head ? flinch : 0;
+        shift += .03f * buckle * hitSide;
+        drop += .045f * buckle;
+        roll += (3 * buckle + 2 * snap) * hitSide;
+        float jolt = 4 * buckle - (hit == Part.Torso ? 6 * flinch : 0);
+        pitch += jolt;
         belt.SetLocalPositionAndRotation(new(shift, -drop * .5f, -back), Quaternion.Euler(pitch * .5f, -turn, roll * .5f));
         jacket.SetLocalPositionAndRotation(new(shift, -drop, -back), Quaternion.Euler(pitch, turn, roll));
         jacket.localScale = new Vector3(1, 1 + breath / collarHeight, 1 + 2 * breath / collarHeight);
-        helmet.SetLocalPositionAndRotation(Vector3.forward * (back * .6f),
-            Quaternion.Euler(chinTuck * tuck, 0, lean * headLevel) * helmetRest);
+        helmet.SetLocalPositionAndRotation(new(-.028f * snap * hitSide, -.044f * buckle, back * .6f - .046f * snap + .01f * jolt),
+            Quaternion.Euler(chinTuck * tuck - 17 * snap + 22 * fall, 12 * snap * hitSide, lean * headLevel + roll * flinch) * helmetRest);
+        // Deflect the gun elbow around the grip, leaving the barrel and muzzle on target.
+        float arm = hit == Part.GunArm ? flinch : 0;
+        var bend = Quaternion.Euler(9 * arm, 0, -11 * arm);
+        gunHand.SetLocalPositionAndRotation(gunGrip - bend * gunGrip, bend);
         FitSleeve(gunSleeve, elbow);
         FitSleeve(guardSleeve, offElbow);
 
@@ -285,6 +382,7 @@ public sealed class DuelFighter : MonoBehaviour
         {
             float side = Mathf.Sign(feetAtRest[i].x);
             float angle = side * kneeTurn * Mathf.Max(duck, side * brace);
+            if (side == hitSide) angle -= side * Mathf.Lerp(32, 12, tuck) * buckle;
             var axis = thighs[i].localPosition - shins[i].localPosition;
             SwivelShell(thighs[i], axis, angle, Vector3.up);
             SwivelShell(shins[i], axis, angle, Vector3.down);
@@ -305,6 +403,7 @@ public sealed class DuelFighter : MonoBehaviour
         var offset = Quaternion.Inverse(sleeve.parent.localRotation) * delta;
         var arm = joint.localPosition;
         var reach = arm - offset;
+        if (joint == elbow && hit == Part.GunArm) reach += joint.localRotation * gunHand.localPosition;
         sleeve.SetLocalPositionAndRotation(offset, Quaternion.FromToRotation(arm, reach));
         sleeve.localScale = new Vector3(1, reach.magnitude / arm.magnitude, 1);
     }
@@ -314,9 +413,10 @@ public sealed class DuelFighter : MonoBehaviour
         // Shift weight over the planted boot, then tilt the torso the rest of the way.
         float slip = lean * leanDistance;
         float weightShift = slip * .66f;
-        hips.localPosition = new Vector3(weightShift, .90f - duck * duckDistance - weightShift * weightShift, 0);
+        float slump = firstPerson ? 0 : fall;
+        hips.localPosition = new Vector3(weightShift, .90f - duck * duckDistance - weightShift * weightShift - .17f * slump, -.43f * slump);
         float tilt = Mathf.Asin(Mathf.Clamp((slip - weightShift) / eye.localPosition.y, -1, 1)) * Mathf.Rad2Deg;
-        spine.localRotation = Quaternion.Euler(0, 0, -tilt);
+        spine.localRotation = Quaternion.Euler(32 * slump * slump, -12 * hitSide * slump, -tilt);
         // Arms hang plumb instead of tilting with the torso, so the trailing arm
         // leaves the line the head and chest just left (P07).
         var plumb = Quaternion.Euler(0, 0, tilt);
@@ -336,7 +436,7 @@ public sealed class DuelFighter : MonoBehaviour
             Align(shins[i], knee, ankle);
         }
 
-        shoulder.localRotation = plumb * Quaternion.Euler(-96 * raise - 4 * recoil, 0, 8 - 13 * raise);
+        shoulder.localRotation = plumb * Quaternion.Euler(-96 * raise - 4 * recoil, 0, 8 - 13 * raise + 18 * slump);
         elbow.localRotation = Quaternion.Euler(-28 * (1 - raise) - 7 * recoil, 0, 0);
         if (firstPerson)
         {
@@ -358,8 +458,7 @@ public sealed class DuelFighter : MonoBehaviour
     public void AimAt(System.Numerics.Vector3 direction, float raise)
     {
         if (raise <= 0 || direction.Z == 0) return;
-        var shot = new Vector3(direction.X, direction.Y, direction.Z);
-        pistol.rotation = Quaternion.Slerp(pistol.rotation, Quaternion.LookRotation(shot), raise);
+        pistol.rotation = Quaternion.Slerp(pistol.rotation, Quaternion.LookRotation(direction.ToUnity()), raise * (1 - fall));
     }
 
     static void Align(Transform bone, Vector3 top, Vector3 bottom)

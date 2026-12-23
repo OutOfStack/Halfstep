@@ -2,6 +2,8 @@
 
 Halfstep is a playable first-person 3D duel prototype in Unity and C#. Read [README.md](README.md) for the current build, [the game brief](docs/game-brief.md) for design decisions and [the development guide](docs/development.md) for project setup. The brief's "What we've decided" section is settled. Only implement proposed changes when the user has approved them.
 
+Check the [proposal status table](docs/proposals.md#status) before suggesting or reviewing gameplay changes. Treat Accepted and Rejected decisions as settled unless the user reopens them. Reuse the original ID and record what prompted the review.
+
 ## Project
 
 - Unity `7000.0.0b2` (Unity 7 beta), Universal Render Pipeline, Windows prototype. Don't change the Editor version or upgrade packages without asking.
@@ -39,7 +41,8 @@ Halfstep is a playable first-person 3D duel prototype in Unity and C#. Read [REA
 
 ## Skills
 
-These are installed locally, not in the repository. Use them where they're available.
+Shared skills live in `.agents/skills/`. Claude Code uses relative symlinks in `.claude/skills/` to load the same files.
 
-- For Unity tasks, load the `using-unity` skill first.
-- For general game systems (patterns, performance, networking), use the `game-developer` skill.
+- For Unity tasks, load the locally installed `using-unity` skill first when available.
+- For general game systems (patterns, performance, networking), use the [game-developer skill](.agents/skills/game-developer/SKILL.md).
+- For seeded duel comparisons, weapon balance and strategy regressions, use the [halfstep-balance skill](.agents/skills/halfstep-balance/SKILL.md). Mute the Game view before starting automated playtests and restore its previous setting afterward.

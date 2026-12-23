@@ -2,24 +2,15 @@
 // P21: trace both ways through the actual fighters. Guard covers the lower torso but leaves head and legs open.
 using Halfstep;
 using System.Linq;
-using System.Reflection;
 using Aim = System.Numerics.Vector3;
 
-var duel = UnityEngine.Object.FindAnyObjectByType<Duel>();
-if (!Application.isPlaying || duel == null || !duel.tuning.shields)
-    throw new System.InvalidOperationException("Enter Play mode in SampleScene with shields enabled.");
-var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-var trace = typeof(Duel).GetMethod("Trace", flags).CreateDelegate<System.Func<bool, Aim, Part>>(duel);
-var saved = UnityEngine.Random.state;
-var audio = duel.GetComponent<AudioSource>();
-var wasMuted = audio.mute;
+var session = new DuelSession();
+var duel = session.Duel;
+var trace = DuelSession.Method<System.Func<bool, Aim, Part>>(duel, "Trace");
 try
 {
-    audio.mute = true;
-    audio.Stop();
-    duel.ForgetPlayer();
-    duel.Restart();
-    duel.Rules.Tick(duel.tuning.countdown + 1, default, default, null);
+    if (!duel.tuning.shields) throw new System.InvalidOperationException("Turn shields on first.");
+    session.StartRound();
     var wrist = duel.Player.Eye.GetComponentInChildren<Camera>().transform.Find("Left wrist");
     var arm = wrist.Find("Left glove").GetComponent<SkinnedMeshRenderer>();
     var botHand = duel.Bot.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == "Vambrace shell");
@@ -88,9 +79,6 @@ try
 }
 finally
 {
-    duel.Restart();
-    audio.Stop();
-    audio.mute = wasMuted;
-    UnityEngine.Random.state = saved;
+    session.Dispose();
 }
 return "PASS";

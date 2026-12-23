@@ -26,7 +26,7 @@ public sealed class MoveRead
         int kind = ducked ? Duck : System.Math.Abs(moved) < .1f ? 0 : System.Math.Sign(moved);
         int key = Key(stepAtLock, previous);
         var last = memory[key];
-        memory[key] = (kind, moved, last.streak > 0 && last.kind == kind ? last.streak + 1 : 1);
+        memory[key] = (kind, moved, last.kind == kind ? last.streak + 1 : 1);
         previous = kind;
     }
 

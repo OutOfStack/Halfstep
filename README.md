@@ -6,9 +6,9 @@ Halfstep is a first-person pistol duel for Windows. The offline prototype is pla
 
 ## Current build
 
-- **Playable today** — One arena, one pistol, free sideways movement, ducking, shields and location-based damage. Matches support instant rematches.
-- **In playtesting** — Both fighters can lean while moving, feint once per round and use a stim once per match. The [playtest log](docs/proposals.md#status) tracks decisions and results.
-- **Art** — The lift now opens onto a sunlit canyon. The [mechanical gunslinger](docs/duelist-detail.png), first-person pistol and armored forearm are playable. Both fighters use the [shield](docs/guard.png) and [stim injector](docs/injector.png).
+- **Playable today** — One arena, one pistol, free sideways movement, leaning, ducking, shields, feints and location-based damage. The bot adapts to rapid fire. Matches support instant rematches.
+- **Gameplay decisions** — The [proposal log](docs/proposals.md#status) records settled rules and active playtests.
+- **Art** — The lift opens onto a sunlit canyon. The mechanical gunslinger, first-person pistol and armored forearm are playable. Both fighters use a shield and a stim injector.
 - **Multiplayer** — Private online duels are planned for a later build.
 
 ## Play
