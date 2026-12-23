@@ -76,7 +76,7 @@ public sealed class Duel : MonoBehaviour
     readonly MoveRead moves = new();
     Vector3? predictedTarget;
     Vector3 center, eyeRest, playerEyeAtTick, botEyeAtTick;
-    float playerStepAtLock, botStepAtLock, playerLeanAtLock, botLeanAtLock;
+    (float Step, float Lean, FootPose Feet) playerAtLock, botAtLock;
     float playerHeadAtRaise;
     int earlyDefenses;
     internal Vector3 PlayerAimAtLock { get; private set; }
@@ -90,7 +90,7 @@ public sealed class Duel : MonoBehaviour
     readonly Vector3[] shotEnd = new Vector3[2];
     readonly bool[] shotDodged = new bool[2];
     readonly float[] tracerUntil = new float[2];
-    readonly record struct FighterPose(float Step, float Lean, float Duck, float Raise, float Kick, float Guard, float Stim);
+    readonly record struct FighterPose(float Step, float Lean, float Duck, float Raise, float Kick, float Guard, float Stim, FootPose Feet);
     (FighterPose Player, FighterPose Bot) previousPose, currentPose;
     float snapTime;
 
@@ -110,15 +110,13 @@ public sealed class Duel : MonoBehaviour
         center = player.transform.position;
         sound = GetComponent<DuelAudio>();
         hud = GetComponent<DuelHud>();
-        player.CreateEquipment(dark, lit);
-        bot.CreateEquipment(dark, lit);
         playerZones = player.GetComponentsInChildren<HitZone>();
         botZones = bot.GetComponentsInChildren<HitZone>();
         view.transform.SetParent(player.Eye, false);
         view.transform.localPosition = Vector3.zero;
         player.SetFirstPerson(view.transform);
-        playerFlash = Glint(player.muzzle, .018f);
-        playerFlash.transform.localPosition = Vector3.up * .047f;
+        playerFlash = Glint(player.muzzle, .011f);
+        playerFlash.transform.localPosition = new Vector3(0, .021f, -.042f);
         botFlash = Glint(bot.muzzle, .085f);
         for (int i = 0; i < lanes.Length; i++)
         {
@@ -189,7 +187,7 @@ public sealed class Duel : MonoBehaviour
         botMove = botMoveLeft = botLeanLeft = 0;
         guardNext = false;
         earlyDefenses = 0;
-        playerStepAtLock = botStepAtLock = playerLeanAtLock = botLeanAtLock = 0;
+        playerAtLock = botAtLock = default;
         previousMove = default;
         tracerUntil[0] = tracerUntil[1] = 0;
         NextTarget(thinkTime);
@@ -204,6 +202,7 @@ public sealed class Duel : MonoBehaviour
         Snapshot();
         previousPose = currentPose;
         eyeRest = player.Eye.position - player.transform.position;
+        bot.FaceOff(Rules.Countdown); // Update may have posed this frame already.
         playerFlash.SetActive(false);
         botFlash.SetActive(false);
         SetLamps(lamps.Length);
@@ -221,6 +220,7 @@ public sealed class Duel : MonoBehaviour
     void Update()
     {
         if (smoothPoses) PoseBetweenTicks();
+        if (Rules.Countdown > 0) bot.FaceOff(Rules.Countdown);
         for (int i = 0; i < 2; i++)
         {
             if (Time.time <= tracerUntil[i]) continue;
@@ -391,12 +391,11 @@ public sealed class Duel : MonoBehaviour
         if (!waiting && p.AtBoundary(input.Dodge)) hud.Edge();
         Rules.Tick(dt, input, waiting ? default : BotInput(dt), trace);
         bool locked = p.Phase == Phase.Commit && prevP != Phase.Commit;
-        if (locked) (botStepAtLock, botLeanAtLock) = (b.Step, tuning.footwork == Footwork.Strafe ? b.Lean : 0);
+        if (locked) botAtLock = (b.Step, tuning.footwork == Footwork.Strafe ? b.Lean : 0, b.Feet);
         if (b.Phase == Phase.Raise && prevB == Phase.Ready) playerHeadAtRaise = p.HeadOffset;
         if (b.Phase == Phase.Commit && prevB == Phase.Raise)
         {
-            playerStepAtLock = p.Step;
-            playerLeanAtLock = tuning.footwork == Footwork.Strafe ? p.Lean : 0;
+            playerAtLock = (p.Step, tuning.footwork == Footwork.Strafe ? p.Lean : 0, p.Feet);
             bool defended = p.Guard > 0 || p.Duck > 0 || tuning.footwork == Footwork.Leans && p.Lean != 0 ||
                 Mathf.Abs(p.HeadOffset - playerHeadAtRaise) > evasionThreshold; // A lean held since the raise isn't a dodge.
             earlyDefenses = defended ? earlyDefenses + 1 : 0;
@@ -415,6 +414,7 @@ public sealed class Duel : MonoBehaviour
         input.Dodge = 0;
         if (waiting)
         {
+            if (Rules.Countdown <= 0) bot.FaceOff(0);
             SetLamps(Mathf.CeilToInt(lamps.Length * Rules.Countdown / tuning.countdown));
             return;
         }
@@ -428,7 +428,7 @@ public sealed class Duel : MonoBehaviour
         if (locked && !botGuess) botDodge = Random.Range(reaction.x, reaction.y);
         if (b.Fired)
         {
-            float headAtLock = playerStepAtLock + playerLeanAtLock;
+            float headAtLock = playerAtLock.Step + playerAtLock.Lean;
             if (tuning.footwork == Footwork.Strafe) moves.Record(headAtLock, p.HeadOffset, p.Duck > 0);
             NextTarget(followUpTime);
             bool evaded = tuning.footwork == Footwork.Strafe &&
@@ -483,16 +483,19 @@ public sealed class Duel : MonoBehaviour
         flash.SetActive(locked || kick > .75f);
     }
 
+    // Keep idle motion continuous through the countdown and frozen during a pause.
+    float PoseTime => Rules.RoundTime - Rules.Countdown;
+
     void Pose()
     {
         Place(player, Rules.Player.Step);
         Place(bot, Rules.Bot.Step);
-        player.Pose(Rules.Player.Lean, Rules.Player.Duck, playerRaise, playerKick, leanDistance, duckDistance);
-        bot.Pose(Rules.Bot.Lean, Rules.Bot.Duck, botRaise, botKick, leanDistance, duckDistance);
-        player.Guard(Rules.Player.Guard);
-        bot.Guard(Rules.Bot.Guard);
+        player.Pose(Rules.Player.Lean, Rules.Player.Duck, playerRaise, playerKick, leanDistance, duckDistance, Rules.Player.Feet, PoseTime);
+        bot.Pose(Rules.Bot.Lean, Rules.Bot.Duck, botRaise, botKick, leanDistance, duckDistance, Rules.Bot.Feet, PoseTime);
+        player.Guard(Rules.Player.Guard, tuning.shields);
+        bot.Guard(Rules.Bot.Guard, tuning.shields);
         player.Inject(Rules.Player.StimProgress);
-        bot.Inject(Rules.Bot.StimProgress);
+        bot.Inject(Rules.Bot.StimProgress, Rules.Bot.StimUsed);
         bot.AimAt(Rules.Bot.Direction, botRaise);
     }
 
@@ -514,11 +517,14 @@ public sealed class Duel : MonoBehaviour
     void Snapshot()
     {
         previousPose = currentPose;
-        currentPose.Player = new(Rules.Player.Step, Rules.Player.Lean, Rules.Player.Duck, playerRaise, playerKick, Rules.Player.Guard, Rules.Player.StimProgress);
-        currentPose.Bot = new(Rules.Bot.Step, Rules.Bot.Lean, Rules.Bot.Duck, botRaise, botKick, Rules.Bot.Guard, Rules.Bot.StimProgress);
+        currentPose.Player = Capture(Rules.Player, playerRaise, playerKick);
+        currentPose.Bot = Capture(Rules.Bot, botRaise, botKick);
         playerEyeAtTick = player.Eye.position;
         botEyeAtTick = bot.Eye.position;
         snapTime = Time.time;
+
+        static FighterPose Capture(Fighter f, float raise, float kick) =>
+            new(f.Step, f.Lean, f.Duck, raise, kick, f.Guard, f.StimProgress, f.Feet);
     }
 
     // Shows the fighters up to one tick behind the rules. Hit checks still pose them exactly.
@@ -534,9 +540,9 @@ public sealed class Duel : MonoBehaviour
             Place(fighter, Mathf.Lerp(from.Step, to.Step, t));
             fighter.Pose(Mathf.Lerp(from.Lean, to.Lean, t), Mathf.Lerp(from.Duck, to.Duck, t),
                 Mathf.Lerp(from.Raise, to.Raise, t), Mathf.Lerp(from.Kick, to.Kick, t),
-                leanDistance, duckDistance);
-            fighter.Guard(Mathf.Lerp(from.Guard, to.Guard, t));
-            fighter.Inject(Mathf.Lerp(from.Stim, to.Stim, t));
+                leanDistance, duckDistance, FootPose.Lerp(from.Feet, to.Feet, t), PoseTime);
+            fighter.Guard(Mathf.Lerp(from.Guard, to.Guard, t), tuning.shields);
+            fighter.Inject(Mathf.Lerp(from.Stim, to.Stim, t), fighter == bot && Rules.Bot.StimUsed);
         }
     }
 
@@ -566,9 +572,10 @@ public sealed class Duel : MonoBehaviour
     // Test the target at lock, including any held lean the shooter aimed at.
     bool HitsStandingTarget(bool local, Ray ray)
     {
-        Place(local ? bot : player, local ? botStepAtLock : playerStepAtLock);
-        if (local) bot.Pose(botLeanAtLock, 0, botRaise, botKick, leanDistance, duckDistance);
-        else player.Pose(playerLeanAtLock, 0, playerRaise, playerKick, leanDistance, duckDistance);
+        var target = local ? bot : player;
+        var stance = local ? botAtLock : playerAtLock;
+        Place(target, stance.Step);
+        target.Pose(stance.Lean, 0, local ? botRaise : playerRaise, local ? botKick : playerKick, leanDistance, duckDistance, stance.Feet);
         Physics.SyncTransforms();
         bool hit = false;
         foreach (var zone in local ? botZones : playerZones)

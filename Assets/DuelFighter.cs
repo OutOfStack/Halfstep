@@ -7,11 +7,43 @@ public sealed class DuelFighter : MonoBehaviour
     [SerializeField] Transform eye;
     [SerializeField] internal Transform muzzle;
     [SerializeField] Transform hips, spine, shoulder, guard, elbow, pistol;
+    [SerializeField] GameObject carriedPistol, viewPistol;
+    [SerializeField] Transform slide;
+    [SerializeField] Transform plate, viewWrist, injector, dose;
+    [SerializeField] SkinnedMeshRenderer viewGlove, guardHand;
+    [SerializeField] float slideTravel = .034f;
+    [SerializeField] float guardClearance = .062f;
     [SerializeField] Transform[] thighs, shins, ankles;
-    [SerializeField] Vector3 shieldSize = new(.56f, .655f, .035f);
+    const float LegSegmentLength = .41f;
+    static readonly Vector3 PlateSize = new(.56f, .655f, .035f);
+    [SerializeField] Vector3 shieldSize = PlateSize;
     [SerializeField] Vector3 shieldOffset = new(0, -.4675f, .38f);
+    [SerializeField] Vector3 foldedView = new(-.181f, -.09f, .535f);
+    [SerializeField] Vector3 foldedScale = new(.21f, .21f, .14f);
+    static readonly Quaternion WristRest = Quaternion.AngleAxis(25, Vector3.forward) * Quaternion.Euler(-121, -48, 0);
+    static readonly Quaternion StimGrip = Quaternion.Euler(0, 0, 90);
+    static readonly Vector3 StimTip = Vector3.down * .143f;
+    Vector3 wristTip;
+    [SerializeField] Vector3 forearmMount = new(-.112f, -.17f, .091f);
+    [Header("Idle")]
+    [SerializeField, Min(.1f)] float breathCycle = 3.6f, weightCycle = 5.8f;
+    [SerializeField] float chestLift = .008f, idleShift = .018f;
+    [Header("Sidestep")]
+    [SerializeField] float bootLift = .065f, pistolSway = .006f;
+    [SerializeField] float stepShift = .032f, stepDrop = .014f, shoulderTurn = 4;
+    [Header("Duck and lean")]
+    [SerializeField] float sitBack = .078f, duckPitch = 11, chinTuck = 9, kneeTurn = 6;
+    [SerializeField] float leanBrace = .038f, leanTurn = 7, headLevel = 9;
+    [Header("Countdown stance")]
+    [SerializeField] float settleTime = .7f;
+    [SerializeField] float footSpread = .213f, hipDrop = .052f, stepHeight = .035f;
+    Vector3[] feetAtRest;
     BoxCollider shield;
-    Transform plate, injector, dose, offElbow;
+    SkinnedMeshRenderer panels;
+    Vector3 plateScale;
+    Transform offElbow;
+    Transform belt, jacket, gunSleeve, guardSleeve, helmet;
+    Quaternion helmetRest;
     public Transform Eye => eye;
     bool firstPerson;
     Quaternion guardRest, elbowRest, pistolRotation;
@@ -22,91 +54,262 @@ public sealed class DuelFighter : MonoBehaviour
         guardRest = guard.localRotation;
         offElbow = guard.Find("Elbow");
         elbowRest = offElbow.localRotation;
-    }
+        belt = hips.Find("Hips shell");
+        jacket = spine.Find("Jacket shell");
+        gunSleeve = shoulder.Find("GunArm shell");
+        guardSleeve = guard.Find("GuardArm shell");
+        helmet = eye.Find("Optics shell");
+        helmetRest = helmet.localRotation;
+        feetAtRest = System.Array.ConvertAll(ankles, foot => foot.localPosition);
 
-    public void CreateEquipment(Material metal, Material light)
-    {
         var zone = new GameObject("Shield");
         zone.transform.SetParent(transform, false);
         shield = zone.AddComponent<BoxCollider>();
         shield.size = shieldSize;
         zone.AddComponent<HitZone>().part = Part.Shield;
-        plate = Panel("Plate", zone.transform, metal, Vector3.zero, shieldSize);
-        Panel("Guard light", plate, light, new Vector3(0, .39f, .51f), new Vector3(.65f, .035f, .1f));
-        Panel("Inner rim", plate, light, new Vector3(.22f, .493f, -.51f), new Vector3(.42f, .005f, .1f));
-
-        injector = new GameObject("Stim injector").transform;
-        injector.SetParent(offElbow, false);
-        injector.localPosition = new Vector3(0, -.32f, 0);
-        Panel("Grip", injector, metal, Vector3.up * .027f, new Vector3(.052f, .115f, .052f));
-        Panel("Collar", injector, light, Vector3.down * .03f, new Vector3(.054f, .006f, .054f));
-        Panel("Plunger", injector, metal, Vector3.down * .066f, new Vector3(.024f, .06f, .024f));
-        dose = Panel("Dose", injector, light, Vector3.down * .066f, new Vector3(.034f, .06f, .034f));
-        Panel("Tip", injector, metal, Vector3.down * .107f, new Vector3(.043f, .028f, .043f));
-        Panel("Nozzle", injector, metal, Vector3.down * .13f, new Vector3(.02f, .022f, .02f));
-        injector.gameObject.SetActive(false);
-
-        static Transform Panel(string label, Transform parent, Material material, Vector3 position, Vector3 size)
-        {
-            var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            part.name = label;
-            Destroy(part.GetComponent<Collider>());
-            part.GetComponent<Renderer>().sharedMaterial = material;
-            part.transform.SetParent(parent, false);
-            part.transform.localPosition = position;
-            part.transform.localScale = size;
-            return part.transform;
-        }
+        plate.SetParent(guardHand.transform, false);
+        injector.localScale = new(.7f, .84f, .7f);
+        StowStim();
+        panels = plate.GetComponent<SkinnedMeshRenderer>();
+        plateScale = new Vector3(shieldSize.x / PlateSize.x, shieldSize.y / PlateSize.y, shieldSize.z / PlateSize.z);
     }
 
-    public void Inject(float progress)
+    void StowStim()
     {
-        bool active = progress is > 0 and < 1;
-        injector.gameObject.SetActive(active);
-        offElbow.localRotation = elbowRest;
-        if (!active) return;
+        injector.SetParent(belt, false);
+        injector.SetLocalPositionAndRotation(new(-.017f, .031f, .139f), Quaternion.Euler(0, 0, 147));
+        injector.gameObject.SetActive(true);
+    }
 
-        float reach = Mathf.SmoothStep(0, 1, Mathf.Min(progress, 1 - progress) * 4);
-        guard.localRotation = Quaternion.Slerp(guardRest, Quaternion.Euler(-54, 0, 0), reach);
-        var across = Quaternion.FromToRotation(Vector3.down, new Vector3(.22f, .17f, -.09f));
-        offElbow.localRotation = Quaternion.Slerp(elbowRest, Quaternion.Inverse(guard.localRotation) * across, reach);
-        dose.localScale = new Vector3(.034f, .06f * (1 - progress), .034f);
-        dose.localPosition = Vector3.down * (.066f + .03f * progress);
+    public void Inject(float progress, bool spent = false)
+    {
+        float time = Mathf.Min(progress, 1 - progress);
+        float drained = progress == 0 && spent ? 1 : Mathf.InverseLerp(.34f, .66f, progress);
+        dose.localScale = new Vector3(1, 1 - drained, 1);
+        dose.localPosition = Vector3.down * (.066f + .03f * drained);
         if (firstPerson)
         {
-            injector.localPosition = Vector3.Lerp(new(-.28f, -.32f, .43f), new(-.15f, -.09f, .43f), reach);
-            injector.localRotation = Quaternion.Euler(-18, 0, 85 + 30 * reach);
+            injector.gameObject.SetActive(time >= .1f);
+            viewWrist.gameObject.SetActive(plate.gameObject.activeSelf || time >= .1f);
+        }
+        else if (time < .1f && injector.parent != belt) StowStim();
+        offElbow.localRotation = elbowRest;
+        guardHand.transform.localRotation = Quaternion.identity;
+        if (time <= 0) return;
+
+        float reach = Mathf.SmoothStep(0, 1, time * 4);
+        guard.localRotation = Quaternion.Slerp(guardRest, Quaternion.Euler(-54, 0, 0), reach);
+        FitSleeve(guardSleeve, offElbow);
+        var across = Quaternion.FromToRotation(Vector3.down, new Vector3(.22f, .17f, -.09f));
+        offElbow.localRotation = Quaternion.Slerp(elbowRest, Quaternion.Inverse(guard.localRotation) * across, reach);
+        float grab = Mathf.SmoothStep(0, 1, time / .1f);
+        float lift = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.1f, .27f, time));
+        float press = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.27f, .34f, time));
+        float grip = Mathf.SmoothStep(0, .66f, Mathf.InverseLerp(.055f, .12f, time));
+        SetGrip(guardHand, grip);
+
+        // Turn the visible forearm from the belt to the jacket without moving the hit zone.
+        var pickup = GripRotation(new(.545f, .84f, 0), new(.8f, -.52f, .25f));
+        var chest = GripRotation(new(-.4f, 1, -.8f), new(.95f, .28f, Mathf.Lerp(.215f, -.018f, press)));
+        var hand = guardHand.transform;
+        hand.rotation = Quaternion.Slerp(offElbow.rotation, spine.rotation * Quaternion.Slerp(pickup, chest, lift), grab);
+        if (!firstPerson)
+        {
+            plate.localPosition = forearmMount + Vector3.up * (.045f * lift);
+            if (time >= .1f && injector.parent != hand)
+            {
+                injector.SetParent(hand, false);
+                injector.SetLocalPositionAndRotation(new(.02f, -.338f, -.006f), StimGrip);
+            }
+            return;
+        }
+
+        // Pin the tip to the moving gun cuff, then withdraw along the barrel.
+        SetGrip(viewGlove, grip * Mathf.Lerp(.58f, 1, lift));
+        var hold = GripRotation(new(.9f, -.42f, -.15f), new(.62f, .6f, .65f));
+        var cuff = viewPistol.transform.TransformPoint(new(-.004f, -.016f, -.11f));
+        var tip = viewWrist.parent.InverseTransformPoint(cuff) - hold * Vector3.right * (.03f * (1 - press));
+        var rotation = hold * Quaternion.Inverse(viewGlove.transform.localRotation);
+        var draw = foldedView + new Vector3(-.06f, -.168f, 0) * grab;
+        var turn = Quaternion.AngleAxis(38 * grab * (1 - lift), Vector3.forward);
+        viewWrist.SetLocalPositionAndRotation(Vector3.Lerp(draw, tip - rotation * wristTip, lift),
+            turn * Quaternion.Slerp(WristRest, rotation, grab));
+    }
+
+    // The injector runs across the palm, pointing out past the thumb.
+    static Quaternion GripRotation(Vector3 direction, Vector3 forearm) =>
+        Quaternion.LookRotation(Vector3.Cross(direction, -forearm), -forearm);
+
+    public void Guard(float amount, bool shields = true)
+    {
+        shield.enabled = shields && amount >= 1;
+        plate.gameObject.SetActive(shields);
+        if (firstPerson) viewWrist.gameObject.SetActive(shields || injector.gameObject.activeSelf);
+        float roll = shields ? Mathf.SmoothStep(0, 1, amount / .72f) : 0;
+        SetGrip(guardHand, roll);
+        if (!shields) return;
+        if (amount > 0)
+        {
+            shield.transform.position = eye.position + transform.rotation * shieldOffset;
+            guard.localRotation *= Quaternion.Euler(-20 * amount, 0, 30 * amount);
+            FitSleeve(guardSleeve, offElbow);
+        }
+
+        // The end rows slide out first. The side panels lock at the existing guard threshold.
+        float ends = Mathf.SmoothStep(0, 1, amount / .8f);
+        float sides = Mathf.SmoothStep(0, 1, (amount - .2f) / .8f);
+        panels.SetBlendShapeWeight(0, 100 * (1 - sides));
+        panels.SetBlendShapeWeight(1, 100 * (1 - ends));
+        float depth = Mathf.Lerp(firstPerson ? .18f : .15f, 1, sides * sides);
+        float lift = Mathf.SmoothStep(0, 1, amount);
+        float arc = .03f * 4 * lift * (1 - lift);
+        var scale = firstPerson ? Vector3.Lerp(foldedScale, Vector3.one, lift) : Vector3.one;
+        scale.z *= depth;
+        plate.localScale = Vector3.Scale(plateScale, scale);
+        if (firstPerson)
+        {
+            pistol.localPosition = pistolPosition + Vector3.right * (guardClearance * amount);
+            // Roll the wrist first, then extend the panels down to keep the top edge below the sights.
+            var position = Vector3.Lerp(foldedView, new(-.18f, -.142f, .52f), lift);
+            position.y += arc;
+            SetGrip(viewGlove, roll);
+            viewWrist.SetLocalPositionAndRotation(position, Quaternion.Slerp(WristRest, Quaternion.identity, roll));
+            plate.localPosition = Vector3.down * (.233f * lift);
+        }
+        else
+        {
+            // Stow parallel to the forearm and swing clear of the closing fingers.
+            var folded = Quaternion.Euler(0, -62, -10);
+            var target = offElbow.InverseTransformPoint(shield.transform.position);
+            var facing = Quaternion.Inverse(offElbow.rotation) * transform.rotation;
+            var rotation = Quaternion.Slerp(folded, facing, lift);
+            var position = Vector3.Lerp(forearmMount, target, lift) + rotation * Vector3.forward * arc;
+            plate.SetLocalPositionAndRotation(position, rotation);
         }
     }
 
-    public void Guard(float amount)
+    static void SetGrip(SkinnedMeshRenderer hand, float roll)
     {
-        shield.enabled = amount >= 1;
-        plate.gameObject.SetActive(amount > 0);
-        if (amount <= 0) return;
-        shield.transform.position = eye.position + transform.rotation * shieldOffset;
-        guard.localRotation *= Quaternion.Euler(-20 * amount, 0, 30 * amount);
-        // Keep the near-camera model below the sights. Both world colliders stay attached to the chest.
-        float down = 1 - amount;
-        plate.localPosition = (firstPerson ? new Vector3(-.18f, -.375f, .52f) : Vector3.zero)
-            + new Vector3(-.32f, -.42f, 0) * down;
-        plate.localRotation = Quaternion.Euler(0, 35 * down, 20 * down);
+        // Both hands pass through HalfCurl so the fingertips arc around the palm.
+        hand.SetBlendShapeWeight(0, 100 * Mathf.Max(0, 1 - 2 * roll));
+        hand.SetBlendShapeWeight(1, 100 * (1 - Mathf.Abs(2 * roll - 1)));
     }
 
     public void SetFirstPerson(Transform view)
     {
         firstPerson = true;
-        plate.SetParent(view, false);
-        injector.SetParent(view, false);
-        injector.localScale = Vector3.one * .78f;
+        carriedPistol.SetActive(false);
+        viewPistol.SetActive(true);
+        viewWrist.SetParent(view, false);
+        plate.SetParent(viewWrist, false);
+        plate.gameObject.SetActive(true);
+        injector.SetParent(viewGlove.transform, false);
+        injector.SetLocalPositionAndRotation(new(.02f, -.34f, -.012f), StimGrip);
+        wristTip = viewWrist.InverseTransformPoint(injector.TransformPoint(StimTip));
+        injector.gameObject.SetActive(false);
         foreach (var mesh in GetComponentsInChildren<Renderer>())
-            if (!mesh.transform.IsChildOf(pistol) && !mesh.transform.IsChildOf(plate))
+            if (!mesh.transform.IsChildOf(pistol) && !mesh.transform.IsChildOf(viewWrist))
                 mesh.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
         pistol.SetParent(view, false);
-        pistol.localScale = Vector3.one * .77f;
+        pistol.localScale = Vector3.one * .685f;
     }
 
-    public void Pose(float lean, float duck, float raise, float recoil, float leanDistance, float duckDistance)
+    // Only used while the countdown blocks combat. Finish at the ordinary ready pose.
+    internal void FaceOff(float secondsLeft)
+    {
+        float remaining = settleTime > 0 ? Mathf.Clamp01(secondsLeft / settleTime) : 0;
+        float t = Mathf.SmoothStep(0, 1, remaining);
+        // Lift one boot at a time as the rival steps in from the wide stance.
+        for (int i = 0; i < ankles.Length; i++)
+        {
+            float side = Mathf.Sign(feetAtRest[i].x);
+            float step = Mathf.SmoothStep(0, 1, remaining * 2 - i);
+            float lift = 4 * step * (1 - step) * stepHeight;
+            ankles[i].localPosition = feetAtRest[i] + new Vector3(side * footSpread * step, lift, 0);
+            ankles[i].localRotation = Quaternion.Euler(0, side * 11 * step, 0);
+        }
+        PoseBody(0, t, 0, 0, 0, hipDrop);
+        eye.localRotation = Quaternion.Euler(4 * t, -6 * t, 2 * t);
+        var raised = Quaternion.Euler(-34, 0, -6);
+        var across = Quaternion.FromToRotation(Vector3.down, new Vector3(.274f, .115f, .09f));
+        guard.localRotation = Quaternion.Slerp(guardRest, raised, t);
+        offElbow.localRotation = Quaternion.Slerp(elbowRest, Quaternion.Inverse(raised) * across, t);
+        shoulder.localRotation = Quaternion.Slerp(shoulder.localRotation, Quaternion.Euler(-4, 0, 15), t);
+        elbow.localRotation = Quaternion.Slerp(elbow.localRotation, Quaternion.Euler(-8, 0, 0), t);
+        pistol.localRotation = Quaternion.Slerp(pistol.localRotation, Quaternion.Euler(91, 0, -54), t);
+    }
+
+    public void Pose(float lean, float duck, float raise, float recoil, float leanDistance, float duckDistance,
+        FootPose feet = default, float poseTime = 0)
+    {
+        for (int i = 0; i < ankles.Length; i++)
+        {
+            float side = Mathf.Sign(feetAtRest[i].x);
+            float lift = side < 0 ? feet.LeftLift : feet.RightLift;
+            ankles[i].localPosition = feetAtRest[i] + new Vector3(side * feet.Spread * leanDistance, bootLift * lift, 0);
+            ankles[i].localRotation = Quaternion.Euler(9 * lift, 0, -side * 5 * lift);
+        }
+        float support = feet.LeftLift - feet.RightLift;
+        if (firstPerson)
+            viewPistol.transform.localPosition = new Vector3(support, -feet.Spread, 0) * (pistolSway * (1 - raise));
+        PoseBody(lean, duck, raise, recoil, leanDistance, duckDistance);
+        ShiftWeight(support, feet.Spread, lean, duck, raise, poseTime);
+    }
+
+    // Only the shells move relative to the combat rig. Eyes, weapon and hit zones keep their original paths.
+    void ShiftWeight(float support, float spread, float lean, float duck, float raise, float poseTime)
+    {
+        // Brace over the feet as the near shoulder leads. Cap the twist for full-width leans.
+        float brace = Mathf.Clamp(lean / .4f, -1, 1);
+        float tuck = duck * (2 - duck);
+        const float maxSpread = .35f, collarHeight = .6f;
+        float idle = (1 - raise) * (1 - tuck) * (1 - Mathf.Abs(brace));
+        float breath = idle * chestLift * Mathf.Sin(2 * Mathf.PI * poseTime / breathCycle);
+        float sway = idle * Mathf.Sin(2 * Mathf.PI * poseTime / weightCycle);
+        float shift = stepShift * support - leanBrace * brace + idleShift * sway;
+        float turn = shoulderTurn * (support + .35f * sway) + (shoulderTurn * tuck - leanTurn * brace) * (1 - .6f * raise);
+        float drop = stepDrop * (spread / maxSpread);
+        float roll = Mathf.Atan2(shift, collarHeight) * Mathf.Rad2Deg;
+        float back = sitBack * tuck;
+        float pitch = duckPitch * tuck;
+        belt.SetLocalPositionAndRotation(new(shift, -drop * .5f, -back), Quaternion.Euler(pitch * .5f, -turn, roll * .5f));
+        jacket.SetLocalPositionAndRotation(new(shift, -drop, -back), Quaternion.Euler(pitch, turn, roll));
+        jacket.localScale = new Vector3(1, 1 + breath / collarHeight, 1 + 2 * breath / collarHeight);
+        helmet.SetLocalPositionAndRotation(Vector3.forward * (back * .6f),
+            Quaternion.Euler(chinTuck * tuck, 0, lean * headLevel) * helmetRest);
+        FitSleeve(gunSleeve, elbow);
+        FitSleeve(guardSleeve, offElbow);
+
+        // Rotate each pair of leg shells around the hip-to-ankle axis, keeping both ends planted.
+        for (int i = 0; i < ankles.Length; i++)
+        {
+            float side = Mathf.Sign(feetAtRest[i].x);
+            float angle = side * kneeTurn * Mathf.Max(duck, side * brace);
+            var axis = thighs[i].localPosition - shins[i].localPosition;
+            SwivelShell(thighs[i], axis, angle, Vector3.up);
+            SwivelShell(shins[i], axis, angle, Vector3.down);
+        }
+    }
+
+    static void SwivelShell(Transform bone, Vector3 axis, float angle, Vector3 end)
+    {
+        var rotation = Quaternion.AngleAxis(angle, Quaternion.Inverse(bone.localRotation) * axis);
+        var pivot = end * (LegSegmentLength * .5f);
+        bone.GetChild(0).SetLocalPositionAndRotation(pivot - rotation * pivot, rotation);
+    }
+
+    void FitSleeve(Transform sleeve, Transform joint)
+    {
+        var socket = sleeve.parent.localPosition;
+        var delta = jacket.localPosition + (jacket.localRotation * Vector3.Scale(socket, jacket.localScale) - socket);
+        var offset = Quaternion.Inverse(sleeve.parent.localRotation) * delta;
+        var arm = joint.localPosition;
+        var reach = arm - offset;
+        sleeve.SetLocalPositionAndRotation(offset, Quaternion.FromToRotation(arm, reach));
+        sleeve.localScale = new Vector3(1, reach.magnitude / arm.magnitude, 1);
+    }
+
+    void PoseBody(float lean, float duck, float raise, float recoil, float leanDistance, float duckDistance)
     {
         // Shift weight over the planted boot, then tilt the torso the rest of the way.
         float slip = lean * leanDistance;
@@ -123,10 +326,11 @@ public sealed class DuelFighter : MonoBehaviour
         {
             var ankle = ankles[i].localPosition;
             var hip = hips.localPosition + Vector3.right * (.105f * Mathf.Sign(ankle.x));
-            // Bend both equal-length links forward while each boot stays planted.
-            var axis = hip - ankle;
+            // At full reach let the thigh pivot inside the hip armor instead of splitting the knee.
+            var axis = Vector3.ClampMagnitude(hip - ankle, 2 * LegSegmentLength);
+            hip = ankle + axis;
             var forward = Vector3.ProjectOnPlane(Vector3.forward, axis).normalized;
-            var bend = Mathf.Sqrt(Mathf.Max(0, .41f * .41f - axis.sqrMagnitude * .25f));
+            var bend = Mathf.Sqrt(Mathf.Max(0, LegSegmentLength * LegSegmentLength - axis.sqrMagnitude * .25f));
             var knee = (ankle + hip) * .5f + forward * bend;
             Align(thighs[i], hip, knee);
             Align(shins[i], knee, ankle);
@@ -136,9 +340,10 @@ public sealed class DuelFighter : MonoBehaviour
         elbow.localRotation = Quaternion.Euler(-28 * (1 - raise) - 7 * recoil, 0, 0);
         if (firstPerson)
         {
-            pistolPosition = new Vector3(.135f - .062f * raise, -.129f + .031f * raise, .41f - .035f * recoil);
-            pistolRotation = Quaternion.Euler(2 - 7 * raise - 14 * recoil, -12, -6 + 5 * raise);
+            pistolPosition = new Vector3(.128f - .042f * raise, -.084f + .007f * raise, .49f - .032f * recoil);
+            pistolRotation = Quaternion.Euler(-4 - 3 * raise - 13 * recoil, -10 + 2 * raise, 10 - 8 * raise);
             pistol.SetLocalPositionAndRotation(pistolPosition, pistolRotation);
+            slide.localPosition = Vector3.back * (slideTravel * Mathf.InverseLerp(.5f, 1, recoil));
         }
         else
         {

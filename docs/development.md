@@ -146,6 +146,8 @@ Both scripts reset the match and bot memory, stop existing audio and mute the du
 
 With shields enabled, run `unity command script eval --file tools/check-guard.cs` in a fresh Play session. The [shield check](../tools/check-guard.cs) fires rays in both directions with the guard up and down. The lower torso should be protected only while guarding. Head and leg shots should still connect. The check resets the match and bot memory.
 
+Run `unity command script eval --file tools/check-stim.cs` in SampleScene Play mode for the [stim check](../tools/check-stim.cs). Both fighters inject with shields on and off. The injector should stay in the hand, touch the injection site at half dose and be put away afterwards. The check resets the match.
+
 The [P11 trial](proposals.md#p11--decide-whether-your-own-dodge-moves-your-committed-shot) has a separate local check. If your checkout includes `tools/check-shot-shift.cs`, run `unity command script eval --file tools/check-shot-shift.cs` in a fresh Play session with free movement. It checks that turning alone leaves the diamond hidden, strafing reveals the original aim point, the shot lines up with the amber cross and the cue clears on fire. It resets the match and bot memory.
 
 ### 6. Give the bot one habit
