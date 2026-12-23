@@ -1,0 +1,4 @@
+interface:
+  display_name: "Halfstep Balance"
+  short_description: "Compare seeded Unity duels and flag regressions"
+  default_prompt: "Use $halfstep-balance to compare Halfstep strategies against the baseline with audio muted."
