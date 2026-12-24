@@ -8,6 +8,7 @@
 // P13: set firstTo to 2 or 3 for 50 matches per strategy. Set matchesPerSession to 1 to reset learning each match.
 // P16: set stimHealth to 0 to reproduce the pre-injector baseline for both fighters.
 // P30: set rapidFire to false to turn off the bot's response to rapid fire.
+// R cycles pistol, revolver, shotgun and rotation. T switches between stim and Quick Hands.
 using Halfstep;
 
 float? commitTime = null, dodgeTime = null, leanTime = null, leanDistance = null, duckChance = null, guessChance = null;
@@ -23,12 +24,15 @@ var session = new DuelSession();
 var duel = session.Duel;
 var t = duel.tuning;
 var audio = duel.GetComponent<AudioSource>();
-var saved = (t.commitTime, t.dodgeTime, t.leanTime, duel.leanDistance, duel.duckChance, duel.guessChance, duel.reaction, duel.readAfter, duel.rapidFireIntervals, t.roundsToWin, t.stimHealth);
+float savedShotgun = t.shotgunCommitTime;
+var saved = (t.commitTime, t.revolverCommitTime, t.dodgeTime, t.leanTime, duel.leanDistance, duel.duckChance, duel.guessChance, duel.reaction, duel.readAfter, duel.rapidFireIntervals, t.roundsToWin, t.stimHealth);
 try
 {
     t.stimHealth = stimHealth ?? t.stimHealth;
     t.roundsToWin = firstTo ?? t.roundsToWin;
-    t.commitTime = commitTime ?? t.commitTime;
+    if (t.Gun == Weapon.Shotgun) t.shotgunCommitTime = commitTime ?? t.shotgunCommitTime;
+    else if (t.Gun == Weapon.Revolver) t.revolverCommitTime = commitTime ?? t.revolverCommitTime;
+    else t.commitTime = commitTime ?? t.commitTime;
     t.dodgeTime = dodgeTime ?? t.dodgeTime;
     t.leanTime = leanTime ?? t.leanTime;
     duel.leanDistance = leanDistance ?? duel.leanDistance;
@@ -43,8 +47,12 @@ try
 
     // The Editor compiles the strategy table in Assets/Editor/DuelStrategies.cs.
     var report = new System.Text.StringBuilder();
-    report.AppendLine($"{t.footwork}, shields {t.shields}, center to edge {t.strafeTime * 1000:0} ms, stim {t.stimHealth} HP");
-    report.AppendLine($"commit {t.commitTime * 1000:0} ms, duck/step {t.dodgeTime * 1000:0} ms, lean {t.leanTime * 1000:0} ms, " +
+    string skill = t.QuickHands ? $"Quick Hands {t.quickHandsTime * 1000:0} ms" : $"stim {t.stimHealth} HP";
+    report.AppendLine($"{t.footwork}, shields {t.shields}, center to edge {t.strafeTime * 1000:0} ms, {skill}");
+    string load = t.Capacity > 0 ? $", {t.Capacity} rounds, reload {t.ReloadTime * 1000:0} ms" : "";
+    report.AppendLine(t.RotateWeapons ? "Rotation (starts with pistol)" :
+        $"{t.Gun}, recovery {t.ActiveRecoveryTime * 1000:0} ms{load}");
+    report.AppendLine($"commit {t.ActiveCommitTime * 1000:0} ms, duck/step {t.dodgeTime * 1000:0} ms, lean {t.leanTime * 1000:0} ms, " +
         $"distance {duel.leanDistance} m, " +
         $"bot reaction {duel.reaction.x * 1000:0}-{duel.reaction.y * 1000:0} ms, guess {duel.guessChance:P0}, duck {duel.duckChance:P0}, " +
         $"readAfter {duel.readAfter}, rapid-fire response {(duel.rapidFireIntervals == Vector2.zero ? "off" : "on")}");
@@ -104,8 +112,8 @@ try
             int next = 0, move = 0, moveTicks = 0;
             for (int i = 0; i < ticks && !rules.Finished; i++, now += dt)
             {
-                bool stim = duel.ShouldInject(rules.Player, rules.Bot);
-                bool fire = !stim && rules.Countdown <= 0 && rules.Player.Phase == Phase.Ready && (s.plan == "fire" || now >= fireAt);
+                bool useSkill = duel.ShouldUseSkill(rules.Player, rules.Bot);
+                bool fire = !useSkill && rules.Countdown <= 0 && rules.Player.Phase == Phase.Ready && (s.plan == "fire" || now >= fireAt);
                 if (fire) fireAt = float.PositiveInfinity;
                 int dodge = 0;
                 if (now >= dodgeAt)
@@ -127,7 +135,7 @@ try
                 {
                     Aim = new System.Numerics.Vector3(aim.x, aim.y, aim.z),
                     Fire = fire,
-                    Stim = stim,
+                    UseSkill = useSkill,
                     Dodge = dodge,
                     Move = moveTicks > 0 ? move : 0
                 });
@@ -143,6 +151,7 @@ try
 }
 finally
 {
-    (t.commitTime, t.dodgeTime, t.leanTime, duel.leanDistance, duel.duckChance, duel.guessChance, duel.reaction, duel.readAfter, duel.rapidFireIntervals, t.roundsToWin, t.stimHealth) = saved;
+    t.shotgunCommitTime = savedShotgun;
+    (t.commitTime, t.revolverCommitTime, t.dodgeTime, t.leanTime, duel.leanDistance, duel.duckChance, duel.guessChance, duel.reaction, duel.readAfter, duel.rapidFireIntervals, t.roundsToWin, t.stimHealth) = saved;
     session.Dispose();
 }

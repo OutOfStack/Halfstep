@@ -76,7 +76,9 @@ For third-party assets, record the source URL, author, version, license and any 
 
 ## First playable duel
 
-Open [SampleScene](../Assets/Scenes/SampleScene.unity) and press Play. Aim with the mouse, click to fire, hold A/D to move sideways or tap S to duck. In free movement, hold Z/X or mouse back/forward to lean independently. F cycles through free movement, three fixed positions and returning leans. G toggles shields for both fighters. Shields start on. Hold the right mouse button to guard. Each toggle resets the score and bot memory. Mode choices carry into rematches for this Play session. Escape pauses the duel. Click to resume or advance past a result. The **Halfstep** scene object holds the combat and bot settings.
+Open [SampleScene](../Assets/Scenes/SampleScene.unity) and press Play. The [loadout prefab](../Assets/Loadout/Loadout.prefab) previews a copy of the scene's tuning. Pick a shared weapon, skill and shield setting. Click **Start Duel** to apply the choices and begin the countdown. Press **L** (`Player/Loadout`) to reopen the screen. Esc discards edits. Check that the clock, score and ammo stay unchanged while previewing, and that changing equipment from the result screen resets the score and equips both fighters.
+
+Aim with the mouse, click to fire, hold A/D to move sideways or tap S to duck. In free movement, hold Z/X or mouse back/forward to lean independently. F cycles through free movement, three fixed positions and returning leans. G toggles shields for both fighters. Shields start on. Hold the right mouse button to guard. Each in-match toggle resets the score and bot memory. Mode choices carry into rematches for this Play session. Escape pauses the duel. Click to resume or advance past a result. The **Halfstep** scene object holds the combat and bot settings.
 
 Build one offline round against a bot. The three amber lights go out once, you dodge a committed shot, and you have time to fire back. Either fighter can win, and one click starts a fresh round. Use one pistol and location-based damage. Leave armor, temporary penalties, extra weapons and networking for [later playtests](game-brief.md#proposed-changes-ideas-to-playtest-later).
 
@@ -144,9 +146,23 @@ The P25 check makes two early strafes and expects one bluff before the third rea
 
 The [balance harness](../tools/duel-harness.cs) runs only combat ticks. Leave `firstTo` at `null` for single rounds. Set it to 2 or 3 for scored matches and set `matchesPerSession` to control how often the bot forgets the player. The scripted player uses the bot's injection policy. Set `stimHealth` to 0 for the previous baseline.
 
+Click **Start Duel** to apply the loadout before running the harness. From the menu, `DuelSession` runs the last applied settings or the initial defaults. During a duel, press **R** (`Player/ToggleWeapon`) to try revolvers, shotguns and rotation in turn. Press R once more for pistols. Check the weapon and timings in the report header. Use scored matches for rotation because each new match starts with pistols. **T** (`Player/ToggleSkill`) switches both fighters between the stim and Quick Hands. Use E (`Player/Interact`) to activate either skill. Switching restarts the match.
+
+With the Game view muted in Play mode, run `unity command script eval --file tools/weapon-matches.cs --timeout 300` for [200 moving matches](../tools/weapon-matches.cs) with the selected equipment. It resets bot memory every five matches. Compare it with the fixed strategies above. Both scripts use identical equipment on both sides.
+
+| Play mode check | Expected result |
+| --- | --- |
+| Fire six Longspur shots into empty space | The hammer falls, the cylinder turns once per shot and the sixth shot starts a 90-tick cylinder swap. Feinting spends no ammunition. |
+| Fire two Rattler shots | Seven rays resolve independently against the pose at firing. The second shot opens the breech for a 100-tick reload. Check the shell pair in each hand and the ammo count. |
+| Move, duck and queue during either reload | Movement stays responsive. The busy off hand cannot guard. A click in the last 150 ms queues the next raise. The camera stays steady. |
+| Press E during reload with Quick Hands | Reload accelerates once. The glint and aiming time stay unchanged. A new round keeps the charge spent. A new match restores it. |
+| Play four rounds in rotation | Both models and both ammo counts follow pistol, revolver, shotgun, pistol. No ejected parts or tracers carry into a fresh round. |
+
 Both scripts reset the match and bot memory, stop existing audio and mute the duel while running. `DuelAudio` skips playback on a muted source so accelerated shots never enter the mixer. Both scripts check for unexpected playback and restore the previous mute setting. Mute the Game view before entering Play mode and restore it after leaving to cover the time outside the scripts.
 
 With shields enabled, run `unity command script eval --file tools/check-guard.cs` in a fresh Play session. The [shield check](../tools/check-guard.cs) fires rays in both directions with the guard up and down. The lower torso should be protected only while guarding. Head and leg shots should still connect. The check resets the match and bot memory.
+
+Run `unity command script eval --file tools/check-reload.cs` in muted Play mode for the [reload check](../tools/check-reload.cs). It compares both fighters' hit zones through a full Longspur and Rattler reload.
 
 Run `unity command script eval --file tools/check-stim.cs` in SampleScene Play mode for the [stim check](../tools/check-stim.cs). Both fighters inject with shields on and off. The injector should stay in the hand, touch the injection site at half dose and be put away afterwards. The check resets the match.
 

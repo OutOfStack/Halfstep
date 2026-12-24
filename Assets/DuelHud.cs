@@ -12,7 +12,8 @@ public sealed class DuelHud : MonoBehaviour
     [SerializeField] bool shotMarker = true;
     Duel duel;
     RectTransform marker, lockPoint, shiftLine, track, playerMark, feetMark, aimMark;
-    Text position, warning, modes, shield, score, playerStim, botStim;
+    Text position, warning, modes, shield, score, playerStim, botStim, ammo;
+    int lastAmmo = -1;
     const int RowsPerPage = 9;
     RectTransform history;
     Text pages, times, actors, actions, changes;
@@ -20,6 +21,12 @@ public sealed class DuelHud : MonoBehaviour
     Vector2 noticeHome;
     float dealtUntil, takenUntil, edgeUntil;
     int previousPlayer = -1, previousBot = -1;
+
+    internal void SetVisible(bool visible)
+    {
+        enabled = visible;
+        weapon.transform.parent.gameObject.SetActive(visible);
+    }
 
     void Awake()
     {
@@ -44,6 +51,11 @@ public sealed class DuelHud : MonoBehaviour
         shield.rectTransform.sizeDelta = new Vector2(310, 36);
         shield.rectTransform.anchoredPosition = new Vector2(193, 46);
         shield.alignment = TextAnchor.MiddleLeft;
+        ammo = Label("Rounds left", Vector2.right, 46);
+        ammo.text = "";
+        ammo.rectTransform.anchoredPosition = new Vector2(-193, 46);
+        ammo.rectTransform.sizeDelta = new Vector2(310, 36);
+        ammo.alignment = TextAnchor.MiddleRight;
         marker = (RectTransform)Instantiate(reticle, reticle.transform.parent).transform;
         marker.name = "Shot marker";
         foreach (var mark in marker.GetComponentsInChildren<Graphic>())
@@ -97,13 +109,13 @@ public sealed class DuelHud : MonoBehaviour
             var e = events[i];
             times.text += $"{e.Time:0.00} s\n";
             actors.text += e.Local ? "YOU\n" : $"<color=#{amber}>RIVAL</color>\n";
-            if (e.Feint)
+            if (e.Feint || e.QuickHands)
             {
-                actions.text += "FEINT\n";
+                actions.text += e.Feint ? "FEINT\n" : "QUICK HANDS\n";
                 changes.text += "-\n";
                 continue;
             }
-            actions.text += e.Hit switch
+            actions.text += e.Pellets > 0 && e.Hit is Part first ? $"{e.Pellets}/{DuelRules.PelletCount}   {TargetName(first)}\n" : e.Hit switch
             {
                 null => "STIM\n",
                 Part.Miss => "MISSED\n",
@@ -170,9 +182,9 @@ public sealed class DuelHud : MonoBehaviour
     };
 
     // dodged: the shot missed because the target moved, not because it was aimed wide (P06).
-    public void Result(bool local, Part hit, bool dodged)
+    public void Result(bool local, Part hit, bool dodged, int pellets)
     {
-        string target = TargetName(hit);
+        string target = pellets > 0 ? $"{pellets}/{DuelRules.PelletCount} PELLETS" : TargetName(hit);
         if (local)
         {
             dealt.text = hit == Part.Shield ? "THEY BLOCKED" :
@@ -236,10 +248,21 @@ public sealed class DuelHud : MonoBehaviour
         bool free = footwork == Footwork.Strafe;
         string mode = free ? "FREE MOVE" : footwork == Footwork.Steps ? "STEPS" : "LEANS";
         var p = rules.Player;
-        playerStim.text = p.Phase == Phase.Inject ? "INJECTING" : p.StimUsed ? "STIM  0" : "[E]  STIM  1";
-        botStim.text = rules.Bot.Phase == Phase.Inject ? "INJECTING" : rules.Bot.StimUsed ? "STIM  0" : "STIM  1";
+        bool quick = duel.tuning.QuickHands;
+        playerStim.text = quick ? p.Hastened ? "QUICK HANDS" : p.SkillUsed ? "QUICK  0" : "[E]  QUICK  1"
+            : p.Phase == Phase.Inject ? "INJECTING" : p.SkillUsed ? "STIM  0" : "[E]  STIM  1";
+        botStim.text = quick ? rules.Bot.Hastened ? "QUICK HANDS" : rules.Bot.SkillUsed ? "QUICK  0" : "QUICK  1"
+            : rules.Bot.Phase == Phase.Inject ? "INJECTING" : rules.Bot.SkillUsed ? "STIM  0" : "STIM  1";
         bool shields = duel.tuning.shields;
-        modes.text = hints ? $"[F]  {mode}         [G]  SHIELD {(shields ? "ON" : "OFF")}         /    TOGGLE & RESTART" : "";
+        string gun = duel.tuning.Gun switch { Weapon.Revolver => "REVOLVER", Weapon.Shotgun => "SHOTGUN", _ => "PISTOL" };
+        int rounds = duel.tuning.Capacity > 0 && !hints ? p.RoundsLeft : -1;
+        if (lastAmmo != rounds)
+        {
+            lastAmmo = rounds;
+            ammo.text = rounds < 0 ? "" : $"{gun}    {rounds} / {duel.tuning.Capacity}";
+            ammo.color = rounds <= 1 ? botStatus.color : playerStatus.color;
+        }
+        modes.text = hints ? $"[R] {(duel.tuning.RotateWeapons ? "ROTATE / " : "")}{gun}   [T] {(quick ? "QUICK HANDS" : "STIM")}   [F] {mode}   [G] SHIELD {(shields ? "ON" : "OFF")}" : "";
         shield.text = !shields || hints ? "" : p.Guard >= 1 ? "GUARD UP" :
             p.Guard > 0 ? "MOVING SHIELD" : p.GuardCooldown > 0 ? $"SHIELD    {p.GuardCooldown:0.0} s" :
             p.CanGuard ? "[RMB]  GUARD" : "GUARD BUSY";
@@ -274,6 +297,11 @@ public sealed class DuelHud : MonoBehaviour
             warning.text = "RIVAL FEINT";
             warning.color = playerStatus.color;
         }
+        else if (!overlay && rules.Bot.Phase == Phase.Reload)
+        {
+            warning.text = "RIVAL RELOADING";
+            warning.color = playerStatus.color;
+        }
         else if (!overlay && rules.Bot.Phase == Phase.Inject)
         {
             warning.text = "RIVAL HEALING";
@@ -298,7 +326,7 @@ public sealed class DuelHud : MonoBehaviour
                 ChangePage(0);
                 if (rules.MatchFinished)
                 {
-                    prompt.text = $"{duel.MatchTime:0.0} s MATCH     /     CLICK TO REMATCH";
+                    prompt.text = $"{duel.MatchTime:0.0} s    /    CLICK TO REMATCH    /    [L] LOADOUT";
                     notice.text = hp > 0 ? "MATCH WON" : "MATCH LOST";
                 }
                 else
@@ -313,7 +341,7 @@ public sealed class DuelHud : MonoBehaviour
         else if (duel.Paused)
         {
             notice.text = "PAUSED";
-            prompt.text = "CLICK TO RESUME";
+            prompt.text = "CLICK TO RESUME    /    [L] LOADOUT";
         }
         else
         {
@@ -330,7 +358,12 @@ public sealed class DuelHud : MonoBehaviour
             Phase.Feint => "FEINT   /   LOWERING",
             Phase.Commit => "COMMITTED",
             Phase.Inject => "HEALING",
-            Phase.Recover when p.CanQueueFire(duel.tuning) => "[LMB]  QUEUE SHOT",
+            Phase.Recover or Phase.Reload when p.CanQueueFire(duel.tuning) => "[LMB]  QUEUE SHOT",
+            Phase.Reload when p.Hastened => "QUICK RELOAD",
+            Phase.Recover when p.Hastened => "QUICK RECOVERY",
+            Phase.Reload when quick && !p.SkillUsed => "RELOADING    [E] QUICK HANDS",
+            Phase.Recover when quick && !p.SkillUsed => "RECOVERING    [E] QUICK HANDS",
+            Phase.Reload => "RELOADING",
             _ => "RECOVERING"
         };
     }

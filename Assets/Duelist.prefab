@@ -119,7 +119,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b6bb371888794b09a9e8eb342e7acf5c, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::Halfstep.DuelFighter
   eye: {fileID: 211583860082972297}
   muzzle: {fileID: 4746749340336430127}
@@ -132,6 +132,10 @@ MonoBehaviour:
   carriedPistol: {fileID: 360169758834437862}
   viewPistol: {fileID: 4798745047258033576}
   slide: {fileID: 7957936730838138890}
+  revolverPrefab: {fileID: 7739796340779512042, guid: 6d256bce8d8b4a142ac6e6754f4d460e, type: 3}
+  shotgunPrefab: {fileID: 8774433482891192462, guid: a74aea478ae632b4598e80daef716a70, type: 3}
+  revolverKick: 1.65
+  shotgunKick: 1.95
   plate: {fileID: 6441261012463945749}
   viewWrist: {fileID: 3497804187321542662}
   injector: {fileID: 5469659482146972503}
@@ -174,6 +178,8 @@ MonoBehaviour:
   footSpread: 0.213
   hipDrop: 0.052
   stepHeight: 0.035
+  flinchTime: 0.27
+  fallTime: 0.62
 --- !u!1 &360169758834437862
 GameObject:
   m_ObjectHideFlags: 0

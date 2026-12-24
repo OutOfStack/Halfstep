@@ -7,7 +7,7 @@ namespace Halfstep;
 public sealed class DuelAudio : MonoBehaviour
 {
     AudioSource source;
-    AudioClip lamp, draw, latch, warning, shot, impact, block, ricochet, win, loss;
+    AudioClip lamp, draw, latch, warning, shot, longspur, rattler, eject, seat, quick, impact, block, ricochet, win, loss;
 
     void Awake()
     {
@@ -27,6 +27,33 @@ public sealed class DuelAudio : MonoBehaviour
             return .6f * noise * MathF.Exp(-55 * t) + 1.15f * rumble * MathF.Exp(-11 * t)
                 + .55f * thump * MathF.Exp(-25 * t);
         });
+        // A short crack over a falling bass note, then two softer canyon reflections.
+        float low = 0, mid = 0;
+        longspur = Clip("Longspur", .83f, t =>
+        {
+            float noise = (float)random.NextDouble() * 2 - 1;
+            low += .055f * (noise - low);
+            mid += .32f * (noise - mid);
+            float boom = MathF.Sin(2 * MathF.PI * (58 * t - 1.7f * MathF.Exp(-53 * t)));
+            return .51f * noise * MathF.Exp(-85 * t) + .64f * boom * MathF.Exp(-17 * t)
+                + 1.45f * low * MathF.Exp(-6 * t) + .55f * mid * MathF.Exp(-22 * t)
+                + .25f * Ring(1730, t, 39) + mid * (Echo(t - .105f) + .55f * Echo(t - .229f));
+        });
+        rattler = Clip("Rattler", .92f, t =>
+        {
+            float noise = (float)random.NextDouble() * 2 - 1;
+            low += .095f * (noise - low);
+            mid += .44f * (noise - mid);
+            float punch = MathF.Sin(2 * MathF.PI * (47 * t - 2.2f * MathF.Exp(-43 * t)));
+            return .68f * mid * MathF.Exp(-19 * t) + 1.32f * low * MathF.Exp(-7 * t)
+                + .51f * punch * MathF.Exp(-19 * t) + .4f * noise * MathF.Exp(-48 * t)
+                + mid * (Echo(t - .042f) + Echo(t - .132f) + .62f * Echo(t - .25f));
+        });
+        quick = Clip("Quick hands", .31f, t => Ring(765, t, 26) + Ring(1190, t - .055f, 20));
+        eject = Clip("Release", .28f, t =>
+            Ring(605, t, 37) + Ring(1900, t - .019f, 27) + .5f * Ring(2530, t - .042f, 21));
+        seat = Clip("Lock", .23f, t =>
+            Ring(242, t, 32) + Ring(935, t, 45) + Ring(1510, t - .029f, 40));
         impact = Clip("Plate", .38f, t => Ring(880, t, 20) + Ring(2317, t, 16) + Ring(217, t, 28), .04f);
         block = Clip("Shield", .6f, t => Ring(310, t, 9) + Ring(416, t, 7) + Ring(1240, t, 18), .04f);
         ricochet = Clip("Miss", .34f, t => .6f * MathF.Exp(-11 * t) *
@@ -34,6 +61,8 @@ public sealed class DuelAudio : MonoBehaviour
         win = Clip("Win", .85f, t => Ring(440, t, 7) + Ring(554, t - .13f, 7) + Ring(660, t - .26f, 6));
         loss = Clip("Loss", .85f, t => Ring(330, t, 7) + Ring(247, t - .13f, 7) + Ring(165, t - .26f, 6));
     }
+
+    static float Echo(float t) => t > 0 ? .43f * MathF.Exp(-10 * t) * MathF.Min(1, t * 170) : 0;
 
     static float Ring(float hz, float t, float decay)
     {
@@ -69,9 +98,13 @@ public sealed class DuelAudio : MonoBehaviour
     public void Commit(bool player) => Play(player ? latch : warning, player ? .32f : .52f);
     public void End(bool won) => Play(won ? win : loss, .38f);
 
-    public void Fire(bool player, Part hit)
+    public void Reload(bool player, bool closing) => Play(closing ? seat : eject, player ? .52f : .32f);
+
+    public void QuickHands(bool player) => Play(quick, player ? .48f : .32f);
+
+    public void Fire(bool player, Part hit, Weapon gun)
     {
-        Play(shot, player ? .68f : .48f);
+        Play(gun switch { Weapon.Revolver => longspur, Weapon.Shotgun => rattler, _ => shot }, player ? .68f : .48f);
         Play(hit switch { Part.Miss => ricochet, Part.Shield => block, _ => impact },
             hit == Part.Miss ? .21f : .31f);
     }

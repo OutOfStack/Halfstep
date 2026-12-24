@@ -69,6 +69,33 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "ToggleWeapon",
+                    "type": "Button",
+                    "id": "b6258427-3828-4097-89eb-d80924976c9e",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Loadout",
+                    "type": "Button",
+                    "id": "09dc0f9f-7d7a-445a-8be3-4ee2ae8ccdca",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "ToggleSkill",
+                    "type": "Button",
+                    "id": "633741ea-5bfd-4182-ab72-dbc1bfe0be5b",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "ToggleShield",
                     "type": "Button",
                     "id": "e34b1008-72d5-4db4-b37c-de045451631d",
@@ -336,6 +363,39 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "ToggleFootwork",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "8ae1766e-597f-46f2-aaf2-6730b1c566c5",
+                    "path": "<Keyboard>/r",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "ToggleWeapon",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "bc625e21-fe57-46b4-9da2-daa19c23590b",
+                    "path": "<Keyboard>/l",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Loadout",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "bf3e309b-d4c2-4111-91ae-7c19a84697db",
+                    "path": "<Keyboard>/t",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "ToggleSkill",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

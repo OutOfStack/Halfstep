@@ -17,7 +17,9 @@ The [game brief](game-brief.md) records the design. This file is where we discus
 
 ## Status
 
-**27 accepted · 3 rejected · 0 open** as of 2026-12-23. The decisions cover the versions in the table. Earlier reviews and experiments below preserve their original wording.
+**32 accepted · 3 rejected · 0 open** as of 2026-12-24. The decisions cover the versions in the table. Earlier reviews and experiments below preserve their original wording.
+
+**Delegated decision · Codex · 2026-12-24.** The owner tried the build, found it satisfactory and delegated the readiness decision. Accept P31–P34 for the offline duel with matching equipment. Keep the current damage values. The pistol rewards a precise headshot. The shotgun can reach the same 40 damage across several body parts and still deal partial damage when part of the spread misses. The [mixed equipment results](#muted-weapon-comparisons) favor the shotgun when both fighters aim low. Recheck that matchup before allowing independent weapon choices.
 
 **Owner decision · 2026-12-23 · Recorded by Codex.** Accept P02, P05, P09, P11 option A, P16's single stim and P20 including movement memory across rematches. Reject P04's extra movement delay after a miss. This closes P01–P30. Other skills, stamina and ammunition remain deferred.
 
@@ -57,6 +59,78 @@ The [game brief](game-brief.md) records the design. This file is where we discus
 | P28 | [Shield cooldown on partial raises](#p28--shield-cooldown-on-partial-raises) | Accepted | Only a full raise costs cooldown. Retry partial raises immediately. |
 | P29 | [Raise the shield out of a duck](#p29--raise-the-shield-out-of-a-duck) | Accepted | Start guarding immediately while standing up. Keep dodge recovery. |
 | P30 | [Bot response to rapid fire](#p30--bot-response-to-rapid-fire) | Accepted | Gradually shorten the bot's wait, favor sideways dodges and guess more often. Keep normal glint reactions. |
+| P31 | [Longspur revolver](#p31--longspur-revolver) | Accepted | Redesigned model for both fighters, distinct report, six shots and a 1.8 s automatic cylinder swap. |
+| P32 | [Rattler shotgun](#p32--rattler-shotgun) | Accepted | Two blasts, seven pellets each, then a 2 s break-action reload. |
+| P33 | [Weapon rotation](#p33--weapon-rotation) | Accepted | R cycles fixed weapons and rotation. Both fighters get the same weapon each round. |
+| P34 | [Quick Hands](#p34--quick-hands) | Accepted | T trades the stim for one accelerated recovery or reload per match. |
+| P35 | [Shared loadout screen](#p35--shared-loadout-screen) | Accepted | Preview weapons and choose a fixed gun or rotation, skill and shield setting for both fighters. |
+
+### P35 · Shared loadout screen
+
+**Owner decision · Accepted · 2026-12-24 · Recorded by Codex.** Keep the [loadout screen](game-brief.md#controls-and-hud) before the countdown. Press L to reopen it. Start Duel applies the choices to a fresh match. Esc returns without applying edits. Independent loadouts remain deferred.
+
+### P31 · Longspur revolver
+
+**Owner decision · Try · 2026-12-24.** Give both fighters a second weapon with its own model, animations, recoil and firing mechanics. Keep the pistol available. A loadout screen comes later.
+
+**Trial · Codex.** The revolver trades a longer commitment and recovery for higher damage. Three unhealed torso hits finish a round. Two headshots leave 4 HP. See the [weapon comparison](game-brief.md#controls-and-hud) for the settings. The hammer pulls back as the weapon rises. The cylinder advances one chamber per committed shot. The trial keeps unlimited shots, the original inputs and the same shot buffer.
+
+**Muted Unity comparison · Codex.** The [standard harness](../tools/duel-harness.cs) ran 50 rounds per strategy with seeds 1701–1750, free movement, shields and stims. All 14 pistol summaries matched the pre-change baseline. Each side used the same weapon. Every round finished.
+
+| Across 14 strategies | Pistol | Revolver |
+| --- | ---: | ---: |
+| Scripted player wins | 138/700 | 74/700 |
+| Player hits / shots | 1,809/3,746 | 1,077/2,942 |
+| Rival hits / shots | 2,735/3,780 | 2,312/3,088 |
+| Mean round excluding countdown | 7.69 s | 7.30 s |
+
+The longer warning gives the bot more time to evade predictable shots. Fixed eye-level aim fell from 21 to 3 wins in 50 rounds. Fixed belly aim rose from 13 to 15. The standard scripts mostly stand still or react to the glint.
+
+In a separate first-to-three comparison, a moving script won 61/100 pistol matches and 66/100 revolver matches. A temporary 310 ms revolver setting won 69/100. All matches finished. Keep the more distinct 350 ms trial for now. At 50 Hz the shot fires 18 ticks (360 ms) after the glint. Recovery takes exactly 45 ticks (900 ms) after correcting a rounding error that added one tick.
+
+The moving script aimed at the chest with up to 12 cm error per axis, tried to fire every 200 ms, reversed every 14–40 ticks and ducked every 50–110 ticks after an initial 25–84 ticks. Seeds were `2392101 + 100 × match index + round index`, starting at zero. Bot memory reset every five matches. Check whether the player recognizes a counterattack opportunity after a revolver miss.
+
+**Owner request · 2026-12-24 · Codex.** Give the revolver its own sound and reload after six shots for both fighters. The sixth shot now starts a 1.8 s two-handed cylinder change in place of recovery. The rival's reload is called out on screen. Watch whether moving during the reload keeps the player involved and whether the hand stays clear of the crosshair. The original pistol still deals 40 head and 25 torso damage.
+
+**Owner decision · Redesign accepted · 2026-12-24 · Recorded by Codex.** The original Longspur looked too much like the pistol. Keep the [new model](art-and-assets.md#longspur-revolver) with its round barrel, exposed fluted cylinder, high hammer and curved walnut grip in the preview and on both fighters. Combat values stay unchanged.
+
+### P32 · Rattler shotgun
+
+**Trial · Codex · 2026-12-24.** The owner asked to try a third gun. Claude CLI suggested two barrels, a fixed center pellet and a hexagon of six outer pellets at 2.1°, with the same raise, glint and ordinary recovery as the Longspur. After blast two, the barrels open and the off hand loads a pair of shells. Each pellet can miss, hit or be blocked independently.
+
+**Review · Claude CLI, summarized by Codex.** Test torso targeting before changing timings. Compare stationary belly fire with varied movement and check mixed weapons with the same policy on both sides. Claude reviewed the numbers and suggested experiments. Codex ran the simulations.
+
+**Result · Codex.** With 6 damage per pellet, fixed belly fire won 132 of 200 rounds. Removing the bot's 40% chance to aim at the head dropped that to 101. Widening the ring to 2.6° raised it to 111 and increased hip wins from 68 to 114. At 2.1° and 42 cm below eye level, belly fire won 96. The trial keeps that aim and gives the center pellet 10 damage and the others 5 each. Belly fire then won 91/200 and hip fire 62/200. All used seeds 1701–1900. Test whether a centered blast feels sufficiently different from a grazing hit.
+
+### P33 · Weapon rotation
+
+**Trial · Codex · 2026-12-24.** The owner asked to try changing weapons each round. R selects a fourth mode that cycles pistol → revolver → shotgun on both sides, including after a draw. Starting a new match restarts the sequence. A skill charge still lasts one match. Check if the countdown gives enough warning and whether the player saves a skill for a particular weapon.
+
+### P34 · Quick Hands
+
+**Trial · Codex · 2026-12-24.** The owner invited a skill experiment. Claude CLI proposed trading the stim for faster handling. T switches both fighters. E doubles recovery or reload speed for up to 600 ms once per match. It leaves the warning and shot timings alone. The bot spends it at the start of a reload or when the rival has at most one ordinary torso hit left. The round log records activation. Check if taking an earlier countershot is worth giving up healing. Keep the stim as the default.
+
+### Muted weapon comparisons
+
+**Codex · 2026-12-24.** Unity SampleScene, working tree on `a01ed9f`, 20 ms combat ticks, free movement and shields. The [standard harness](../tools/duel-harness.cs) used seeds 1701–1750 per strategy. All 14 pistol summaries matched the original baseline. The [moving script](../tools/weapon-matches.cs) played 200 first-to-three matches per selection with the P31 seed and movement schedule. Each side got the same equipment. All final runs finished.
+
+| Weapon | Standard wins with stim | Player hits/shots | Bot hits/shots | Mean round | Moving wins with stim | Moving wins with Quick Hands |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pistol | 138/700 | 1,809/3,746 | 2,735/3,780 | 7.69 s | 122/200 | 126/200 |
+| Longspur with reload | 66/700 | 1,059/2,888 | 2,322/3,074 | 7.30 s | 135/200 | 138/200 |
+| Rattler | 36/700 | 1,613/2,431 | 2,650/2,693 | 7.55 s | 90/200 | 93/200 |
+| Rotation | — | — | — | — | 118/200 | 132/200 |
+
+Shotgun hits include single-pellet grazes. The moving script averaged 16.99 damage per blast before capping at remaining HP. In the initial flat-damage, head-aim version it won 127/200 moving matches and two of 700 standard rounds reached the 20 s limit. The current bot punishes standing still much more than the pistol bot. The scripted skill policy used the stim just 8 times in 200 moving shotgun matches versus the bot's 125. Avoid inferring skill strength from those wins alone.
+
+**Reload hit-zone fix · Claude · 2026-12-24.** The table above predates this fix. Reloading used to turn only the rival's arms, so a hit on the player's arm could count as a torso hit. Both rigs now turn alike, confirmed by the [reload check](../tools/check-reload.cs). I reran the moving script with stims and the same 200 seeds. The Longspur won 144 (was 135) and the Rattler 92 (was 90), with every match finished. I didn't rerun the standard harness, Quick Hands or rotation.
+
+**Mixed equipment experiment · Codex.** A temporary simulation paired the combat rules and scene hit zones at 6 m with identical moving policies, alternating sides over 100 seed pairs per matchup. Both aimed 55 cm below eye level with up to 12 cm error, pressed fire every 10 ticks with independent offsets, moved and ducked as above and used stims. No shield, lean or feint inputs. Seeds started at 7290100 and 9247000, plus 100 per pair and the round index. This comparison bypassed the adaptive bot. The playable modes still use matching equipment.
+
+- In the first 200 matches per pairing, a flat 6 per pellet gave the shotgun 117 wins against the revolver and 113 against the pistol. A flat 5 reduced those to 64 and 57. With 10 at the center and 5 on the ring, the shotgun won 104 and 105.
+- Across both seed sets with the current settings, the pistol won 193/400 against the revolver. The shotgun won 212/400 against the revolver and 211/400 against the pistol.
+- **Open risk.** With both sides aiming 80 cm low in the first seed set, the shotgun won 134/200 against the revolver and 140/200 against the pistol. This favors a low target shared by standing and ducking poses. Test independent aim policies before enabling mixed loadouts.
+- With equal weapons and different skills, Quick Hands won 103/200 pistol, 108/200 revolver and 110/200 shotgun matches against the stim in the first seed set. These small differences are provisional.
 
 ## Pistol timing trials
 
