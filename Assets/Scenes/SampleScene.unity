@@ -20,9 +20,9 @@ RenderSettings:
   m_FogDensity: 0.022
   m_LinearFogStart: 6
   m_LinearFogEnd: 32
-  m_AmbientSkyColor: {r: 0.6, g: 0.72, b: 0.89, a: 1}
-  m_AmbientEquatorColor: {r: 0.6, g: 0.55, b: 0.52, a: 1}
-  m_AmbientGroundColor: {r: 0.51, g: 0.38, b: 0.31, a: 1}
+  m_AmbientSkyColor: {r: 0.66, g: 0.755, b: 0.92, a: 1}
+  m_AmbientEquatorColor: {r: 0.66, g: 0.6, b: 0.55, a: 1}
+  m_AmbientGroundColor: {r: 0.6, g: 0.475, b: 0.392, a: 1}
   m_AmbientIntensity: 1
   m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
@@ -1213,8 +1213,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 2
-  m_Color: {r: 0.5882353, g: 0.84313726, b: 1, a: 1}
-  m_Intensity: 0.5
+  m_Color: {r: 0.66, g: 0.84, b: 1, a: 1}
+  m_Intensity: 1.1
   m_Range: 3
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -2321,8 +2321,8 @@ Light:
   m_Enabled: 0
   serializedVersion: 13
   m_Type: 2
-  m_Color: {r: 1, g: 0.44705883, b: 0.17254902, a: 1}
-  m_Intensity: 2.4
+  m_Color: {r: 1, g: 0.56, b: 0.29, a: 1}
+  m_Intensity: 1.35
   m_Range: 2.2
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -3907,8 +3907,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
-  m_Color: {r: 1, g: 0.842, b: 0.66, a: 1}
-  m_Intensity: 3.35
+  m_Color: {r: 1, g: 0.807, b: 0.595, a: 1}
+  m_Intensity: 4.45
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -3917,9 +3917,9 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.86
-    m_Bias: 0.05
-    m_NormalBias: 0.4
+    m_Strength: 0.835
+    m_Bias: 0.035
+    m_NormalBias: 0.19
     m_NearPlane: 0.2
     m_CullingMatrixOverride:
       e00: 1
@@ -3970,7 +3970,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 410087039}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.2536127, y: 0.5124318, z: -0.1615691, w: 0.80435675}
+  m_LocalRotation: {x: 0.07737167, y: 0.9207632, z: -0.23812555, w: 0.29917407}
   m_LocalPosition: {x: 0, y: 3, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -4135,8 +4135,8 @@ Transform:
   m_GameObject: {fileID: 411419503}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.49, z: 0}
-  m_LocalScale: {x: 0.7, y: 1, z: 1}
+  m_LocalPosition: {x: 0, y: -0.52, z: -0.5}
+  m_LocalScale: {x: 0.63, y: 1.14, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 636227754}
@@ -6956,7 +6956,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Halfstep.Duel
   player: {fileID: 2452683715218966901}
   bot: {fileID: 1215292509}
+  sablePrefab: {fileID: 4837426188924699293, guid: 45a6659a5d27cec488c5b1d8025a06ae, type: 3}
   loadoutPrefab: {fileID: 7215598078478278754, guid: b1958150c3e1414448b2438ed72fb6e9, type: 3}
+  stationPrefab: {fileID: 621344445340332233, guid: 59cc39669108a4c4eb4fb6d3174d0d4c, type: 3}
   view: {fileID: 330585545}
   lamps:
   - {fileID: 1495408093}
@@ -6965,7 +6967,6 @@ MonoBehaviour:
   lit: {fileID: 2100000, guid: 7a054a0f594fc714e8fd19894aae5523, type: 2}
   dark: {fileID: 2100000, guid: b799655cbb04dd045a56b77637db0565, type: 2}
   spacing: 6
-  duckDistance: 0.52
   sensitivity: 0.055
   holdPistol: 1
   tracerTime: 0.12
@@ -6993,11 +6994,28 @@ MonoBehaviour:
     dodgeRecovery: 0.32
     footwork: 0
     strafeTime: 0.26
+    footSettleTime: 0.1
     strafeLean: 0.32
     shields: 1
     guardTime: 0.15
     guardCooldown: 2
+    revolverCommitTime: 0.35
+    revolverRecoveryTime: 0.9
+    revolverReloadTime: 1.8
+    revolverHead: 48
+    revolverTorso: 34
+    revolverGunArm: 17
+    revolverGuardArm: 15
+    revolverLeg: 20
+    shotgunCommitTime: 0.35
+    shotgunRecoveryTime: 0.9
+    shotgunReloadTime: 2
+    spreadDegrees: 2.1
+    centerDamage: 10
+    pelletDamage: 5
+    quickHandsTime: 0.6
   leanDistance: 0.47
+  duckDistance: 0.52
   thinkTime: {x: 0.45, y: 1.15}
   followUpTime: {x: 0.15, y: 0.5}
   torsoGuardChance: 0.33333334
@@ -7005,6 +7023,9 @@ MonoBehaviour:
   feintAfter: 2
   lowAimChance: 0.5
   lowAimDrop: 0.55
+  headAimChance: 0.4
+  chestAimDrop: 0.36
+  shotgunAimDrop: 0.42
   strafeDuration: {x: 0.5, y: 1}
   leanChance: 0.6
   reaction: {x: 0.2, y: 0.3}
@@ -7013,6 +7034,14 @@ MonoBehaviour:
   duckChance: 0.68
   readAfter: 2
   moveReadAfter: 2
+  rapidFireIntervals: {x: 1.22, y: 1.64}
+  rapidFollowUpTime: {x: 0, y: 0.1}
+  rapidDuckChance: 0.24
+  rapidGuessChance: 0.72
+  rapidGuessTime: 0.24
+  openingDraw: {x: 0.18, y: 0.42}
+  pressureDraw: {x: 0.025, y: 0.18}
+  crossingStride: 0.82
 --- !u!114 &791618727
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7036,6 +7065,7 @@ MonoBehaviour:
   botHealth: {fileID: 437411666}
   reticle: {fileID: 2066429290}
   shade: {fileID: 1891794836}
+  displayFont: {fileID: 12800000, guid: e45353cb51b547b439c14109d3e08002, type: 3}
   shotMarker: 1
 --- !u!114 &791618728
 MonoBehaviour:
@@ -7924,8 +7954,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 2
-  m_Color: {r: 0.7176471, g: 0.8980392, b: 1, a: 1}
-  m_Intensity: 0.9
+  m_Color: {r: 0.805, g: 0.9, b: 1, a: 1}
+  m_Intensity: 2.2
   m_Range: 2.6
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -8109,7 +8139,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 851987922}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -8336,8 +8366,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 2
-  m_Color: {r: 0.49411765, g: 0.8117647, b: 1, a: 1}
-  m_Intensity: 2.6
+  m_Color: {r: 0.78, g: 0.87, b: 1, a: 1}
+  m_Intensity: 1.6
   m_Range: 3.75
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -9066,8 +9096,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 2
-  m_Color: {r: 1, g: 0.5764706, b: 0.2627451, a: 1}
-  m_Intensity: 1.1
+  m_Color: {r: 1, g: 0.735, b: 0.48, a: 1}
+  m_Intensity: 2.65
   m_Range: 4.2
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -15847,8 +15877,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1784749716}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0.0064576734, z: 0, w: 0.99997914}
-  m_LocalPosition: {x: 0, y: -10.3, z: 0}
+  m_LocalRotation: {x: 0, y: 0.036643706, z: 0, w: 0.9993284}
+  m_LocalPosition: {x: 0, y: -10.65, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

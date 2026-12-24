@@ -7,7 +7,7 @@ namespace Halfstep;
 public sealed class LoadoutScreen : MonoBehaviour
 {
     [SerializeField] Texture2D[] previews;
-    [SerializeField] Button[] weapons, skills;
+    [SerializeField] Button[] weapons, skills, rivals;
     [SerializeField] Button shield, start, back;
     [SerializeField] RawImage preview;
     [SerializeField] UnityEngine.UI.Image shieldSwitch;
@@ -16,6 +16,7 @@ public sealed class LoadoutScreen : MonoBehaviour
     [SerializeField] Color active, idle;
 
     internal Tuning Choice { get; private set; }
+    internal bool Sable { get; private set; }
     internal bool Confirmed { get; private set; }
     internal bool Cancelled { get; private set; }
 
@@ -33,14 +34,17 @@ public sealed class LoadoutScreen : MonoBehaviour
         }
         skills[0].onClick.AddListener(() => SelectSkill(false));
         skills[1].onClick.AddListener(() => SelectSkill(true));
+        rivals[0].onClick.AddListener(() => SelectRival(false));
+        rivals[1].onClick.AddListener(() => SelectRival(true));
         shield.onClick.AddListener(() => Shortcuts(false, false, true));
         start.onClick.AddListener(() => Confirmed = true);
         back.onClick.AddListener(() => Cancelled = true);
     }
 
-    internal void Open(Tuning tuning, bool canReturn)
+    internal void Open(Tuning tuning, bool canReturn, bool sable)
     {
         Choice = tuning.Preview();
+        Sable = sable;
         Confirmed = Cancelled = false;
         back.gameObject.SetActive(canReturn);
         gameObject.SetActive(true);
@@ -51,6 +55,12 @@ public sealed class LoadoutScreen : MonoBehaviour
     void SelectSkill(bool quick)
     {
         Choice.QuickHands = quick;
+        Refresh();
+    }
+
+    void SelectRival(bool sable)
+    {
+        Sable = sable;
         Refresh();
     }
 
@@ -71,6 +81,8 @@ public sealed class LoadoutScreen : MonoBehaviour
         for (int i = 0; i < weapons.Length; i++) Mark(weapons[i], i, i == selected);
         Mark(skills[0], weapons.Length, !t.QuickHands);
         Mark(skills[1], weapons.Length + 1, t.QuickHands);
+        Mark(rivals[0], weapons.Length + skills.Length, !Sable);
+        Mark(rivals[1], weapons.Length + skills.Length + 1, Sable);
         guard.text = t.shields ? "ON" : "OFF";
         guard.color = shieldSwitch.color = t.shields ? category.color : skillHelp.color;
         shieldSwitch.rectTransform.anchoredPosition = new Vector2(t.shields ? 13 : -13, 0);

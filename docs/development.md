@@ -29,6 +29,8 @@ Start-Process Builds/Windows/Halfstep.exe
 
 The player is in `Builds/Windows`. Keep the whole folder together when moving the build. A build can rewrite some files under `Assets/Settings` and `ProjectSettings` when Unity upgrades their format. Review those changes before committing them.
 
+Keep **Strip Unused Post Processing Variants and Resources** off in the URP global settings. The CLI builds with a null graphics device. In this Editor version that makes the build discard the Gaussian depth-of-field shader used by the portrait camera. Check that the wind pumps soften behind the rival in the Windows introduction and that the view is sharp when the countdown ends.
+
 ## What runs where
 
 The [Unity CLI](https://docs.unity.com/en-us/unity-cli/reference/editor-project-commands) manages Editor installations and can ask the Editor to import, test and build in the background. The project still needs a licensed Unity Editor on the machine doing that work. Match the exact beta in `ProjectSettings/ProjectVersion.txt` and check compatibility before changing versions. Use `unity open .` at the project root for visual work.
@@ -76,7 +78,7 @@ For third-party assets, record the source URL, author, version, license and any 
 
 ## First playable duel
 
-Open [SampleScene](../Assets/Scenes/SampleScene.unity) and press Play. The [loadout prefab](../Assets/Loadout/Loadout.prefab) previews a copy of the scene's tuning. Pick a shared weapon, skill and shield setting. Click **Start Duel** to apply the choices and begin the countdown. Press **L** (`Player/Loadout`) to reopen the screen. Esc discards edits. Check that the clock, score and ammo stay unchanged while previewing, and that changing equipment from the result screen resets the score and equips both fighters.
+Open [SampleScene](../Assets/Scenes/SampleScene.unity) and press Play. The [loadout prefab](../Assets/Loadout/Loadout.prefab) previews a copy of the scene's tuning. Pick Rust Jack or Sable and a shared weapon, skill and shield setting. Click **Start Duel** to apply the choices and begin the countdown. Press **L** (`Player/Loadout`) to reopen the screen. Esc discards edits. Check that the clock, score, rival and ammo stay unchanged while previewing, and that applying the choices from the result screen resets the score and equips both fighters.
 
 Aim with the mouse, click to fire, hold A/D to move sideways or tap S to duck. In free movement, hold Z/X or mouse back/forward to lean independently. F cycles through free movement, three fixed positions and returning leans. G toggles shields for both fighters. Shields start on. Hold the right mouse button to guard. Each in-match toggle resets the score and bot memory. Mode choices carry into rematches for this Play session. Escape pauses the duel. Click to resume or advance past a result. The **Halfstep** scene object holds the combat and bot settings.
 
@@ -137,6 +139,10 @@ Add a test for every combat rule you change. Run each case for both fighters, st
 | Hit during injection | Apply damage normally. A lethal hit ends the round. The charge stays spent through wins, losses and draws until a new match. |
 
 The [combat tests](../Assets/Tests/DuelChecks.cs) use the Unity Test Framework. Run `unity test . --mode EditMode` with the project closed or `unity command test run --mode editor --wait` against the running Editor outside Play mode.
+
+Mute the Game view before entering Play mode. From the opening loadout, run `unity command script eval --file tools/check-showcase.cs` to check the opening, click to skip, aim, countdown, rival victory camera and immediate restart. The script resets the match and returns to the loadout. Restore the previous mute setting after leaving Play mode.
+
+Run [check-rivals.cs](../tools/check-rivals.cs), [check-impacts.cs](../tools/check-impacts.cs) and [check-arms.cs](../tools/check-arms.cs) the same way. These cover swapping opponents, 50 opening shots per gun and selection, impact cleanup, grip poses and the first-person rig. Also check the recap in a long round. A/D flips pages and a click starts the next round even during the victory pose.
 
 For the [bot aim regression check](../tools/check-bot-aim.cs), open SampleScene and enter Play mode with default free movement. Run `unity command script eval --file tools/check-bot-aim.cs` from the project root. The same duck should produce the same shot direction and hit with or without frames drawn between combat ticks. The P22 check also compares one tick of movement with two ticks in either direction and a duck. Only the longer moves and the duck should trigger the occasional lower aim on the following shot.
 

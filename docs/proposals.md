@@ -69,6 +69,10 @@ The [game brief](game-brief.md) records the design. This file is where we discus
 
 **Owner decision · Accepted · 2026-12-24 · Recorded by Codex.** Keep the [loadout screen](game-brief.md#controls-and-hud) before the countdown. Press L to reopen it. Start Duel applies the choices to a fresh match. Esc returns without applying edits. Independent loadouts remain deferred.
 
+**Showcase verification · 2026-12-24.** The rival selector keeps the same equipment on both sides. On the working tree at `32e9198` plus the showcase changes, Sable's first strafe continued past aim lock. Moving her stride between shots kept P11 intact. Against an idle target in [50 seeded openings per gun](../tools/check-rivals.cs), pistol and revolver hits rose from 33 to 50. The shotgun hit all 50 in both runs. Rust Jack hit all 50 with each gun.
+
+The [muted harness](../tools/duel-harness.cs) used pistols, free movement, shields and stims, 20 ms ticks, and seeds 1701–1750 per strategy with one memory reset per 50 rounds. Unfinished rounds fell from 3/700 to 0/700. The largest change was the stationary chest-line script. Its wins fell from 32/50 to 3/50, hits from 217/331 to 145/287, hits taken rose from 178/280 to 194/267 and mean time fell from 7.11 to 6.45 seconds. Re-aiming after right, duck and left won 12/50 against Sable and 17/50 against Jack. These scripts omit player feints, shields and independent leans. They measure repeatability and weaknesses, not human difficulty.
+
 ### P31 · Longspur revolver
 
 **Owner decision · Try · 2026-12-24.** Give both fighters a second weapon with its own model, animations, recoil and firing mechanics. Keep the pistol available. A loadout screen comes later.

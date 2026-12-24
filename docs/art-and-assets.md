@@ -4,11 +4,15 @@
 
 ## Freight lift
 
+The [Redrock Station prefab](../Assets/Canyon/Station.prefab) adds turning wind pumps, hoist lights, windblown pennants, drifting dust and a separate portrait camera. The [portrait profile](../Assets/Canyon/Portrait.asset) softens the background from 2.28 to 4.5 meters during introductions and rival victories. Keep the camera and title together under **Face-off**. The combat camera stays on the player's eye.
+
+The [station source](../Art/Redrock.blend) contains the fixed steelwork and a rotor reused on both towers. Export both meshes with their origins intact. The prefab sets each rotor's position and scale. The [red pennant](../Assets/Canyon/Pennant.png) is original Halfstep artwork. Its transparent edge defines the worn hem. The poles and wind pumps reuse the lift materials credited below.
+
 The [daylight arena](duelist.png) is playable in [SampleScene](../Assets/Scenes/SampleScene.unity). The horizon sits below the rival's head so the mask reads against open sky.
 
-In Unity, **Freight lift → Canyon** contains the curved **Horizon**, the nearer **Badlands** cliffs and the **Headframe** towers, cables and rails. Tune the sun on **Directional Light** and the character and pistol lights under **Freight lift → Lift lighting**. The three **Signal** renderers still drive the countdown. The old shutter, side walls and work lights are disabled.
+In Unity, **Freight lift → Canyon** contains the curved **Horizon**, the nearer **Badlands** cliffs and the **Headframe** towers, cables and rails. The [headframe source](../Art/Headframe.blend) exports to [Headframe.fbx](../Assets/Canyon/Headframe.fbx). Keep the material order and bind Rivet to Brass. The new frame carries the original three amber **Signal** lights. The old gantry, shutter, side walls and work lights are disabled.
 
-At the six-meter duel distance, the raised pistol can obscure part of the shield. Check that the amber shield edge stays visible when testing larger weapons.
+The low **Directional Light** casts diagonal shadows across the lift. The lights under **Freight lift → Lift lighting** fill in the character and gun. Tune ACES, bloom and color in the [scene profile](../Assets/Settings/SampleSceneProfile.asset). Keep dust low over the deck so it clears the rival's visor and muzzle. The shot glint projects along the sightline to the muzzle, in front of the player's gun. Check it with each weapon raised and the two fighters at opposite ends of their movement range.
 
 ### Playable assets
 
@@ -20,7 +24,9 @@ In a short muted Editor check at 1355×538, the original scene averaged 118 FPS 
 
 ## Hit reactions
 
-The rival's mask snaps back, the jacket twists, each arm recoils independently and the struck knee buckles. First-person hits move the hands while the camera stays steady. Headshots and shield blocks throw sparks. The final hit drops the player's hands or brings the rival to the floor. The result appears immediately and the round log follows the fall. Click at any time to continue.
+The rival's mask snaps back, the jacket twists, each arm recoils independently and the struck knee buckles. First-person hits move the hands while the camera stays steady. [DuelEffects](../Assets/DuelEffects.cs) pools muzzle lights, smoke, directional sparks and cyan shield ripples. Each gun has its own recoil and return. The slide moves ahead of the wrist as the gun settles.
+
+The final hit drops the player's hands or brings the rival to the floor. A surviving rival gets a close-up after the fall. A winning player keeps the first-person view for a weapon flourish. The result appears immediately and the round log follows the fall. Click at any time to continue.
 
 Tune **Flinch Time** and **Fall Time** on the duelist prefab. Run [check-reactions.cs](../tools/check-reactions.cs) in muted Play mode to check recovery, aim and hit zones. At normal speed, watch whether a flinch can be mistaken for a dodge or an interrupted shot.
 
@@ -55,6 +61,14 @@ These [Poly Haven assets are CC0](https://polyhaven.com/license) and require no 
 
 ### Fighter assets
 
+[Sable](../Assets/Fighter/Sable.prefab) inherits the duelist rig and changes only the Optics, Jacket, GunArm and GuardArm shells. The brim adds no hit zone. Run [sable.py](../Art/sable.py) in Blender from the repository root to bake and export [Sable.blend](../Art/Sable.blend) to [Assets/Fighter](../Assets/Fighter). Keep the 4096² color atlas, 2048² normal map and Cloth, Leather, Glass, Steel and Light materials together.
+
+Rust Jack's [Deadeye mask](../Art/Deadeye.blend) replaces the original Optics shell mesh in the duelist prefab. Export the single mesh in joint-local coordinates using the settings below. Keep the six existing material slots in order (Blackened, Porcelain, Nickel, Bronze, Lens, Spark) and reuse the gunslinger texture atlas. The lens and core use direct emission.
+
+The [Duster source](../Art/Duster.blend) owns the jacket, rolled collar, scarf, sleeves and ivory shoulder plate. The [Duster FBX](../Assets/Fighter/Duster.fbx) supplies `Jacket`, `GunArm` and `GuardArm` to the corresponding shell objects. Keep the original joint pivots. Bake the three posed meshes together to capture contact shadows, then clear transforms on an export copy. Keep the 4096² color map and 2048² tangent normal map together. The Duster materials share these maps. Welt and Oxblood use Hide, and Bronze uses Nickel.
+
+The gloves and jacket use [Brown Leather](https://polyhaven.com/a/brown_leather) for fine grain. The kerchief and trousers use [Book Pattern](https://polyhaven.com/a/book_pattern) for cotton weave. Both are Rob Tuytel's 1K OpenGL normal maps from Poly Haven, downloaded 2026-12-24, [CC0 1.0](https://polyhaven.com/license), no attribution required. The files are `Leather Grain.jpg` and `Cotton Weave.jpg` in [Assets/Fighter](../Assets/Fighter). Import as repeating normal maps and use the URP Lit detail normal slot.
+
 Edit the [Blender source](../Art/Gunslinger.blend) for the rival, including the sidearm. The file contains the posed meshes, procedural materials, lights and a portrait camera. Unity uses [Gunslinger.fbx](../Assets/Fighter/Gunslinger.fbx) and two Cycles bakes in [Assets/Fighter](../Assets/Fighter), a 4096² color atlas and a 2048² tangent-space normal map. The close-up uses a separate inspection angle. The gameplay capture shows the rival at six meters.
 
 For re-export, work on a copy. Leave out the linked copies `Right Boot` and `Right Shin`. Clear location, rotation and scale on the 12 unique mesh objects to restore joint-local coordinates. Keep mesh and material names intact. Export those objects as FBX with -Z forward, Y up, Apply Transform and FBX Units Scale. Unity places each part on its existing joint. Keep the source, FBX and TGA files in Git LFS.
@@ -63,7 +77,9 @@ The mechanical fingers are part of `Vambrace`. Its base mesh is a fist. Keep `Re
 
 ### Pistol and equipment
 
-The [Blender source](../Art/Sidewinder.blend) contains the first-person frame, glove and forearm as one mesh, a separate slide, and the shield, injector and dose. The two fighters share the shield and injector models. In pistol matches the rival carries the sidearm from the gunslinger file.
+The [Sidewinder source](../Art/Sidewinder.blend) contains the original combined frame and glove, a separate slide, and the shield, injector and dose. The two fighters share the shield and injector models. The green [serum](../Assets/Sidewinder/Serum.mat) distinguishes healing from the amber firing cue. In pistol matches the rival carries the sidearm from the gunslinger file.
+
+All three first-person guns share [RightGlove](../Art/RightGlove.blend). Run [right_glove.py](../Art/right_glove.py) with Blender from the repository root to bake the two 2048² maps and export [RightGlove.fbx](../Assets/Sidewinder/RightGlove.fbx). The script uses the original Longspur gauntlet to separate the old glove from the pistol frame. Keep `BareFrame` and its glove child under the pistol's `Frame` toggle. The revolver and shotgun each use the same glove mesh on `Gauntlet`. Check [weapon switches and wrist motion](../tools/check-arms.cs) and [reloads](../tools/check-reload.cs) in muted Play mode.
 
 For [Unity export](../Assets/Sidewinder), clear object transforms in a copy and keep the five mesh names. Export with the same FBX settings as the rival. The meshes share a 4096² color map and 2048² normal map. The `Signal` slot uses the same lit material as the countdown. Tune slide travel and guard clearance on the duelist prefab.
 
@@ -71,7 +87,7 @@ The forearm shield uses [FoldingGuard.fbx](../Assets/Sidewinder/FoldingGuard.fbx
 
 The first-person [left glove](../Art/LeftGlove.blend) closes as the wrist turns. The base mesh is a fist. Keep the shape keys in order, `Relaxed` then `HalfCurl`. The latter lets the fingertips arc around the palm when raising or lowering the shield. The cuff shares the pistol arm's textures.
 
-To re-export, bake the color and normal maps for `Left leather` at 1024² with both weights at zero. In a copy, replace its material slots with `Left Glove`, join `Left cuff` into it and export the combined mesh as `LeftGlove` with the pistol's FBX settings. Leave Apply Modifiers off to preserve the shape keys.
+To re-export, bake the color and normal maps for `Left leather` at 1024² with both weights at zero. In a copy, replace its material slots with `Left Glove`, join `Left cuff` and `Saddle and knuckle guards` into it and export the combined mesh as `LeftGlove` with the pistol's FBX settings. Leave Apply Modifiers off to preserve the shape keys.
 
 The glove and folded panels share the left wrist. Rotate the glove child to adjust the grip independently of the shield. Adjust `foldedView` and `foldedScale` for the resting view. The shield returns to full size when raised. Check both views with [check-guard.cs](../tools/check-guard.cs).
 

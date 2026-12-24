@@ -27,6 +27,10 @@ Three amber lights go out. Across the platform, a duelist in a battered leather 
 
 Both fighters share one loadout. The screen opens with pistols, stims and shields selected. Click the options or use **R**, **T** and **G** to preview changes. Rotation starts with pistols. **Start Duel** starts a fresh match. Wait for the three amber lights to go out.
 
+Pick **Rust Jack** for an opponent who reads your habits and counters, or **Sable** for a quicker draw. In free movement Sable crosses the deck before her opening shot and moves again between shots. Her hat brim is cosmetic. Both opponents use the same body zones, weapon timings, equipment rules and damage. Changing rivals clears movement memory.
+
+The chosen rival's portrait plays during the existing countdown. Left click to skip the portrait and return to first person. The lights still determine when you can fire. Later rounds and instant rematches go straight to first person. After the last hit, the winner salutes or lowers their weapon. Click through the animation at any time.
+
 Press **L** to reopen the screen, including after a match. **Esc** or **Back to Match** discards your edits. Starting with the same loadout preserves the bot's movement memory. Changing equipment clears it. Outside the menu, **R**, **T**, **F** and **G** still switch immediately and reset the match and memory.
 
 | Control | Action |

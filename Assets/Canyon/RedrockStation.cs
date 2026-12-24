@@ -1,0 +1,107 @@
+using UnityEngine;
+
+namespace Halfstep;
+
+public sealed class RedrockStation : MonoBehaviour
+{
+    internal const float Reveal = 1.15f;
+    [SerializeField] Camera portrait;
+    [SerializeField] CanvasGroup title;
+    [SerializeField] TMPro.TMP_Text rivalName;
+    [SerializeField] Transform[] rotors;
+    [SerializeField] MeshFilter[] pennants;
+    [SerializeField] ParticleSystem dust;
+
+    // One cloth strip per hoist, with its top edge fixed to the cleats.
+    const int Rows = 24;
+    readonly Vector3[] cloth = new Vector3[(Rows + 1) * 2];
+    float clock;
+
+    void Awake()
+    {
+        var uv = new Vector2[cloth.Length];
+        var triangles = new int[Rows * 6];
+        for (int i = 0; i <= Rows; i++)
+        {
+            int v = 2 * i;
+            uv[v] = new(0, 1 - (float)i / Rows);
+            uv[v + 1] = new(1, uv[v].y);
+            if (i == Rows) break;
+            int k = i * 6;
+            triangles[k] = v;
+            triangles[k + 1] = triangles[k + 3] = v + 1;
+            triangles[k + 2] = triangles[k + 5] = v + 2;
+            triangles[k + 4] = v + 3;
+        }
+        foreach (var flag in pennants)
+        {
+            var mesh = new Mesh { name = "Station pennant", vertices = cloth, uv = uv, triangles = triangles };
+            mesh.MarkDynamic();
+            flag.sharedMesh = mesh;
+        }
+    }
+
+    void OnDestroy()
+    {
+        foreach (var flag in pennants)
+            if (flag) Destroy(flag.sharedMesh);
+    }
+
+    void Wave(MeshFilter flag)
+    {
+        for (int i = 0; i <= Rows; i++)
+        {
+            float t = (float)i / Rows;
+            float a = clock * 3.2f - 8 * t + flag.transform.position.x;
+            float x = t * t * (.11f + .07f * Mathf.Sin(a * .54f));
+            float z = t * (.09f * Mathf.Sin(a) - .18f);
+            float y = -1.26f * t + t * t * (.08f + .048f * Mathf.Cos(a));
+            cloth[i * 2] = new(x - .36f, y, z);
+            cloth[i * 2 + 1] = new(x + .36f, y - .035f * t, z + .08f * t * Mathf.Cos(a));
+        }
+        flag.sharedMesh.vertices = cloth;
+        flag.sharedMesh.RecalculateBounds();
+        flag.sharedMesh.RecalculateNormals();
+    }
+
+    internal void Present(Duel duel)
+    {
+        bool defeated = duel.Rules.Finished && duel.Rules.Bot.HP > 0 && duel.ResultAge >= .48f;
+        bool closeup = !duel.Choosing && (defeated || duel.Introducing && !duel.Paused);
+        if (portrait.gameObject.activeSelf != closeup)
+        {
+            if (closeup)
+            {
+                title.gameObject.SetActive(!defeated);
+                rivalName.text = duel.Sable ? "SABLE" : "RUST JACK";
+            }
+            portrait.gameObject.SetActive(closeup);
+            duel.view.enabled = !closeup;
+        }
+        if (duel.Choosing || duel.Paused && !duel.Rules.Finished)
+        {
+            if (dust.isPlaying) dust.Pause();
+            return;
+        }
+        if (!dust.isPlaying) dust.Play();
+        clock += Time.deltaTime;
+        foreach (var rotor in rotors)
+            rotor.Rotate(0, 0, Time.deltaTime * (rotor.position.x < 0 ? 22 : 32));
+        foreach (var flag in pennants) Wave(flag);
+        if (!closeup) return;
+
+        // A separate lens keeps the gameplay camera, first-person rig and aim untouched.
+        float elapsed = duel.tuning.countdown - duel.Rules.Countdown + Time.time - Time.fixedTime;
+        float t = defeated ? Mathf.SmoothStep(0, 1, (duel.ResultAge - .48f) / 1.65f)
+            : Mathf.SmoothStep(0, 1, elapsed / (duel.tuning.countdown - Reveal));
+        var target = duel.Bot.Eye.position + new Vector3(0, defeated ? -.19f : duel.Sable ? -.012f : -.076f, -.06f);
+        float side = duel.Sable ? -1 : 1;
+        var offset = defeated
+            ? new Vector3(side * (.38f - .31f * t), -.38f + .14f * t, -2.05f + .45f * t)
+            : new Vector3(side * (.37f - .35f * t), -.21f + .2f * t, -1.66f + .62f * t - (duel.Sable ? .24f : 0));
+        float pan = Mathf.Atan(.28f * portrait.aspect * Mathf.Tan(portrait.fieldOfView * Mathf.Deg2Rad * .5f));
+        portrait.transform.SetPositionAndRotation(target + offset,
+            Quaternion.LookRotation(-offset) * Quaternion.Euler(0, -pan * Mathf.Rad2Deg, 0));
+        title.alpha = Mathf.Min(Mathf.Clamp01(elapsed * 6), Mathf.Clamp01((duel.Rules.Countdown - Reveal) * 6));
+    }
+}

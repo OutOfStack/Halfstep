@@ -1,8 +1,16 @@
 # Agent instructions for Halfstep
 
-Halfstep is a playable first-person 3D duel prototype in Unity and C#. Read [README.md](README.md) for the current build, [the game brief](docs/game-brief.md) for design decisions and [the development guide](docs/development.md) for project setup. The brief's "What we've decided" section is settled. Only implement proposed changes when the user has approved them.
+Halfstep is a playable first-person 3D duel in Unity and C#. Start with [the active milestone](docs/roadmap.md), [current build](README.md), [game brief](docs/game-brief.md) and [development guide](docs/development.md).
 
-Check the [proposal status table](docs/proposals.md#status) before suggesting or reviewing gameplay changes. Treat Accepted and Rejected decisions as settled unless the user reopens them. Reuse the original ID and record what prompted the review.
+## Deliver a playable milestone
+
+- The owner approves the outcome. Within that scope, take creative and technical decisions yourself. Work through art, implementation, in-game review and fixes before handing over a playable result. Ask about consequential design changes, purchases, external uploads or genuine blockers. Routine style, layout and implementation choices are yours.
+- Prioritize the first minute a player sees. Use the [concept](docs/halfstep-concept.png) and actual gameplay captures as visual references. Look for suitable licensed, commercially usable assets before building replacements. Spend custom work on details that define Halfstep or are visible in play. Follow the [asset guide](docs/art-and-assets.md).
+- Split independent work across agents when useful. Give each a distinct file or asset to own. One integrator controls the live Editor, imports, scene and final review. Ask Claude for a second opinion when the tradeoff warrants it. Share only information the owner has authorized.
+- Review fresh captures in motion and at gameplay distance, including the opening, combat and result. Fix visible defects yourself. Verify responsiveness, frame time, restart and pause with the Game view muted. Restore prior Editor settings. Report what changed, how to try it and what remains uncertain.
+- Keep balance checks automated. Reserve human playtesting for questions about enjoyment, clarity and feel. Avoid detours into speculative infrastructure or repeated tuning during a presentation pass.
+
+The brief's "What we've decided" and the [proposal status table](docs/proposals.md#status) are settled. Get owner approval for consequential gameplay changes outside the agreed milestone. Reopen an Accepted or Rejected decision only at the owner's request, using the original ID and recording the reason. Presentation work within an approved milestone needs no separate proposal.
 
 ## Project
 
