@@ -5,8 +5,9 @@ using System.Numerics;
 namespace Halfstep;
 
 public enum Part { Miss, Head, Torso, GunArm, GuardArm, Leg, Shield }
-public enum Phase { Ready, Raise, Commit, Recover, Inject, Feint }
+public enum Phase { Ready, Raise, Commit, Recover, Inject, Feint, Reload }
 public enum Footwork { Strafe, Steps, Leans }
+public enum Weapon { Pistol, Revolver, Shotgun }
 
 [Serializable]
 public sealed class Tuning
@@ -29,15 +30,57 @@ public sealed class Tuning
     public float strafeLean = .32f; // Fraction of one step, about 15 cm at the default spacing.
     public bool shields = true;
     public float guardTime = .15f, guardCooldown = 2f;
+    public float revolverCommitTime = .35f, revolverRecoveryTime = .90f, revolverReloadTime = 1.8f;
+    public int revolverHead = 48, revolverTorso = 34, revolverGunArm = 17, revolverGuardArm = 15, revolverLeg = 20;
+    public float shotgunCommitTime = .35f, shotgunRecoveryTime = .9f, shotgunReloadTime = 2f;
+    public float spreadDegrees = 2.1f;
+    public int centerDamage = 10, pelletDamage = 5;
+    public float quickHandsTime = .6f;
 #pragma warning restore CA1051
 
-    internal int Damage(Part part) => part switch
+    public Weapon Gun { get; set; }
+    public bool RotateWeapons { get; set; }
+    public bool QuickHands { get; set; }
+    public int Capacity => Gun switch { Weapon.Revolver => 6, Weapon.Shotgun => 2, _ => 0 };
+    public float ActiveCommitTime => Gun switch { Weapon.Revolver => revolverCommitTime, Weapon.Shotgun => shotgunCommitTime, _ => commitTime };
+    public float ActiveRecoveryTime => Gun switch { Weapon.Revolver => revolverRecoveryTime, Weapon.Shotgun => shotgunRecoveryTime, _ => recoveryTime };
+    public float ReloadTime => Gun switch { Weapon.Revolver => revolverReloadTime, Weapon.Shotgun => shotgunReloadTime, _ => 0 };
+    public Weapon NextGun => Gun switch { Weapon.Pistol => Weapon.Revolver, Weapon.Revolver => Weapon.Shotgun, _ => Weapon.Pistol };
+
+    public Tuning Preview()
     {
-        Part.Head => head,
-        Part.Torso => torso,
-        Part.GunArm => gunArm,
-        Part.GuardArm => guardArm,
-        Part.Leg => leg,
+        var preview = (Tuning)MemberwiseClone();
+        if (RotateWeapons) preview.Gun = Weapon.Pistol;
+        return preview;
+    }
+
+    public void CycleWeapon()
+    {
+        bool rotate = !RotateWeapons && Gun == Weapon.Shotgun;
+        Gun = RotateWeapons ? Weapon.Pistol : NextGun;
+        RotateWeapons = rotate;
+    }
+
+    public bool ApplyLoadout(Tuning choice)
+    {
+        bool changed = RotateWeapons != choice.RotateWeapons || (!RotateWeapons && Gun != choice.Gun)
+            || QuickHands != choice.QuickHands || shields != choice.shields;
+        Gun = choice.Gun;
+        RotateWeapons = choice.RotateWeapons;
+        QuickHands = choice.QuickHands;
+        shields = choice.shields;
+        return changed;
+    }
+
+    public int Damage(Part part) => part switch
+    {
+        Part.Shield or Part.Miss => 0,
+        _ when Gun == Weapon.Shotgun => centerDamage,
+        Part.Head => Gun == Weapon.Revolver ? revolverHead : head,
+        Part.Torso => Gun == Weapon.Revolver ? revolverTorso : torso,
+        Part.GunArm => Gun == Weapon.Revolver ? revolverGunArm : gunArm,
+        Part.GuardArm => Gun == Weapon.Revolver ? revolverGuardArm : guardArm,
+        Part.Leg => Gun == Weapon.Revolver ? revolverLeg : leg,
         _ => 0
     };
 }
@@ -47,7 +90,7 @@ public struct Command
     public Vector3 Aim { get; set; }
     public bool Fire { get; set; }
     public bool Feint { get; set; }
-    public bool Stim { get; set; }
+    public bool UseSkill { get; set; }
     public bool Guard { get; set; }
     public float Move { get; set; } // Held horizontal input, -1 to 1.
     public float Lean { get; set; } // Held independently of travel in free movement.
@@ -82,13 +125,22 @@ public readonly record struct FootPose(float Spread, float LeftLift, float Right
 
 public sealed class Fighter
 {
-    // Five Unity ticks of 0.019999992 s should finish a 100 ms raise.
-    const float TimingTolerance = .000001f;
+    // Unity's 0.019999992 s tick accumulates about 1.5 microseconds of error over a 90-tick reload.
+    const float TimingTolerance = .000002f;
     public int HP { get; internal set; }
     public Phase Phase { get; private set; }
     public Vector3 Direction { get; private set; }
     public bool Entered(Phase phase) => Phase == phase && lastPhase != phase; // On this combat tick.
     public bool Fired { get; internal set; }
+    public int ShotsFired { get; private set; }
+    public int RoundsLeft { get; private set; }
+    public int PelletsHit { get; internal set; }
+    public int ShotDamage { get; internal set; }
+    public int RayIndex { get; internal set; }
+    public float ReloadProgress(Tuning t) => Phase == Phase.Reload && t.ReloadTime > 0
+        ? Math.Clamp(1 - remaining / t.ReloadTime, 0, 1) : 0;
+    public float CommitProgress(Tuning t) => Phase == Phase.Commit && t.ActiveCommitTime > 0
+        ? Math.Clamp(1 - remaining / t.ActiveCommitTime, 0, 1) : 0;
     public bool FeintUsed { get; private set; }
     public Part Hit { get; internal set; }
     public float Lean { get; private set; }
@@ -102,29 +154,36 @@ public sealed class Fighter
     public float GuardCooldown { get; private set; }
     public bool CanGuard => dodge is 0 or 2 && GuardCooldown == 0 && Phase is Phase.Ready or Phase.Recover;
     public bool CanDodge => dodge == 0 && Guard == 0 && Phase != Phase.Inject;
-    public bool StimUsed { get; private set; }
+    public bool SkillUsed { get; private set; }
+    public bool Hastened => boost > 0;
+    public bool Activated { get; private set; }
     public float StimProgress { get; private set; }
-    public bool CanInject => !StimUsed && HP > 0 && HP < maxHP && Phase == Phase.Ready && CanDodge;
+    public bool CanInject => !SkillUsed && HP > 0 && HP < maxHP && Phase == Phase.Ready && CanDodge;
     public bool FireQueued { get; private set; }
-    public bool CanQueueFire(Tuning t) => Phase == Phase.Recover && Guard == 0 &&
-        t.fireBufferTime > 0 && remaining <= t.fireBufferTime + TimingTolerance;
+    public bool CanQueueFire(Tuning t) => Phase is Phase.Recover or Phase.Reload && Guard == 0 &&
+        t.fireBufferTime > 0 && remaining - Math.Min(boost, remaining * .5f) <= t.fireBufferTime + TimingTolerance;
     public void CancelQueuedFire() => FireQueued = false;
 
     Phase lastPhase;
     int dodge, maxHP;
     bool plannedFeint, guardReachedFull, duckInterrupted;
-    float dodgeAge, remaining, stride, strideWeight;
+    float dodgeAge, remaining, stride, strideWeight, boost;
     double stimElapsed;
 
-    internal void Reset(int hp, bool newMatch)
+    internal void Reset(Tuning t, bool newMatch)
     {
-        HP = maxHP = hp;
-        if (newMatch) StimUsed = false;
+        HP = maxHP = t.hp;
+        RoundsLeft = t.Capacity;
+        PelletsHit = RayIndex = ShotDamage = 0;
+        if (newMatch) SkillUsed = false;
+        Activated = false;
+        boost = 0;
         stimElapsed = 0;
         StimProgress = 0;
         Phase = lastPhase = Phase.Ready;
         Direction = default;
         Fired = false;
+        ShotsFired = 0;
         FireQueued = false;
         FeintUsed = plannedFeint = false;
         guardReachedFull = false;
@@ -159,9 +218,16 @@ public sealed class Fighter
     void AdvanceActions(float dt, Command input, Tuning t)
     {
         GuardCooldown = Math.Max(0, GuardCooldown - dt);
+        Activated = t.QuickHands && input.UseSkill && !SkillUsed && t.quickHandsTime > 0 &&
+            Phase is Phase.Recover or Phase.Reload && remaining > t.fireBufferTime + TimingTolerance;
+        if (Activated)
+        {
+            SkillUsed = true;
+            boost = t.quickHandsTime;
+        }
         // P27: remember only the trigger press. Use live aim on the first ordinary ready tick.
         // Holding guard while the shield can't move leaves the press alone.
-        if (input.Stim || input.Feint || (t.shields && input.Guard && (Guard > 0 || CanGuard)))
+        if ((!t.QuickHands && input.UseSkill) || input.Feint || (t.shields && input.Guard && (Guard > 0 || CanGuard)))
             FireQueued = false;
         else if (FireQueued && Phase == Phase.Ready)
         {
@@ -171,9 +237,9 @@ public sealed class Fighter
         else if (input.Fire && CanQueueFire(t))
             FireQueued = true;
 
-        if (input.Stim && CanInject && t.stimHealth > 0 && t.stimTime > 0)
+        if (!t.QuickHands && input.UseSkill && CanInject && t.stimHealth > 0 && t.stimTime > 0)
         {
-            StimUsed = true;
+            SkillUsed = true;
             Phase = Phase.Inject;
         }
         if (Phase == Phase.Inject)
@@ -246,7 +312,10 @@ public sealed class Fighter
         if (Phase is Phase.Ready or Phase.Raise)
             Direction = input.Aim;
 
-        remaining -= dt;
+        // Speed up the existing recovery or reload animation without skipping its cues.
+        float saved = Math.Min(boost, dt);
+        remaining -= dt + saved;
+        boost -= saved;
         switch (Phase)
         {
             case Phase.Ready when Guard == 0 && (input.Fire || (input.Feint && !FeintUsed)):
@@ -261,14 +330,20 @@ public sealed class Fighter
                 break;
             case Phase.Raise when remaining <= TimingTolerance:
                 Phase = Phase.Commit;
-                remaining = t.commitTime;
+                remaining = t.ActiveCommitTime;
                 break;
             case Phase.Commit when remaining <= 0:
                 Fired = true;
-                Phase = Phase.Recover;
-                remaining = t.recoveryTime;
+                ShotsFired++;
+                if (RoundsLeft > 0) RoundsLeft--;
+                bool reload = t.Capacity > 0 && RoundsLeft == 0;
+                Phase = reload ? Phase.Reload : Phase.Recover;
+                remaining = reload ? t.ReloadTime : t.ActiveRecoveryTime;
                 break;
-            case Phase.Feint or Phase.Recover when remaining <= 0:
+            case Phase.Feint when remaining <= 0:
+            case Phase.Recover or Phase.Reload when remaining <= TimingTolerance:
+                if (Phase == Phase.Reload) RoundsLeft = t.Capacity;
+                boost = 0;
                 Phase = Phase.Ready;
                 break;
         }
@@ -286,7 +361,7 @@ public sealed class Fighter
 }
 
 // Shots report the target's actual HP change. Stims and feints have no hit location.
-public readonly record struct RoundEvent(float Time, bool Local, Part? Hit, int HpChange, bool Feint = false);
+public readonly record struct RoundEvent(float Time, bool Local, Part? Hit, int HpChange, bool Feint = false, int Pellets = 0, bool QuickHands = false);
 
 public sealed class DuelRules
 {
@@ -311,6 +386,7 @@ public sealed class DuelRules
 
     public void Reset()
     {
+        if (tuning.RotateWeapons) tuning.Gun = Weapon.Pistol;
         PlayerWins = BotWins = 0;
         WinsRequired = Math.Max(1, tuning.roundsToWin);
         ResetFighters(newMatch: true);
@@ -319,6 +395,7 @@ public sealed class DuelRules
     public bool NextRound()
     {
         if (!Finished || MatchFinished) return false;
+        if (tuning.RotateWeapons) tuning.Gun = tuning.NextGun;
         ResetFighters(newMatch: false);
         return true;
     }
@@ -328,8 +405,8 @@ public sealed class DuelRules
         history.Clear();
         RoundTime = 0;
         Countdown = tuning.countdown;
-        Player.Reset(tuning.hp, newMatch);
-        Bot.Reset(tuning.hp, newMatch);
+        Player.Reset(tuning, newMatch);
+        Bot.Reset(tuning, newMatch);
     }
 
     public void Tick(float dt, Command player, Command bot, Func<bool, Vector3, Part> trace)
@@ -348,10 +425,10 @@ public sealed class DuelRules
         Advance(Bot, bot, dt, false);
 
         // Both rays see this tick's poses, even if the first hit would be lethal.
-        if (Player.Fired) Player.Hit = trace(true, Player.Direction);
-        if (Bot.Fired) Bot.Hit = trace(false, Bot.Direction);
-        if (Player.Fired) ApplyShot(true, Player.Hit, Bot);
-        if (Bot.Fired) ApplyShot(false, Bot.Hit, Player);
+        if (Player.Fired) TraceShot(Player, true, trace);
+        if (Bot.Fired) TraceShot(Bot, false, trace);
+        if (Player.Fired) ApplyShot(true, Player, Bot);
+        if (Bot.Fired) ApplyShot(false, Bot, Player);
         if (!Finished) return;
         Player.CancelQueuedFire();
         Bot.CancelQueuedFire();
@@ -359,17 +436,49 @@ public sealed class DuelRules
         if (Bot.HP > 0) BotWins++;
     }
 
-    void ApplyShot(bool local, Part hit, Fighter target)
+    public const int PelletCount = 7;
+
+    void TraceShot(Fighter shooter, bool local, Func<bool, Vector3, Part> trace)
+    {
+        shooter.RayIndex = shooter.PelletsHit = 0;
+        var aim = shooter.Direction;
+        shooter.Hit = trace(local, aim);
+        shooter.ShotDamage = tuning.Damage(shooter.Hit);
+        if (tuning.Gun != Weapon.Shotgun) return;
+
+        // A fixed hexagon around the locked ray. A shield occludes only the pellets it catches.
+        if (shooter.Hit is not (Part.Miss or Part.Shield)) shooter.PelletsHit++;
+        if (aim == default) aim = Vector3.UnitZ;
+        var axis = Math.Abs(aim.Y) > .99f ? Vector3.UnitZ : Vector3.UnitY;
+        var right = Vector3.Normalize(Vector3.Cross(axis, aim));
+        var up = Vector3.Cross(aim, right);
+        float spread = MathF.Tan(tuning.spreadDegrees * MathF.PI / 180);
+        for (int i = 1; i < PelletCount; i++)
+        {
+            shooter.RayIndex = i;
+            var (sin, cos) = MathF.SinCos((i - 1) * MathF.Tau / (PelletCount - 1));
+            var part = trace(local, Vector3.Normalize(aim + spread * (right * cos + up * sin)));
+            if (part == Part.Miss) continue;
+            if (shooter.Hit is Part.Miss or Part.Shield) shooter.Hit = part;
+            if (part == Part.Shield) continue;
+            shooter.PelletsHit++;
+            shooter.ShotDamage += tuning.pelletDamage;
+        }
+    }
+
+    void ApplyShot(bool local, Fighter shooter, Fighter target)
     {
         int before = target.HP;
-        target.HP = Math.Max(0, before - tuning.Damage(hit));
-        history.Add(new(RoundTime, local, hit, target.HP - before));
+        target.HP = Math.Max(0, before - shooter.ShotDamage);
+        history.Add(new(RoundTime, local, shooter.Hit, target.HP - before, Pellets: shooter.PelletsHit));
     }
 
     void Advance(Fighter fighter, Command input, float dt, bool local)
     {
         int before = fighter.HP;
         fighter.Advance(dt, input, tuning);
+        if (fighter.Activated)
+            history.Add(new(RoundTime, local, null, 0, QuickHands: true));
         if (fighter.Entered(Phase.Feint))
             history.Add(new(RoundTime, local, null, 0, Feint: true));
         int gain = fighter.HP - before;

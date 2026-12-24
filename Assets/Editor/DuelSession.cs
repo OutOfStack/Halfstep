@@ -12,6 +12,7 @@ public sealed class DuelSession : IDisposable
     readonly FieldInfo input = Field("input");
     readonly AudioSource audio;
     readonly bool wasMuted;
+    readonly bool choosing;
     public Duel Duel { get; }
     public Action Tick { get; }
 
@@ -25,6 +26,8 @@ public sealed class DuelSession : IDisposable
         wasMuted = audio.mute;
         audio.mute = true;
         audio.Stop();
+        choosing = Duel.Choosing;
+        if (choosing) Duel.Restart();
     }
 
     public static FieldInfo Field(string name) => typeof(Duel).GetField(name, Private);
@@ -50,6 +53,7 @@ public sealed class DuelSession : IDisposable
     {
         Duel.ForgetPlayer();
         Duel.Restart();
+        if (choosing) Duel.OpenLoadout();
         audio.Stop();
         audio.mute = wasMuted;
         UnityEngine.Random.state = random;

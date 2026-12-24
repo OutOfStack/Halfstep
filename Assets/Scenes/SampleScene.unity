@@ -6956,6 +6956,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Halfstep.Duel
   player: {fileID: 2452683715218966901}
   bot: {fileID: 1215292509}
+  loadoutPrefab: {fileID: 7215598078478278754, guid: b1958150c3e1414448b2438ed72fb6e9, type: 3}
   view: {fileID: 330585545}
   lamps:
   - {fileID: 1495408093}

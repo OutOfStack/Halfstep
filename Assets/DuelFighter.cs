@@ -9,6 +9,14 @@ public sealed class DuelFighter : MonoBehaviour
     [SerializeField] Transform hips, spine, shoulder, guard, elbow, pistol;
     [SerializeField] GameObject carriedPistol, viewPistol;
     [SerializeField] Transform slide;
+    [SerializeField] GameObject revolverPrefab, shotgunPrefab;
+    [SerializeField] float revolverKick = 1.65f, shotgunKick = 1.95f;
+    internal const float Eject = .22f, Seat = .76f;
+    Transform load, action, spent;
+    Vector3 socketRest;
+    GameObject revolver, shotgun;
+    Vector3 pistolMuzzle;
+    Weapon equipped;
     [SerializeField] Transform plate, viewWrist, injector, dose;
     [SerializeField] SkinnedMeshRenderer viewGlove, guardHand;
     [SerializeField] float slideTravel = .034f;
@@ -52,7 +60,7 @@ public sealed class DuelFighter : MonoBehaviour
     Quaternion helmetRest;
     public Transform Eye => eye;
     bool firstPerson;
-    Quaternion guardRest, elbowRest, pistolRotation;
+    Quaternion guardRest, elbowRest, pistolRotation, carry;
     Vector3 pistolPosition, gunGrip;
 
     void Awake()
@@ -66,6 +74,7 @@ public sealed class DuelFighter : MonoBehaviour
         guardSleeve = guard.Find("GuardArm shell");
         gunHand = elbow.Find("Trigger arm shell");
         gunGrip = pistol.localPosition;
+        pistolMuzzle = muzzle.localPosition;
         helmet = eye.Find("Optics shell");
         helmetRest = helmet.localRotation;
         feetAtRest = System.Array.ConvertAll(ankles, foot => foot.localPosition);
@@ -266,6 +275,114 @@ public sealed class DuelFighter : MonoBehaviour
         hand.SetBlendShapeWeight(1, 100 * (1 - Mathf.Abs(2 * roll - 1)));
     }
 
+    internal void Equip(Weapon gun)
+    {
+        if (gun == equipped) return;
+        equipped = gun;
+        if (revolver) revolver.SetActive(false);
+        if (shotgun) shotgun.SetActive(false);
+        bool original = gun == Weapon.Pistol;
+        carriedPistol.SetActive(!firstPerson && original);
+        viewPistol.transform.Find("Frame").gameObject.SetActive(firstPerson && original);
+        slide.gameObject.SetActive(firstPerson && original);
+        muzzle.localPosition = pistolMuzzle;
+        if (original) return;
+
+        bool twin = gun == Weapon.Shotgun;
+        ref var model = ref (twin ? ref shotgun : ref revolver);
+        if (!model)
+        {
+            model = Instantiate(twin ? shotgunPrefab : revolverPrefab, firstPerson ? viewPistol.transform : pistol, false);
+            model.transform.Find("Gauntlet").gameObject.SetActive(firstPerson);
+            model.transform.Find("Knuckles").gameObject.SetActive(!firstPerson);
+        }
+        model.SetActive(true);
+        var root = model.transform;
+        load = root.Find(twin ? "Shells" : "Cylinder");
+        action = root.Find(twin ? "Barrels" : "Hammer");
+        spent = root.Find("Spent");
+        if (!spent)
+        {
+            spent = Instantiate(load, root, false);
+            spent.name = "Spent";
+            spent.gameObject.SetActive(false);
+        }
+        socketRest = (twin ? shotgunPrefab : revolverPrefab).transform.Find(load.name).localPosition;
+        muzzle.localPosition = root.Find("Bore").localPosition;
+    }
+
+    internal void CycleWeapon(float chamber, float raise, float recoil, float reload)
+    {
+        bool twin = equipped == Weapon.Shotgun;
+        float Ease(float from, float to) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, reload));
+        float open = Ease(.085f, Eject) * (1 - Ease(Seat, .86f));
+        action.localRotation = Quaternion.Euler(twin ? 43 * open : -36 * Mathf.Max(0, raise - recoil), 0, 0);
+        var index = twin ? action.localRotation : Quaternion.AngleAxis(-60 * chamber, Vector3.forward);
+        var home = twin ? action.localPosition + index * (socketRest - action.localPosition) : socketRest;
+        load.SetLocalPositionAndRotation(home, index);
+        bool visible = reload is < Eject or >= .32f;
+        if (load.gameObject.activeSelf != visible) load.gameObject.SetActive(visible);
+        bool dropping = reload is >= Eject and < .55f;
+        if (spent.gameObject.activeSelf != dropping) spent.gameObject.SetActive(dropping);
+        if (reload <= 0) return;
+
+        float turn = Ease(.055f, .29f) * (1 - Ease(.79f, 1)) * (1 - fall);
+        float reach = Ease(.26f, .62f) * (1 - Ease(Seat, .96f));
+        float grip = Ease(.24f, .34f) * (1 - Ease(.71f, .81f));
+        float insert = Ease(.61f, Seat);
+        // Bring the cylinder in from the left, or feed two shells down the open breech.
+        // Both rigs turn their arms, so a reload exposes the same hit zones on either fighter.
+        shoulder.localRotation = Quaternion.Slerp(shoulder.localRotation, Quaternion.Euler(-20, 0, -11), turn);
+        elbow.rotation = Quaternion.Slerp(elbow.rotation,
+            spine.rotation * Quaternion.FromToRotation(Vector3.down, new(-.155f, .04f, .255f)), turn);
+        FitSleeve(gunSleeve, elbow);
+        var held = Quaternion.Slerp(elbow.rotation * carry, spine.rotation * Quaternion.Euler(-8, 29, 34), turn);
+        if (firstPerson)
+        {
+            pistol.localPosition += (twin ? new Vector3(.003f, -.016f, -.09f) : new Vector3(-.03f, .018f, -.115f)) * turn;
+            pistol.localRotation *= Quaternion.Euler((twin ? -2 : -8) * turn, 43 * turn, (twin ? 15 : 29) * turn);
+        }
+        else pistol.rotation = held;
+        Vector3 exit = twin ? index * Vector3.back : Vector3.left;
+        if (dropping)
+        {
+            float t = (reload - Eject) / (.55f - Eject);
+            spent.localPosition = home + exit * (.073f + .27f * t);
+            spent.position += Vector3.down * (1.55f * t * t);
+            spent.localRotation = Quaternion.Euler(230 * t, 0, -320 * t) * index;
+        }
+        if (reload < Eject)
+        {
+            load.localPosition += exit * (.073f * Ease(.16f, Eject));
+            return;
+        }
+
+        var model = load.parent;
+        var mouth = home + exit * (.095f * (1 - insert));
+        var socket = model.TransformPoint(mouth);
+        var hand = firstPerson ? viewGlove : guardHand;
+        SetGrip(hand, .62f * grip);
+        var palm = new Vector3(.018f, -.34f, -.01f);
+        if (firstPerson)
+        {
+            viewWrist.gameObject.SetActive(true);
+            var rotation = GripRotation(new(.15f, .2f, 1), new(.8f, .47f, .55f)) * Quaternion.Inverse(hand.transform.localRotation);
+            var hold = viewWrist.InverseTransformPoint(hand.transform.TransformPoint(palm));
+            var target = viewWrist.parent.InverseTransformPoint(socket) - rotation * hold + Vector3.left * (.035f * insert);
+            var draw = foldedView + Vector3.down * (.245f * Ease(.22f, .34f) * (1 - Ease(.41f, .7f)));
+            viewWrist.SetLocalPositionAndRotation(Vector3.Lerp(draw, target, reach), Quaternion.Slerp(WristRest, rotation, reach));
+        }
+        // The first-person weapon hangs from the camera. Reach for where the body would hold it.
+        var bodySocket = elbow.TransformPoint(gunGrip) +
+            held * (model.localPosition + model.localRotation * Vector3.Scale(model.localScale, mouth));
+        var pickup = spine.TransformPoint(new(-.175f, .055f, .145f));
+        guard.localRotation = Quaternion.Slerp(guard.localRotation, Quaternion.Euler(-22, 0, -12), grip);
+        FitSleeve(guardSleeve, offElbow);
+        var aim = Quaternion.FromToRotation(guard.rotation * palm, Vector3.Lerp(pickup, bodySocket, reach) - offElbow.position);
+        offElbow.rotation = Quaternion.Slerp(offElbow.rotation, aim * guard.rotation, Mathf.Max(grip, reach));
+        if (reload < Seat) load.position = Vector3.Lerp(hand.transform.TransformPoint(palm), socket, insert);
+    }
+
     public void SetFirstPerson(Transform view)
     {
         firstPerson = true;
@@ -438,16 +555,23 @@ public sealed class DuelFighter : MonoBehaviour
 
         shoulder.localRotation = plumb * Quaternion.Euler(-96 * raise - 4 * recoil, 0, 8 - 13 * raise + 18 * slump);
         elbow.localRotation = Quaternion.Euler(-28 * (1 - raise) - 7 * recoil, 0, 0);
+        recoil *= equipped switch { Weapon.Revolver => revolverKick, Weapon.Shotgun => shotgunKick, _ => 1 };
+        carry = Quaternion.Euler(72 + 24 * raise - 6 * recoil, 0, 0);
         if (firstPerson)
         {
             pistolPosition = new Vector3(.128f - .042f * raise, -.084f + .007f * raise, .49f - .032f * recoil);
             pistolRotation = Quaternion.Euler(-4 - 3 * raise - 13 * recoil, -10 + 2 * raise, 10 - 8 * raise);
+            if (equipped != Weapon.Pistol)
+            {
+                pistolPosition += new Vector3(.009f, -.018f, .025f);
+                pistolRotation *= Quaternion.Euler(1, -3, -6);
+            }
             pistol.SetLocalPositionAndRotation(pistolPosition, pistolRotation);
             slide.localPosition = Vector3.back * (slideTravel * Mathf.InverseLerp(.5f, 1, recoil));
         }
         else
         {
-            pistol.localRotation = Quaternion.Euler(72 + 24 * raise - 6 * recoil, 0, 0);
+            pistol.localRotation = carry;
         }
     }
 

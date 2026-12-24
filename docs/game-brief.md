@@ -12,7 +12,9 @@ Three amber lights go out. Across the platform, a duelist in a battered leather 
 
 - **Combat.** Aim freely in first person. Both fighters use a 100 ms pistol raise, 260 ms commitment and 750 ms recovery. Each can feint once per round and queue one shot in the final 150 ms of recovery. Use the [pistol damage table](#first-playtest). Weapons have believable weight and recoil.
 - **Matches.** First to three round wins. Show the score and replay draws at the same score. Each round starts with full health and one countdown. A well-timed dodge gives you a chance to shoot back before your opponent can fire again.
-- **Stim.** Each fighter gets one charge per match. The player chooses when to spend it to restore up to 20 HP over one second.
+- **Loadout.** Before the countdown, [preview weapons and choose equipment](proposals.md#p35--shared-loadout-screen) for both fighters. Apply changes when starting a new match.
+- **Weapons.** Choose the pistol, six-shot Longspur or double-barrel Rattler for the match, or rotate through them in that order. Keep the [Longspur's exposed cylinder and high hammer](art-and-assets.md#longspur-revolver) visible in first person so it stands apart from the pistol. Empty revolvers and shotguns reload automatically.
+- **Skills.** Both fighters get one use per match of the selected skill. The default stim restores up to 20 HP over one second. Quick Hands speeds up one recovery or reload instead.
 - **Movement.** Hold A or D to move freely along the line. Travel from center to edge takes 260 ms. Lean independently while standing or moving. Duck in place and keep enough recovery to punish a bad guess. Smooth movement between combat ticks while resolving hits at the exact combat pose.
 - **Shield.** Raise the shield immediately out of a duck. A partial raise can be retried immediately. A fully raised shield blocks torso shots and costs two seconds of cooldown once lowered.
 - **Aiming and feedback.** Start at eye level. Keep the crosshair centered and mark the committed shot separately. A full dodge should clear the center line above the hips. Show tracers, impacts and hit labels. Show the rival's horizontal aim and leave the height uncertain.
@@ -23,12 +25,17 @@ Three amber lights go out. Across the platform, a duelist in a battered leather 
 
 ## Controls and HUD
 
-The current prototype starts with free movement and shields on. Wait for the three amber lights to go out. **F** and **G** each start a new match and clear the bot's memory.
+Both fighters share one loadout. The screen opens with pistols, stims and shields selected. Click the options or use **R**, **T** and **G** to preview changes. Rotation starts with pistols. **Start Duel** starts a fresh match. Wait for the three amber lights to go out.
+
+Press **L** to reopen the screen, including after a match. **Esc** or **Back to Match** discards your edits. Starting with the same loadout preserves the bot's movement memory. Changing equipment clears it. Outside the menu, **R**, **T**, **F** and **G** still switch immediately and reset the match and memory.
 
 | Control | Action |
 | --- | --- |
 | Mouse | Aim |
-| Left click | Raise the pistol and fire |
+| Left click | Raise the weapon and fire |
+| L | Open the shared loadout or close it without changes |
+| R | Cycle both fighters through pistol → Longspur revolver → Rattler shotgun → rotating weapons |
+| T | Switch both fighters between the stim and Quick Hands |
 | Q | Fake a raise, or cancel your current raise before the glint. Once per round. |
 | A / D | Hold to move left or right. Release to stop. In step or lean mode, tap once per move. |
 | Z / X or mouse back / forward | In free movement, hold to lean left / right while standing or moving. Release to straighten up. |
@@ -36,31 +43,46 @@ The current prototype starts with free movement and shields on. Wait for the thr
 | F | Cycle through free movement → three positions → leans |
 | G | Toggle shields |
 | Hold right mouse | Raise the shield when enabled. Release to lower it. |
-| E | Use your one stim injector for the match |
+| E | Use your equipped skill once per match |
 | Esc | Pause or resume |
 | Left click while paused | Resume |
 | A / D after a round | Page through a long round log |
 | Left click after a round | Continue, replay a draw or start a rematch after the final score |
 
-**Round log.** Read from top to bottom. Each shot shows who fired, what they hit and how much health the target lost. Blocks and misses deal zero damage. Feints appear when the pistol starts to lower. Green stim entries show health restored to the named fighter. A shot during a heal splits the gain into before and after. Times start when the countdown ends.
+**Round log.** Read from top to bottom. Each shot shows who fired, what they hit and how much health the target lost. Blocks and misses deal zero damage. Feints appear when the weapon starts to lower. Green stim entries show health restored to the named fighter. A shot during a heal splits the gain into before and after. Times start when the countdown ends.
 
-**[Feints](proposals.md#p25--feint-before-commitment).** Tap **Q** when ready to fake a shot, or press it during a real raise to back out. You can move while lowering the pistol. You can't fire or guard for those 320 ms. A glint always means a real shot. The rival tries a bluff after two consecutive early defenses. If you see **RIVAL FEINT**, you have an opening to fire.
+**[Feints](proposals.md#p25--feint-before-commitment).** Tap **Q** when ready to fake a shot, or press it during a real raise to back out. You can move while lowering the weapon. You can't fire or guard for those 320 ms. A glint always means a real shot. The rival tries a bluff after two consecutive early defenses. If you see **RIVAL FEINT**, you have an opening to fire.
 
 If the rival starts lifting its shield against your fake, it spends its planned guard. It can still dodge or shoot back when you follow up. If the shield stays down, the rival keeps its plan.
 
-**[Pistol raise](proposals.md#p02--shorten-the-pistol-raise).** Keep aiming during the 100 ms raise. When the cross turns amber, the shot direction locks. You can still look around.
+**[Weapon raise](proposals.md#p02--shorten-the-pistol-raise).** Keep aiming during the 100 ms raise. When the cross turns amber, the shot direction locks. You can still look around.
+
+**[Longspur revolver](proposals.md#p31--longspur-revolver).** The Longspur's hammer draws back during the raise. After the glint, its cylinder turns one chamber before the hammer drops. A feint releases the hammer without spending ammunition. Misses and blocked shots consume a round.
+
+| Weapon | Glint to shot | Recovery | Head | Torso | Gun arm | Guard arm | Leg |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pistol | 260 ms | 750 ms | 40 | 25 | 13 | 11 | 15 |
+| Longspur | 350 ms | 900 ms | 48 | 34 | 17 | 15 | 20 |
+
+**[Rattler shotgun](proposals.md#p32--rattler-shotgun).** The Rattler uses a 350 ms commitment and 900 ms ordinary recovery. The center pellet deals 10 damage. Six pellets in a fixed ring each deal 5. A full blast deals 40 regardless of body part. The shield stops only the pellets it catches. The round log shows the number of damaging pellets, first exposed location hit and total HP lost.
+
+**Reloading.** Each round starts full. The Longspur swaps its cylinder after six shots (1.8 s). The Rattler breaks open after two blasts (2 s). The automatic reload replaces the last shot's recovery. Both hands are busy, so the shield and stim are unavailable until the weapon closes. You can still move, duck and lean. Watch the lower-right ammunition count and the **RIVAL RELOADING** cue. The pistol needs no reload.
+
+**[Weapon rotation](proposals.md#p33--weapon-rotation).** Both fighters start with pistols. Each new round advances to revolvers, shotguns, then pistols again. A draw advances the weapons and leaves the score unchanged. Rematches keep the selected mode and return to the start of the rotation.
+
+**[Quick Hands](proposals.md#p34--quick-hands).** Choose this instead of the stim. Press **E** during recovery or reload, before the shot queue opens. Your hands work at double speed for up to 600 ms, saving at most half the remaining time. You keep the normal raise and glint. Both fighters get one use per match.
 
 **[Shot indicator](proposals.md#p11--decide-whether-your-own-dodge-moves-your-committed-shot).** Moving or ducking carries the muzzle with you. If the shot shifts, a diamond marks where you aimed at lock. A line connects it to the amber cross where the shot is headed.
 
-**[Queuing a shot](proposals.md#p27--remember-one-early-trigger-press).** During the final 150 ms of pistol recovery, the weapon indicator shows **[LMB] QUEUE SHOT**. Click once to queue the next raise. **SHOT QUEUED** confirms the press. Keep aiming as usual. Extra clicks don't stack. Raising the shield, stim, feint, pause and the end of the round clear the queue. Holding guard while the shield recharges leaves it alone.
+**[Queuing a shot](proposals.md#p27--remember-one-early-trigger-press).** During the final 150 ms of recovery or reload, the weapon indicator shows **[LMB] QUEUE SHOT**. Click once to queue the next raise. **SHOT QUEUED** confirms the press. Keep aiming as usual. Extra clicks don't stack. Raising the shield, stim, feint, pause and the end of the round clear the queue. Holding guard while the shield recharges leaves it alone.
 
-**Rival aim.** In free movement, the white tick on the bottom bar tracks your head. A short white line below it marks your feet while leaning. The amber mark above it shows where the rival is aiming along the line. The rival remembers how you answer from each spot, across rematches. Repeat the same move or duck there and it starts aiming for it. **Rival aim** appears as the rival raises the pistol and turns amber when the direction locks. Height stays uncertain. If the mark leads your movement, try reversing at the lock.
+**Rival aim.** In free movement, the white tick on the bottom bar tracks your head. A short white line below it marks your feet while leaning. The amber mark above it shows where the rival is aiming along the line. The rival remembers how you answer from each spot, across rematches. Repeat the same move or duck there and it starts aiming for it. **Rival aim** appears as the rival raises the weapon and turns amber when the direction locks. Height stays uncertain. If the mark leads your movement, try reversing at the lock.
 
 **[Leaning](proposals.md#p26--lean-while-strafing).** Both fighters can lean about 15 cm in 120 ms without moving their feet. Hold D and Z together to travel right while leaning left. Release Z to straighten up. Your head stays inside the ends of the line. Duck, guard or heal to return upright over your feet. Movement after the glint shifts the shot origin while the firing direction stays locked.
 
-**Sidesteps.** Both fighters lead with the foot on the side they move toward. Leg hit zones follow the knees and boots. In free movement, releasing A/D stops travel immediately and the feet settle over 100 ms. The lowered pistol sways slightly with each step while the camera stays level.
+**Sidesteps.** Both fighters lead with the foot on the side they move toward. Leg hit zones follow the knees and boots. In free movement, releasing A/D stops travel immediately and the feet settle over 100 ms. The lowered weapon sways slightly with each step while the camera stays level.
 
-**Shield.** Hold the right mouse button as the rival's pistol rises. The shield unfolds from the off-hand forearm in 150 ms. It only blocks shots when fully raised, covering the torso down to the belt and leaving the head and legs exposed. Lower it before firing or dodging.
+**Shield.** Hold the right mouse button as the rival's weapon rises. The shield unfolds from the off-hand forearm in 150 ms. It only blocks shots when fully raised, covering the torso down to the belt and leaving the head and legs exposed. Lower it before firing or dodging.
 
 **[Shield cooldown](proposals.md#p28--shield-cooldown-on-partial-raises).** Release early and you can raise the shield again immediately. Once either fighter raises it fully, the two-second cooldown starts when the shield folds away, even if it blocked no shot.
 
@@ -82,10 +104,10 @@ Both fighters face each other across the platform. Moving sideways changes where
 
 Every shot follows the same sequence for the player and the bot.
 
-1. **Raise.** The pistol starts to rise as soon as you press fire. You can still track your opponent.
-2. **[Commit](proposals.md#p09--shorten-the-commitment-to-260-ms).** The barrel settles and a distinct sound and muzzle glint tell your opponent it's time to dodge. The 260 ms commitment setting locks the shot direction while you look around.
-3. **Fire.** The shot hits the first shield or body part in its path at that instant. A raised shield leaves the head and legs exposed.
-4. **[Recover](proposals.md#p05--test-faster-recovery-separately).** Both fighters use the same 750 ms pistol recovery, hit or miss. A miss adds no movement delay. You can raise an available shield immediately after firing.
+1. **Raise.** The weapon starts to rise as soon as you press fire. You can still track your opponent.
+2. **[Commit](proposals.md#p09--shorten-the-commitment-to-260-ms).** The barrel settles and a distinct sound and muzzle glint tell your opponent it's time to dodge. The shot direction stays locked while you look around. The pistol is set to 260 ms and the revolver and shotgun to 350 ms. The shot fires on the first combat tick at or past that time.
+3. **Fire.** Each bullet or pellet hits the first shield or body part in its path at that instant. A raised shield leaves the head and legs exposed.
+4. **[Recover](proposals.md#p05--test-faster-recovery-separately).** Hit or miss, the pistol takes 750 ms and the revolver and shotgun take 900 ms. You can raise an available shield immediately during ordinary recovery. An empty weapon starts its two-handed reload instead. A miss adds no movement delay.
 
 **Learn the other fighter.** Last round, the bot ducked twice as your pistol came up. This time you aim where its head will be if it ducks again.
 

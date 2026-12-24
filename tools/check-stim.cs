@@ -12,7 +12,7 @@ try
 {
     var rules = duel.Rules;
     var fire = new Command { Fire = true };
-    var stim = new Command { Stim = true };
+    var stim = new Command { UseSkill = true };
     foreach (bool shields in new[] { true, false })
     {
         tuning.shields = shields;
@@ -20,8 +20,8 @@ try
         rules.Tick(tuning.countdown + 1, default, default, null);
         rules.Tick(.02f, fire, fire, null);
         rules.Tick(tuning.raiseTime, default, default, null);
-        rules.Tick(tuning.commitTime, default, default, (_, _) => Part.Torso);
-        rules.Tick(tuning.recoveryTime, default, default, null);
+        rules.Tick(tuning.ActiveCommitTime, default, default, (_, _) => Part.Torso);
+        rules.Tick(tuning.ActiveRecoveryTime, default, default, null);
         for (int step = 1; step <= 8; step++)
         {
             rules.Tick(tuning.stimTime / 8, stim, stim, null);
