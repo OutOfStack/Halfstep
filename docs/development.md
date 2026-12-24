@@ -78,6 +78,8 @@ For third-party assets, record the source URL, author, version, license and any 
 
 ## First playable duel
 
+For the campaign, start from the default loadout in muted Play mode and run `unity command script eval --file tools/check-bounty.cs --timeout 120`. This [integration check](../tools/check-bounty.cs) drives the board and real combat ticks through the summit, then loses a replay and returns to the standalone loadout. It restores the local best score. [BountyChecks](../Assets/Tests/BountyChecks.cs) covers contract payouts, gear, draws and reset behavior in EditMode.
+
 Open [SampleScene](../Assets/Scenes/SampleScene.unity) and press Play. The [loadout prefab](../Assets/Loadout/Loadout.prefab) previews a copy of the scene's tuning. Pick Rust Jack or Sable and a shared weapon, skill and shield setting. Click **Start Duel** to apply the choices and begin the countdown. Press **L** (`Player/Loadout`) to reopen the screen. Esc discards edits. Check that the clock, score, rival and ammo stay unchanged while previewing, and that applying the choices from the result screen resets the score and equips both fighters.
 
 Aim with the mouse, click to fire, hold A/D to move sideways or tap S to duck. In free movement, hold Z/X or mouse back/forward to lean independently. F cycles through free movement, three fixed positions and returning leans. G toggles shields for both fighters. Shields start on. Hold the right mouse button to guard. Each in-match toggle resets the score and bot memory. Mode choices carry into rematches for this Play session. Escape pauses the duel. Click to resume or advance past a result. The **Halfstep** scene object holds the combat and bot settings.
@@ -169,6 +171,8 @@ Both scripts reset the match and bot memory, stop existing audio and mute the du
 With shields enabled, run `unity command script eval --file tools/check-guard.cs` in a fresh Play session. The [shield check](../tools/check-guard.cs) fires rays in both directions with the guard up and down. The lower torso should be protected only while guarding. Head and leg shots should still connect. The check resets the match and bot memory.
 
 Run `unity command script eval --file tools/check-reload.cs` in muted Play mode for the [reload check](../tools/check-reload.cs). It compares both fighters' hit zones through a full Longspur and Rattler reload.
+
+From the fresh muted loadout, run `unity command script eval --file tools/shotgun-aim.cs --timeout 300` for the [P32 comparison](proposals.md#p32--rattler-shotgun). It plays 100 rounds per rival and aim height with the cap disabled, the live cap, then the live cap with faster reactions. Check wins and damage per blast together. The script restores the loadout and bot settings.
 
 Run `unity command script eval --file tools/check-stim.cs` in SampleScene Play mode for the [stim check](../tools/check-stim.cs). Both fighters inject with shields on and off. The injector should stay in the hand, touch the injection site at half dose and be put away afterwards. The check resets the match.
 

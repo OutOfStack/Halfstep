@@ -5,7 +5,7 @@ using Aim = System.Numerics.Vector3;
 namespace Halfstep;
 
 [RequireComponent(typeof(DuelAudio), typeof(DuelHud))]
-public sealed class Duel : MonoBehaviour
+public sealed partial class Duel : MonoBehaviour
 {
     [SerializeField] DuelFighter player, bot;
     [SerializeField] DuelFighter sablePrefab;
@@ -186,6 +186,7 @@ public sealed class Duel : MonoBehaviour
         Rules = new DuelRules(tuning);
         loadout = Instantiate(loadoutPrefab);
         OpenLoadout();
+        InitBounties();
     }
 
     GameObject LitShape(PrimitiveType type, string name, Transform parent = null, float size = 1)
@@ -222,15 +223,24 @@ public sealed class Duel : MonoBehaviour
     }
 
     void SelectRival(bool useSable)
+        => SelectOpponent(useSable ? 2 : 1);
+
+    void SelectOpponent(int rival)
     {
-        if (Sable == useSable) return;
-        if (!sable)
+        if (rival == 2 && !sable)
         {
             sable = Instantiate(sablePrefab, jack.transform.position, jack.transform.rotation);
             sable.Sable = true;
         }
+        if (rival == 3 && !warden)
+        {
+            warden = Instantiate(wardenPrefab, jack.transform.position, jack.transform.rotation);
+            warden.Warden = true;
+        }
+        var target = rival switch { 2 => sable, 3 => warden, _ => jack };
+        if (bot == target) return;
         bot.gameObject.SetActive(false);
-        bot = useSable ? sable : jack;
+        bot = target;
         bot.gameObject.SetActive(true);
         botZones = bot.GetComponentsInChildren<HitZone>();
         ForgetPlayer();
@@ -324,6 +334,7 @@ public sealed class Duel : MonoBehaviour
 
     void Update()
     {
+        if (UpdateBounties()) return;
         if (Choosing)
         {
             if (loadout.Confirmed)
@@ -359,7 +370,7 @@ public sealed class Duel : MonoBehaviour
         bool switchShield = toggleShield.WasPressedThisFrame();
         bool switchWeapon = toggleWeapon.WasPressedThisFrame();
         bool switchSkill = toggleSkill.WasPressedThisFrame();
-        if (switchSteps || switchShield || switchWeapon || switchSkill)
+        if (Run == null && (switchSteps || switchShield || switchWeapon || switchSkill))
         {
             if (switchSteps)
                 tuning.footwork = tuning.footwork switch
@@ -390,7 +401,8 @@ public sealed class Duel : MonoBehaviour
                 hud.ChangePage(direction > 0 ? 1 : -1);
             previousMove.x = direction;
             if (!click) return;
-            if (Rules.MatchFinished) Restart();
+            if (Run != null) AdvanceBounty();
+            else if (Rules.MatchFinished) Restart();
             else NextRound();
             return;
         }
@@ -460,7 +472,8 @@ public sealed class Duel : MonoBehaviour
             botMoveLeft = botLeanLeft = 0;
             return new Command { UseSkill = true };
         }
-        command.Guard = tuning.shields && guardNext && b.CanGuard && p.Phase is Phase.Raise or Phase.Commit;
+        command.Guard = tuning.shields && guardNext && b.CanGuard &&
+            (p.Phase is Phase.Raise or Phase.Commit || bot.Warden && p.Phase == Phase.Feint && b.Guard > 0);
         if (command.Guard) botDodge = float.PositiveInfinity;
         if (!command.Guard && b.Guard == 0 && b.Phase == Phase.Ready && (botShoot -= dt) <= 0)
         {
@@ -496,7 +509,7 @@ public sealed class Duel : MonoBehaviour
         command.Aim = (target - botEyeAtTick).normalized.ToAim();
         if ((botDodge -= dt) <= 0)
         {
-            float duck = Mathf.Lerp(duckChance, rapidDuckChance, fireRead.Strength);
+            float duck = tuning.BotDuckChance(Mathf.Lerp(duckChance, rapidDuckChance, fireRead.Strength));
             command.Dodge = Random.value < duck ? 2 : (Random.value < .5f ? -1 : 1);
             if (tuning.footwork == Footwork.Strafe && command.Dodge != 2)
             {
@@ -558,7 +571,7 @@ public sealed class Duel : MonoBehaviour
         if (p.Fired)
             guardNext = tuning.shields && (p.Hit == Part.Torso && Random.value < torsoGuardChance ||
                 p.Hit == Part.Head && b.Duck > 0);
-        else if (p.Entered(Phase.Feint) && b.Guard > 0)
+        else if (p.Phase == Phase.Feint && (bot.Warden ? b.Guard == 1 : p.Entered(Phase.Feint) && b.Guard > 0))
             guardNext = false;
         input.Fire = input.Feint = input.UseSkill = false;
         input.Dodge = 0;
@@ -572,6 +585,8 @@ public sealed class Duel : MonoBehaviour
         // A guaranteed guess skips the draw, so seeded rounds match the original bot.
         if (p.Entered(Phase.Raise))
         {
+            // The Warden spends a ready guard even on a bluff. A second draw can punish him.
+            if (bot.Warden && b.CanGuard) guardNext = true;
             float chance = Mathf.Lerp(guessChance, Mathf.Max(guessChance, rapidGuessChance), fireRead.Strength);
             botGuess = chance >= 1 || Random.value < chance;
             botDodge = botGuess ? Mathf.Lerp(guessTime, rapidGuessTime, fireRead.Strength) : float.PositiveInfinity;
@@ -581,7 +596,7 @@ public sealed class Duel : MonoBehaviour
         {
             float headAtLock = playerAtLock.Step + playerAtLock.Lean;
             if (tuning.footwork == Footwork.Strafe) moves.Record(headAtLock, p.HeadOffset, p.Duck > 0);
-            NextTarget(Vector2.Lerp(Sable ? pressureDraw : followUpTime, rapidFollowUpTime, fireRead.Strength));
+            NextTarget(Vector2.Lerp(Sable || bot.Warden ? pressureDraw : followUpTime, rapidFollowUpTime, fireRead.Strength));
             bool evaded = tuning.footwork == Footwork.Strafe &&
                 (p.Duck > 0 || Mathf.Abs(p.HeadOffset - headAtLock) > evasionThreshold);
             if (evaded && Random.value < lowAimChance) botHeight = lowAimDrop;

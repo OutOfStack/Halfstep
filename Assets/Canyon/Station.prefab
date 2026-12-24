@@ -7812,6 +7812,7 @@ MonoBehaviour:
   portrait: {fileID: 4157029279834945136}
   title: {fileID: 820956226555422958}
   rivalName: {fileID: 282948837761799998}
+  location: {fileID: 3796551845914192797}
   rotors:
   - {fileID: 8722637431861808564}
   - {fileID: 9151019693178890916}

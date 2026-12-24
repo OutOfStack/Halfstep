@@ -7,7 +7,7 @@ public sealed class RedrockStation : MonoBehaviour
     internal const float Reveal = 1.15f;
     [SerializeField] Camera portrait;
     [SerializeField] CanvasGroup title;
-    [SerializeField] TMPro.TMP_Text rivalName;
+    [SerializeField] TMPro.TMP_Text rivalName, location;
     [SerializeField] Transform[] rotors;
     [SerializeField] MeshFilter[] pennants;
     [SerializeField] ParticleSystem dust;
@@ -67,18 +67,19 @@ public sealed class RedrockStation : MonoBehaviour
     internal void Present(Duel duel)
     {
         bool defeated = duel.Rules.Finished && duel.Rules.Bot.HP > 0 && duel.ResultAge >= .48f;
-        bool closeup = !duel.Choosing && (defeated || duel.Introducing && !duel.Paused);
+        bool closeup = !duel.Choosing && !duel.InTransit && (defeated || duel.Introducing && !duel.Paused);
         if (portrait.gameObject.activeSelf != closeup)
         {
             if (closeup)
             {
                 title.gameObject.SetActive(!defeated);
-                rivalName.text = duel.Sable ? "SABLE" : "RUST JACK";
+                rivalName.text = duel.RivalName;
+                location.text = duel.Run?.Station ?? "REDROCK STATION";
             }
             portrait.gameObject.SetActive(closeup);
             duel.view.enabled = !closeup;
         }
-        if (duel.Choosing || duel.Paused && !duel.Rules.Finished)
+        if (duel.Choosing || duel.Paused && !duel.Rules.Finished && !duel.InTransit)
         {
             if (dust.isPlaying) dust.Pause();
             return;

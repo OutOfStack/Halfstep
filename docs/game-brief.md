@@ -23,6 +23,28 @@ Three amber lights go out. Across the platform, a duelist in a battered leather 
 - **World.** A gritty industrial tournament connects different realities. A tactical officer, a gunslinger and a humanoid mech can share the same arena. Scuffed metal, worn fabric, practical lighting and visible repairs tie them together. Aim for realistic 3D proportions and materials.
 - **Development.** Use Unity with C# and start with free assets. Build an offline duel against a bot first. Private online 1v1 is the next multiplayer goal.
 
+## Bounty Run
+
+Select **Bounty Run** from the loadout. Start at Redrock Station against Rust Jack, descend to Nightfall Mine to face Sable, then challenge the Warden at the Foundry. His visor is exposed above his guard. He commits his shield early, so use **Q** to draw it out. Click to skip a lift ride or portrait. Each match keeps the normal countdown.
+
+First to three rounds wins a match. First to two matches claims the contract. A draw replays the round. Losing two matches to the same rival ends the run.
+
+| Contract | Standard | High stakes, win 2–0 | High stakes, win 2–1 |
+| --- | ---: | ---: | ---: |
+| Rust Jack | 100 | 200 | 50 |
+| Sable | 150 | 300 | 75 |
+| The Warden | 250 | 500 | 125 |
+
+Change the shared weapon (**R**) or skill (**T**) on each board. Shields are always on for both fighters during a run. Equipment purchases affect only the player and last through the remaining contracts.
+
+| Upgrade | Credits | Effect |
+| --- | ---: | --- |
+| Flash Coil | 100 | Halves the cooldown after a full shield raise. |
+| Double Bluff | 100 | Grants a second feint each round. |
+| Reserve Cell | 200 | Refreshes the stim or Quick Hands at the start of every round. |
+
+Spend credits between stops or keep them. The unspent bank at the summit is your score. A new run starts empty. Only the best completed score persists locally. The report's time counts fighting and countdowns. **Esc** pauses a fight. **L** asks before abandoning the run. The standalone controls below apply outside Bounty Run.
+
 ## Controls and HUD
 
 Both fighters share one loadout. The screen opens with pistols, stims and shields selected. Click the options or use **R**, **T** and **G** to preview changes. Rotation starts with pistols. **Start Duel** starts a fresh match. Wait for the three amber lights to go out.
@@ -69,6 +91,8 @@ If the rival starts lifting its shield against your fake, it spends its planned 
 | Longspur | 350 ms | 900 ms | 48 | 34 | 17 | 15 | 20 |
 
 **[Rattler shotgun](proposals.md#p32--rattler-shotgun).** The Rattler uses a 350 ms commitment and 900 ms ordinary recovery. The center pellet deals 10 damage. Six pellets in a fixed ring each deal 5. A full blast deals 40 regardless of body part. The shield stops only the pellets it catches. The round log shows the number of damaging pellets, first exposed location hit and total HP lost.
+
+Against the Rattler, rivals choose a duck on at most 12% of dodges. They favor sidesteps and leans because ducking can put their torso directly in the path of a low blast. Rivals still wait 200–300 ms when reacting to the glint.
 
 **Reloading.** Each round starts full. The Longspur swaps its cylinder after six shots (1.8 s). The Rattler breaks open after two blasts (2 s). The automatic reload replaces the last shot's recovery. Both hands are busy, so the shield and stim are unavailable until the weapon closes. You can still move, duck and lean. Watch the lower-right ammunition count and the **RIVAL RELOADING** cue. The pistol needs no reload.
 
@@ -177,7 +201,7 @@ Try these individually once the first duel works. Each is an open question.
 ### Opponents and progression
 
 - **Bot tracking.** Try improving the bot's aim the longer it tracks you. Can players still learn its habits?
-- **Fighter variety.** Try a gunslinger who recovers from dodges faster, an officer with a stronger guard and a heavy robot that absorbs more damage but leans more slowly. Reuse a humanoid skeleton where possible. One freight lift could stop in different worlds between matches.
+- **Fighter variety.** Try a gunslinger who recovers from dodges faster or a heavy robot that absorbs more damage but leans more slowly. The Warden already uses different guard tactics with the shared combat rules.
 - **Progression.** Award credits after wins. Try equipment grades from D to S and trade protection against weight or recovery time. For competitive matches, test equal equipment budgets so experience unlocks more choices without deciding the outcome.
 
 ### Private online duels

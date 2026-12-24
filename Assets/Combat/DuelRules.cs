@@ -35,6 +35,7 @@ public sealed class Tuning
     public float shotgunCommitTime = .35f, shotgunRecoveryTime = .9f, shotgunReloadTime = 2f;
     public float spreadDegrees = 2.1f;
     public int centerDamage = 10, pelletDamage = 5;
+    public float shotgunDuckCap = .12f;
     public float quickHandsTime = .6f;
 #pragma warning restore CA1051
 
@@ -46,6 +47,8 @@ public sealed class Tuning
     public float ActiveRecoveryTime => Gun switch { Weapon.Revolver => revolverRecoveryTime, Weapon.Shotgun => shotgunRecoveryTime, _ => recoveryTime };
     public float ReloadTime => Gun switch { Weapon.Revolver => revolverReloadTime, Weapon.Shotgun => shotgunReloadTime, _ => 0 };
     public Weapon NextGun => Gun switch { Weapon.Pistol => Weapon.Revolver, Weapon.Revolver => Weapon.Shotgun, _ => Weapon.Pistol };
+
+    public float BotDuckChance(float chance) => Gun == Weapon.Shotgun ? MathF.Min(chance, shotgunDuckCap) : chance;
 
     public Tuning Preview()
     {
@@ -141,7 +144,9 @@ public sealed class Fighter
         ? Math.Clamp(1 - remaining / t.ReloadTime, 0, 1) : 0;
     public float CommitProgress(Tuning t) => Phase == Phase.Commit && t.ActiveCommitTime > 0
         ? Math.Clamp(1 - remaining / t.ActiveCommitTime, 0, 1) : 0;
-    public bool FeintUsed { get; private set; }
+    public Equipment Kit { get; set; }
+    public int FeintsLeft { get; private set; }
+    public bool FeintUsed => FeintsLeft == 0;
     public Part Hit { get; internal set; }
     public float Lean { get; private set; }
     public float Duck { get; private set; }
@@ -175,7 +180,7 @@ public sealed class Fighter
         HP = maxHP = t.hp;
         RoundsLeft = t.Capacity;
         PelletsHit = RayIndex = ShotDamage = 0;
-        if (newMatch) SkillUsed = false;
+        if (newMatch || (Kit & Equipment.ReserveCell) != 0) SkillUsed = false;
         Activated = false;
         boost = 0;
         stimElapsed = 0;
@@ -185,7 +190,8 @@ public sealed class Fighter
         Fired = false;
         ShotsFired = 0;
         FireQueued = false;
-        FeintUsed = plannedFeint = false;
+        FeintsLeft = (Kit & Equipment.DoubleBluff) != 0 ? 2 : 1;
+        plannedFeint = false;
         guardReachedFull = false;
         Hit = Part.Miss;
         dodge = 0;
@@ -265,7 +271,7 @@ public sealed class Fighter
             Guard = Math.Max(0, Guard - dt / t.guardTime);
             if (Guard == 0 && guardReachedFull)
             {
-                GuardCooldown = t.guardCooldown;
+                GuardCooldown = (Kit & Equipment.FlashCoil) != 0 ? t.guardCooldown / 2 : t.guardCooldown;
                 guardReachedFull = false;
             }
         }
@@ -324,7 +330,7 @@ public sealed class Fighter
                 remaining = t.raiseTime;
                 break;
             case Phase.Raise when !FeintUsed && (input.Feint || (plannedFeint && remaining <= TimingTolerance)):
-                FeintUsed = true;
+                FeintsLeft--;
                 Phase = Phase.Feint;
                 remaining = t.feintRecovery;
                 break;
