@@ -1,8 +1,25 @@
 # Halfstep roadmap
 
+## Playable now — Bounty Run
+
+Open [SampleScene](../Assets/Scenes/SampleScene.unity), press **Play**, then select **Bounty Run** at the top of the loadout. **Start Duel** still starts a single match. See the [run rules](game-brief.md#bounty-run) and [playtest notes](proposals.md#p36--bounty-run).
+
+| Stop | Opponent | What to watch for |
+| --- | --- | --- |
+| Redrock Station | Rust Jack | Vary your dodges as he learns your timing. |
+| Nightfall Mine | Sable | Track her across the lift before she draws. |
+| The Foundry | The Warden | Bait his shield with a feint, then attack while it recharges. |
+
+- [x] Illustrated bounty board, standard and high-stakes contracts, three opponents and a summit ending.
+- [x] Moving freight lift, changing skylines, location lighting and skippable introductions.
+- [x] Credits, three gear upgrades, weapon and skill changes between stops.
+- [x] Run report, local best score, replay and return to the standalone loadout.
+
+**Review next** — Measure a first human run against the 10–15 minute target. Check whether each contract feels worth the risk, the gear changes decisions and the boss rewards a well-timed feint.
+
 ## Playable — Redrock Station showcase
 
-Open [SampleScene](../Assets/Scenes/SampleScene.unity) and press **Play**, or [build for Windows](development.md#build-and-run-on-windows). Pick **Rotation** to try every weapon in one match. Start against **Rust Jack**, then press **L** and switch to **Sable** to compare their openings. [Skills and equipment](#1-skills-and-equipment) are next.
+Pick **Rotation** to try every weapon in one standalone match. Start against **Rust Jack**, then press **L** and switch to **Sable** to compare their openings.
 
 ### Showcase checklist
 
@@ -21,13 +38,13 @@ Open [SampleScene](../Assets/Scenes/SampleScene.unity) and press **Play**, or [b
 - **Weapons.** [Longspur](proposals.md#p31--longspur-revolver), [Rattler](proposals.md#p32--rattler-shotgun), pistol and [rotation](proposals.md#p33--weapon-rotation) for both fighters.
 - **[Shared loadout](proposals.md#p35--shared-loadout-screen).** Compare weapon previews, damage, recovery and reloads. Pick a skill and shield setting. Press **L** to change equipment. Recheck [low-aim shotgun balance](proposals.md#muted-weapon-comparisons) before independent loadouts.
 
-## After the showcase
+## Next milestones
 
-### 1. Skills and equipment
+### 1. Content expansion
 
-[Quick Hands](proposals.md#p34--quick-hands) gives up healing for a faster recovery or reload. Press **T** to compare it with the stim. Use the loadout screen to explain the trade before adding more equipment.
+Expand the roster, weapons and environments. Give each new rival a readable opening and a counter the player can discover. Keep [Quick Hands](proposals.md#p34--quick-hands) and the stim as the baseline for evaluating new skills.
 
-**First playable check** — Keep the weapon fixed and switch equipment. Does that change when you attack, defend or heal?
+**First playable check** — Can a player recognize the new threat and pick a different tactic on the second attempt?
 
 ### 2. macOS support
 
@@ -40,6 +57,10 @@ Build a standalone macOS player using Metal and test it on the owner's MacBook. 
 Let two friends start a private online duel, play a first-to-three match and rematch together.
 
 **First playable check** — Play from two machines. Check that both players see the same countdown, shot outcomes, score and match result under network delay.
+
+### 4. Release polish
+
+Review final character deformation, animation transitions, audio balance, input and accessibility. Test a clean install through the end of a run on both desktop platforms.
 
 ## How we check each milestone
 

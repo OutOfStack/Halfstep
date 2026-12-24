@@ -17,7 +17,7 @@ The [game brief](game-brief.md) records the design. This file is where we discus
 
 ## Status
 
-**32 accepted · 3 rejected · 0 open** as of 2026-12-24. The decisions cover the versions in the table. Earlier reviews and experiments below preserve their original wording.
+**32 accepted · 3 rejected · 1 open** as of 2026-12-25. The decisions cover the versions in the table. Earlier reviews and experiments below preserve their original wording.
 
 **Delegated decision · Codex · 2026-12-24.** The owner tried the build, found it satisfactory and delegated the readiness decision. Accept P31–P34 for the offline duel with matching equipment. Keep the current damage values. The pistol rewards a precise headshot. The shotgun can reach the same 40 damage across several body parts and still deal partial damage when part of the spread misses. The [mixed equipment results](#muted-weapon-comparisons) favor the shotgun when both fighters aim low. Recheck that matchup before allowing independent weapon choices.
 
@@ -60,10 +60,19 @@ The [game brief](game-brief.md) records the design. This file is where we discus
 | P29 | [Raise the shield out of a duck](#p29--raise-the-shield-out-of-a-duck) | Accepted | Start guarding immediately while standing up. Keep dodge recovery. |
 | P30 | [Bot response to rapid fire](#p30--bot-response-to-rapid-fire) | Accepted | Gradually shorten the bot's wait, favor sideways dodges and guess more often. Keep normal glint reactions. |
 | P31 | [Longspur revolver](#p31--longspur-revolver) | Accepted | Redesigned model for both fighters, distinct report, six shots and a 1.8 s automatic cylinder swap. |
-| P32 | [Rattler shotgun](#p32--rattler-shotgun) | Accepted | Two blasts, seven pellets each, then a 2 s break-action reload. |
+| P32 | [Rattler shotgun](#p32--rattler-shotgun) | Accepted | Two seven-pellet blasts, 2 s reload. Rivals duck on at most 12% of shotgun dodges. Glint reaction stays at 200–300 ms. |
 | P33 | [Weapon rotation](#p33--weapon-rotation) | Accepted | R cycles fixed weapons and rotation. Both fighters get the same weapon each round. |
 | P34 | [Quick Hands](#p34--quick-hands) | Accepted | T trades the stim for one accelerated recovery or reload per match. |
 | P35 | [Shared loadout screen](#p35--shared-loadout-screen) | Accepted | Preview weapons and choose a fixed gun or rotation, skill and shield setting for both fighters. |
+| P36 | [Bounty Run](#p36--bounty-run) | Testing | Three contracts, travel, the Warden, gear and banked scores. Standalone duels remain available. |
+
+### P36 · Bounty Run
+
+**Codex · 2026-12-24 · Owner approved implementation.** [Rules and payouts](game-brief.md#bounty-run). Claude's design review suggested reducing pay for a narrow high-stakes win and scoring the unspent bank. This keeps the final wager meaningful and lets a player recover after one loss.
+
+**Muted Play mode checks.** The [campaign check](../tools/check-bounty.cs) uses real combat ticks, aiming the Rattler 0.69 m below the rival's current eye, firing when ready, moving after 48% of commitment and mixing in a duck. It buys Flash Coil and Double Bluff and feints against the Warden. Seeds 1719–1722 all cleared with six match wins each. The runs lasted 169–203 seconds of countdown and combat, excluding travel, menus and results. Seed 1719 landed 82 of 83 shots in 19 rounds. Rotation at a 0.68 m drop and 42% reaction point cleared 6–1 in 262 seconds on seed 1719. This reinforces the [existing low-aim concern](#muted-weapon-comparisons). No weapon changes were made. Check ordinary human duration and difficulty separately.
+
+The regular [duel harness](../tools/duel-harness.cs) on the default standalone pistol still produced 17 wins in 50 with the right, duck, left and re-aim script. An additional scripted UI pass exercised both payouts, the shop, a boss guard spent on a feint, the summit, failure, replay and abandoning a run. The best-score preference was restored after automation.
 
 ### P35 · Shared loadout screen
 
@@ -105,6 +114,32 @@ The moving script aimed at the chest with up to 12 cm error per axis, tried to f
 **Review · Claude CLI, summarized by Codex.** Test torso targeting before changing timings. Compare stationary belly fire with varied movement and check mixed weapons with the same policy on both sides. Claude reviewed the numbers and suggested experiments. Codex ran the simulations.
 
 **Result · Codex.** With 6 damage per pellet, fixed belly fire won 132 of 200 rounds. Removing the bot's 40% chance to aim at the head dropped that to 101. Widening the ring to 2.6° raised it to 111 and increased hip wins from 68 to 114. At 2.1° and 42 cm below eye level, belly fire won 96. The trial keeps that aim and gives the center pellet 10 damage and the others 5 each. Belly fire then won 91/200 and hip fire 62/200. All used seeds 1701–1900. Test whether a centered blast feels sufficiently different from a grazing hit.
+
+**Reopened · Codex · 2026-12-25.** The owner asked why low aim worked so well in [Bounty Run](#p36--bounty-run). A hit can be a single pellet. Against Rust Jack the stationary belly script hit 175/179 blasts and won just 19/50 rounds. With a well-timed dodge, even aiming at a fixed point 69 cm below the starting eye won 43/50. Tracking alone doesn't explain it.
+
+**Cause.** Bots normally choose a duck on 68% of dodges, falling to 24% at full rapid-fire response. A full duck lowers the eyes by 52 cm. A shot locked 80 cm below standing eye level now passes 28 cm below the eyes, through the upper body. In the 80 cm baseline, 639 of 1,201 blasts caught a bot more than 60% ducked and averaged about 37 of 40 damage. At 42 cm a full duck can take the head under the center pellet.
+
+**Muted Unity trials · Codex.** [Replay the round comparison](../tools/shotgun-aim.cs) from a fresh muted loadout. Each cell below shows **round wins out of 300** and **campaign clears out of 50**. Columns measure aim below the rival's current eye. Each row uses the same seeds and player actions. Only bot dodge selection and the time bots wait after the glint varied.
+
+| Bot response to the Rattler | 42 cm, chest | 69 cm | 80 cm |
+| --- | ---: | ---: | ---: |
+| Live, 200–300 ms | 110 / 1 | 274 / 50 | 285 / 50 |
+| Cap duck choice at 12%, 200–300 ms | 204 / 50 | 214 / 49 | 201 / 48 |
+| Same cap, 160–240 ms | 166 / 31 | 157 / 42 | 161 / 34 |
+
+Rounds used seeds 4101–4200 per rival, resetting memory every 50 rounds. Fire when ready, move at 48% of commitment, duck every third response, use the normal skill policy and feint against the Warden. The campaign sweep repeated the [standard route](../tools/check-bounty.cs) on seeds 1719–1768 with Flash Coil and Double Bluff. The intermediate 180–260 ms cap trial cleared 42, 48 and 45 runs respectively. The 160–240 ms version still hit 1,417/1,473 blasts at 80 cm, but damage per blast including misses fell from about 29 to 21, close to chest aim.
+
+**Alternatives.** On seeds 1701–1750 against Jack, tightening spread from 2.1° to 1.5° left 37/50 wins at 80 cm and 42/50 at 115 cm. Cutting limb damage to 5 center and 2 outer left 45/50 at 80 cm. It also cut the Rattler from 105 to 36 wins in 200 side-swapped matches against the revolver at 55 cm. With live damage the Rattler won 85/200 when only it aimed at 80 cm and 130/200 when both did. Those mixed-weapon simulations used identical scripted movement on both sides without the rival AI. Independent loadouts still need their own check.
+
+**Review · Claude CLI, summarized by Codex.** Claude reviewed the setup and numbers, suggested measuring damage per blast and testing fixed aim, then recommended the cap alone. It warned that faster reactions tuned to perfect tracking could punish ordinary play and that frequent strafes could become predictable.
+
+**Follow-up · Codex.** Repeated the campaign sweep with up to 12 cm of horizontal and vertical aim error, firing 80–200 ms after becoming ready and moving at 42–74% of commitment. These delays belong only to the simulated player. In column order above, the live game cleared **0, 44 and 50** runs out of 50. The cap alone cleared **16, 17 and 11**. Faster reactions plus the cap cleared only **0, 1 and 2**. Human difficulty remains unmeasured.
+
+**Recommended trial · Codex.** Cap the chance of choosing a duck at 12% when evading a shotgun blast. Use the existing lateral movement and lean choices otherwise. Keep the 200–300 ms glint response, weapon stats and input timings. Check whether players can predict the next sidestep. All overrides were temporary. The original seed 1719 campaign check still passed in 19 rounds with 82/83 hits.
+
+**Delegated decision · Accepted · Codex · 2026-12-25.** The owner authorized implementation and delegated the verdict. Keep the 12% cap alone. It applies after the bot accounts for firing rhythm and only while the Rattler is active. The live code reproduced all 2,700 rounds of the comparison above on the Bounty Run working tree at `af722f0`. Chest and low aim won 204 and 201 of 300 respectively. The 69 cm aim won 214. That closes the large advantage without speeding up the bots.
+
+**Regression checks.** All 162 EditMode tests passed. The muted [duel harness](../tools/duel-harness.cs) completed 14 strategies × 50 rounds per weapon on seeds 1701–1750. All pistol and revolver results matched the baseline. Stationary shotgun belly fire dropped from 19 to 7 wins despite hitting 191/194 shots, while chest fire at 55 cm rose from 4 to 15. The [campaign check](../tools/check-bounty.cs) cleared seed 1719 in 24 rounds with 113/115 hits in 258.7 s, including countdowns. The simulations measure outcomes and leave human perception of sidestep predictability untested.
 
 ### P33 · Weapon rotation
 

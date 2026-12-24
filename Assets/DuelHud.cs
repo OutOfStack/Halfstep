@@ -25,7 +25,9 @@ public sealed class DuelHud : MonoBehaviour
     RectTransform sheet, history;
     Text elapsed, pages, times, actors, actions, changes, controls, modes, resume;
     int page;
-    string RivalName => duel.Sable ? "SABLE" : "RUST JACK";
+    Text menuHint, contract, station;
+    GameObject contractPlate;
+    string RivalName => duel.Bot.Warden ? "WARDEN" : duel.RivalName;
     float dealtUntil, takenUntil, edgeUntil, resultTime;
     int previousPlayer = -1, previousBot = -1;
 
@@ -87,6 +89,10 @@ public sealed class DuelHud : MonoBehaviour
         score.fontSize = 17;
         score.color = Muted;
         Plate(score, 204, 44);
+        contract = Label("Contract", new Vector2(.5f, 1), -84);
+        contract.fontSize = 17;
+        contract.color = Amber;
+        contractPlate = Plate(contract, 302, 30);
         playerStim = StimLabel("Your stim", playerStatus, true);
         botStim = StimLabel("Rival stim", botStatus, false);
         warning = Label("Rival aim", new Vector2(.5f, 1), -164);
@@ -155,9 +161,8 @@ public sealed class DuelHud : MonoBehaviour
             slash.anchoredPosition = new Vector2(27 + 8 * i, -30 + i * 2);
             slash.localRotation = Quaternion.Euler(0, 0, -22);
         }
-        var station = SheetLabel(sheet, "Station", 60, 14, 244);
+        station = SheetLabel(sheet, "Station", 60, 14, 244);
         station.color = Amber;
-        station.text = "REDROCK STATION";
         elapsed = SheetLabel(sheet, "Elapsed", 286, 14, 158, TextAnchor.UpperRight);
         elapsed.color = Muted;
         var title = notice.rectTransform;
@@ -187,8 +192,7 @@ public sealed class DuelHud : MonoBehaviour
         footer.anchorMin = footer.anchorMax = footer.pivot = Vector2.zero;
         resume = SheetLabel(footer, "Continue hint", 24, 14, 290);
         resume.color = Amber;
-        var kit = SheetLabel(footer, "Loadout hint", 308, 14, 136, TextAnchor.UpperRight);
-        kit.text = "[L]   LOADOUT";
+        menuHint = SheetLabel(footer, "Loadout hint", 308, 14, 136, TextAnchor.UpperRight);
         sheet.gameObject.SetActive(false);
     }
 
@@ -350,6 +354,13 @@ public sealed class DuelHud : MonoBehaviour
         bool healthChanged = hp != previousPlayer || enemy != previousBot;
         if (healthChanged)
         {
+            var run = duel.Run;
+            station.text = run?.Station ?? "REDROCK STATION";
+            contract.gameObject.SetActive(run != null);
+            contractPlate.SetActive(run != null);
+            if (run != null)
+                contract.text = $"0{run.Stage} / 03     MATCHES   {run.MatchWins} - {run.MatchLosses}     {run.Payout} CR";
+            menuHint.text = run == null ? "[L]   LOADOUT" : "[L]   LEAVE RUN";
             playerStatus.text = $"YOU     {hp}";
             botStatus.text = $"{enemy}     {RivalName}";
             score.text = $"<color=#{ColorUtility.ToHtmlStringRGB(Ivory)}><size=27>{rules.PlayerWins}</size></color>      FIRST TO {rules.WinsRequired}      " +
@@ -455,7 +466,8 @@ public sealed class DuelHud : MonoBehaviour
                 string result = hp > 0 ? "WON" : "LOST";
                 notice.text = hp == enemy ? "DRAW" : rules.MatchFinished ? $"MATCH {result}" : $"ROUND {result}";
                 elapsed.text = $"{(rules.MatchFinished ? duel.MatchTime : duel.RoundTime):0.0} s";
-                resume.text = rules.MatchFinished ? "CLICK TO REMATCH" : hp == enemy ? "CLICK TO REPLAY ROUND" : "CLICK FOR NEXT ROUND";
+                resume.text = rules.MatchFinished ? duel.Run == null ? "CLICK TO REMATCH" : "CLICK TO CONTINUE"
+                    : hp == enemy ? "CLICK TO REPLAY ROUND" : "CLICK FOR NEXT ROUND";
                 sheet.sizeDelta = new Vector2(sheet.sizeDelta.x, 168);
             }
             if (!duel.ShowingFall && !history.gameObject.activeSelf)
@@ -478,15 +490,21 @@ public sealed class DuelHud : MonoBehaviour
             string accent = ColorUtility.ToHtmlStringRGB(Amber);
             controls.text = $"<color=#{accent}>CONTROLS</color>\n[A/D]   {move}\n[S]   DUCK\n[LMB]   FIRE\n[Q]   FEINT\n[E]   USE SKILL"
                 + (shields ? "\n[RMB]   GUARD" : "");
-            modes.text = $"<color=#{accent}>SWITCH & RESTART</color>\n[R]   {(duel.tuning.RotateWeapons ? "ROTATION" : gun)}\n" +
-                $"[T]   {(quick ? "QUICK HANDS" : "STIM")}\n[F]   {mode}\n[G]   SHIELD {(shields ? "ON" : "OFF")}";
+            if (duel.Run is { } run)
+            {
+                modes.text = $"<color=#{accent}>BOUNTY RUN</color>\n{(run.HighRisk ? "HIGH STAKES" : "STANDARD")}   /   {run.Payout} CR\nBANK   {run.Credits} CR";
+                for (int i = 0; i < 3; i++)
+                    if (run.Owned(i)) modes.text += "\n" + BountyRun.Gear(i);
+            }
+            else modes.text = $"<color=#{accent}>SWITCH & RESTART</color>\n[R]   {(duel.tuning.RotateWeapons ? "ROTATION" : gun)}\n" +
+                    $"[T]   {(quick ? "QUICK HANDS" : "STIM")}\n[F]   {mode}\n[G]   SHIELD {(shields ? "ON" : "OFF")}";
             sheet.sizeDelta = new Vector2(sheet.sizeDelta.x, 185 + controls.preferredHeight);
             resume.text = "[ESC]   OR CLICK TO RESUME";
         }
         weapon.text = hints ? "" : p.Guard > 0 ? "LOWER SHIELD TO FIRE" : p.FireQueued ? "SHOT QUEUED" : p.Phase switch
         {
             Phase.Ready when !p.CanDodge => "DODGE RECOVERING",
-            Phase.Ready => p.FeintUsed ? "[LMB]  FIRE" : "[LMB]  FIRE     [Q]  FEINT",
+            Phase.Ready => p.FeintUsed ? "[LMB]  FIRE" : p.FeintsLeft > 1 ? "[LMB]  FIRE     [Q]  FEINT x2" : "[LMB]  FIRE     [Q]  FEINT",
             Phase.Raise => p.FeintUsed ? "RAISING" : "RAISING     [Q]  FEINT",
             Phase.Feint => "FEINT   /   LOWERING",
             Phase.Commit => "COMMITTED",

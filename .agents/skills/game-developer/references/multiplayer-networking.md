@@ -142,14 +142,18 @@ public class PredictivePlayer : MonoBehaviour
     private Queue<InputState> _pendingInputs = new Queue<InputState>();
     private int _sequenceNumber = 0;
     private Vector3 _predictedPosition;
+    private InputAction _move;
+
+    private void Awake() => _move = InputSystem.actions.FindAction("Player/Move", true); // UnityEngine.InputSystem
 
     void Update()
     {
         // Gather input
+        Vector2 move = _move.ReadValue<Vector2>();
         Vector3 movement = new Vector3(
-            Input.GetAxis("Horizontal"),
+            move.x,
             0,
-            Input.GetAxis("Vertical")
+            move.y
         ) * _moveSpeed * Time.deltaTime;
 
         // Create input state

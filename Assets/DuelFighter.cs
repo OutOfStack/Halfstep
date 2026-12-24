@@ -60,6 +60,13 @@ public sealed class DuelFighter : MonoBehaviour
     Quaternion helmetRest;
     public Transform Eye => eye;
     internal bool Sable { get; set; }
+    internal bool Warden { get; set; }
+
+    internal void ShowHands(bool visible)
+    {
+        pistol.gameObject.SetActive(visible);
+        viewWrist.gameObject.SetActive(visible);
+    }
     bool firstPerson;
     Quaternion guardRest, elbowRest, pistolRotation, carry;
     Vector3 pistolPosition, gunGrip, wristSway;
@@ -299,7 +306,7 @@ public sealed class DuelFighter : MonoBehaviour
         }
 
         // Jack turns his pistol upright. Sable lowers hers and dips her hat.
-        float salute = Sable ? 0 : lift - .35f * lower;
+        float salute = Sable ? 0 : Warden ? -.6f * lift : lift - .35f * lower;
         shoulder.localRotation = Quaternion.Slerp(shoulder.localRotation, Quaternion.Euler(-17, 0, 13), settle);
         elbow.localRotation = Quaternion.Slerp(elbow.localRotation, Quaternion.Euler(-12 - 118 * salute, 0, 0), settle);
         pistol.localRotation = Quaternion.Slerp(pistol.localRotation, Quaternion.Euler(84 - 10 * salute, 0, -22), settle);
@@ -461,7 +468,8 @@ public sealed class DuelFighter : MonoBehaviour
         {
             // Lift the mask toward the challenger without moving the eye or hit zones.
             float glance = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.7f, 2.67f, secondsLeft));
-            helmet.localRotation = (Sable ? Quaternion.Euler(14 * glance, -18 * glance, 5 * glance)
+            helmet.localRotation = (Warden ? Quaternion.Euler(22 * glance, 0, 0)
+                : Sable ? Quaternion.Euler(14 * glance, -18 * glance, 5 * glance)
                 : Quaternion.Euler(11 * glance, 17 * glance, -6 * glance)) * helmetRest;
         }
         var raised = Sable ? Quaternion.Euler(-18, 0, -13) : Quaternion.Euler(-34, 0, -6);

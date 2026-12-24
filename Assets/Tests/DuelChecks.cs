@@ -1157,6 +1157,17 @@ public class MatchChecks
 
 public class FireReadChecks
 {
+    [TestCase(Weapon.Shotgun, .68f, .12f)]
+    [TestCase(Weapon.Shotgun, .24f, .12f)]
+    [TestCase(Weapon.Shotgun, .05f, .05f)]
+    [TestCase(Weapon.Pistol, .68f, .68f)]
+    [TestCase(Weapon.Revolver, .24f, .24f)]
+    public void OnlyTheShotgunCapsTheBotsDuckChance(Weapon gun, float chance, float expected)
+    {
+        var tuning = new Tuning { Gun = gun };
+        Assert.That(tuning.BotDuckChance(chance), Is.EqualTo(expected));
+    }
+
     [Test]
     public void OnlyTheLatestPairOfShotsInThisRoundCounts()
     {

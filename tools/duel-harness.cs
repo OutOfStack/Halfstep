@@ -54,7 +54,7 @@ try
         $"{t.Gun}, recovery {t.ActiveRecoveryTime * 1000:0} ms{load}");
     report.AppendLine($"commit {t.ActiveCommitTime * 1000:0} ms, duck/step {t.dodgeTime * 1000:0} ms, lean {t.leanTime * 1000:0} ms, " +
         $"distance {duel.leanDistance} m, " +
-        $"bot reaction {duel.reaction.x * 1000:0}-{duel.reaction.y * 1000:0} ms, guess {duel.guessChance:P0}, duck {duel.duckChance:P0}, " +
+        $"bot reaction {duel.reaction.x * 1000:0}-{duel.reaction.y * 1000:0} ms, guess {duel.guessChance:P0}, duck {t.BotDuckChance(duel.duckChance):P0}, " +
         $"readAfter {duel.readAfter}, rapid-fire response {(duel.rapidFireIntervals == Vector2.zero ? "off" : "on")}");
     if (firstTo.HasValue)
     {

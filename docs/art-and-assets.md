@@ -10,7 +10,9 @@ The [station source](../Art/Redrock.blend) contains the fixed steelwork and a ro
 
 The [daylight arena](duelist.png) is playable in [SampleScene](../Assets/Scenes/SampleScene.unity). The horizon sits below the rival's head so the mask reads against open sky.
 
-In Unity, **Freight lift → Canyon** contains the curved **Horizon**, the nearer **Badlands** cliffs and the **Headframe** towers, cables and rails. The [headframe source](../Art/Headframe.blend) exports to [Headframe.fbx](../Assets/Canyon/Headframe.fbx). Keep the material order and bind Rivet to Brass. The new frame carries the original three amber **Signal** lights. The old gantry, shutter, side walls and work lights are disabled.
+In Unity, **Freight lift → Canyon** contains the curved **Horizon**, the nearer **Badlands** cliffs and the **Headframe** towers, cables and rails. The [headframe source](../Art/Headframe.blend) exports to [Headframe.fbx](../Assets/Canyon/Headframe.fbx). Keep the material order and bind Rivet to Brass. The new frame carries the original three amber **Signal** lights.
+
+[BountyLift](../Assets/Canyon/BountyLift.cs) builds the passing shaft, mining towers, lights and furnace skyline from the deck and signal meshes. Moving the scenery keeps the fighting plane fixed. The lift restores the original lighting and horizon when returning to the standalone loadout.
 
 The low **Directional Light** casts diagonal shadows across the lift. The lights under **Freight lift → Lift lighting** fill in the character and gun. Tune ACES, bloom and color in the [scene profile](../Assets/Settings/SampleSceneProfile.asset). Keep dust low over the deck so it clears the rival's visor and muzzle. The shot glint projects along the sightline to the muzzle, in front of the player's gun. Check it with each weapon raised and the two fighters at opposite ends of their movement range.
 
@@ -55,11 +57,13 @@ These [Poly Haven assets are CC0](https://polyhaven.com/license) and require no 
 
 | Material | Artist | Use |
 | --- | --- | --- |
-| [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) | Rob Tuytel | Shutter, center floor and structural steel |
+| [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) | Rob Tuytel | Center floor and structural steel |
 | [Metal Plate](https://polyhaven.com/a/metal_plate) | Rob Tuytel | Side tread plates |
 | [Rusty Metal 03](https://polyhaven.com/a/rusty_metal_03) | Amal Kumar | Worn rails and painted details |
 
 ### Fighter assets
+
+[The Warden](../Assets/Fighter/Warden.prefab) uses the duelist rig and four replacement shells. His copper armor, visor cage and marshal badges are original Halfstep meshes. Run [Warden.py](../Art/Warden.py) in Blender from the repository root to export [Warden.blend](../Art/Warden.blend) and bake its color and normal maps. Keep the Steel, Leather, Glass and Light slots. The three 16:9 board posters in [Assets/Loadout](../Assets/Loadout) are Unity renders of the actual rivals under their respective station lights.
 
 [Sable](../Assets/Fighter/Sable.prefab) inherits the duelist rig and changes only the Optics, Jacket, GunArm and GuardArm shells. The brim adds no hit zone. Run [sable.py](../Art/sable.py) in Blender from the repository root to bake and export [Sable.blend](../Art/Sable.blend) to [Assets/Fighter](../Assets/Fighter). Keep the 4096² color atlas, 2048² normal map and Cloth, Leather, Glass, Steel and Light materials together.
 
