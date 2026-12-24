@@ -8,54 +8,108 @@ public sealed class DuelHud : MonoBehaviour
     [SerializeField] Text playerStatus, botStatus, notice, prompt, weapon, dealt, taken;
     [SerializeField] RectTransform playerHealth, botHealth;
     [SerializeField] GameObject reticle, shade;
+    [SerializeField] Font displayFont;
     [Tooltip("P01: show an amber marker where the committed shot will go.")]
     [SerializeField] bool shotMarker = true;
     Duel duel;
-    RectTransform marker, lockPoint, shiftLine, track, playerMark, feetMark, aimMark;
-    Text position, warning, modes, shield, score, playerStim, botStim, ammo;
+    GameObject display, warningPlate, weaponPlate, shieldPlate, ammoPlate, dealtPlate, takenPlate, promptPlate;
+    static readonly Color Steel = new Color32(16, 25, 34, 222);
+    static readonly Color Ivory = new Color32(255, 243, 219, 255);
+    static readonly Color Amber = new Color32(255, 180, 77, 255);
+    static readonly Color Muted = new Color32(184, 199, 209, 255);
+    static readonly Color Line = new Color32(92, 113, 127, 255);
+    RectTransform marker, lockPoint, shiftLine, movement, track, playerMark, feetMark, aimMark;
+    Text position, warning, shield, score, playerStim, botStim, ammo;
     int lastAmmo = -1;
     const int RowsPerPage = 9;
-    RectTransform history;
-    Text pages, times, actors, actions, changes;
+    RectTransform sheet, history;
+    Text elapsed, pages, times, actors, actions, changes, controls, modes, resume;
     int page;
-    Vector2 noticeHome;
-    float dealtUntil, takenUntil, edgeUntil;
+    string RivalName => duel.Sable ? "SABLE" : "RUST JACK";
+    float dealtUntil, takenUntil, edgeUntil, resultTime;
     int previousPlayer = -1, previousBot = -1;
 
     internal void SetVisible(bool visible)
     {
         enabled = visible;
-        weapon.transform.parent.gameObject.SetActive(visible);
+        display.SetActive(visible);
     }
 
     void Awake()
     {
         duel = GetComponent<Duel>();
+        display = weapon.transform.parent.gameObject;
+        if (displayFont)
+        {
+            foreach (var label in display.GetComponentsInChildren<Text>(true))
+            {
+                label.font = displayFont;
+                label.fontStyle = FontStyle.Normal;
+                label.verticalOverflow = VerticalWrapMode.Overflow;
+            }
+        }
+        playerStatus.color = weapon.color = Ivory;
+        botStatus.color = prompt.color = Amber;
+        playerHealth.GetComponent<Graphic>().color = Ivory;
+        botHealth.GetComponent<Graphic>().color = Amber;
+        playerStatus.fontSize = botStatus.fontSize = 24;
+        prompt.fontSize = 20;
+        weapon.fontSize = 20;
+        Nameplate(playerStatus);
+        Nameplate(botStatus);
+        dealtPlate = Plate(dealt, 286, 33);
+        takenPlate = Plate(taken, 286, 33);
+        promptPlate = Plate(prompt, 454, 42);
         position = Label("Footwork", new Vector2(.5f, 0), 83);
-        track = Bar("Movement range", weapon.transform.parent, 240, 5, new Color(.38f, .47f, .54f));
-        track.anchorMin = track.anchorMax = new Vector2(.5f, 0);
-        track.anchoredPosition = new Vector2(0, 83);
-        Mark(Bar("Left edge", track, 3, 12, playerStatus.color), -1, 0);
-        Mark(Bar("Right edge", track, 3, 12, playerStatus.color), 1, 0);
-        playerMark = Bar("You", track, 10, 17, playerStatus.color);
-        feetMark = Bar("Foot position", track, 16, 4, playerStatus.color);
-        aimMark = Bar("Rival target", track, 22, 6, botStatus.color);
-        score = Label("Match score", new Vector2(.5f, 1), -40);
+        movement = Bar("Movement", weapon.transform.parent, 332, 44, Steel);
+        movement.anchorMin = movement.anchorMax = new Vector2(.5f, 0);
+        movement.anchoredPosition = new Vector2(0, 80);
+        track = Bar("Movement range", movement, 242, 4, Line);
+        track.anchoredPosition = new Vector2(0, -2);
+        for (int i = -2; i <= 2; i++)
+            Mark(Bar("Range tick", track, 3, i % 2 == 0 ? 13 : 7, Muted), i * .5f, 0);
+        foreach (int side in new[] { -1, 1 })
+        {
+            var key = Label("Move", Vector2.one * .5f, 0);
+            key.rectTransform.SetParent(movement, false);
+            key.rectTransform.sizeDelta = new Vector2(30, 30);
+            key.rectTransform.anchoredPosition = new Vector2(145 * side, 0);
+            key.text = side < 0 ? "A" : "D";
+            key.color = Muted;
+            key.fontSize = 17;
+        }
+        playerMark = Bar("You", track, 9, 17, Ivory);
+        feetMark = Bar("Foot position", track, 17, 4, Ivory);
+        aimMark = Bar("Rival target", track, 12, 12, Amber);
+        aimMark.localRotation = Quaternion.Euler(0, 0, 45);
+        score = Label("Match score", new Vector2(.5f, 1), -45);
         score.supportRichText = true;
+        score.fontSize = 17;
+        score.color = Muted;
+        Plate(score, 204, 44);
         playerStim = StimLabel("Your stim", playerStatus, true);
         botStim = StimLabel("Rival stim", botStatus, false);
-        warning = Label("Rival aim", new Vector2(.5f, 1), -82);
-        warning.fontSize = 23;
-        modes = Label("Playtest modes", new Vector2(.5f, 0), 27);
+        warning = Label("Rival aim", new Vector2(.5f, 1), -164);
+        warning.fontSize = 21;
+        warningPlate = Plate(warning, 202, 36);
         shield = Label("Guard state", new Vector2(0, 0), 46);
-        shield.rectTransform.sizeDelta = new Vector2(310, 36);
-        shield.rectTransform.anchoredPosition = new Vector2(193, 46);
-        shield.alignment = TextAnchor.MiddleLeft;
+        shield.rectTransform.anchoredPosition = new Vector2(121, 46);
+        shieldPlate = Plate(shield, 192, 40);
         ammo = Label("Rounds left", Vector2.right, 46);
         ammo.text = "";
-        ammo.rectTransform.anchoredPosition = new Vector2(-193, 46);
-        ammo.rectTransform.sizeDelta = new Vector2(310, 36);
-        ammo.alignment = TextAnchor.MiddleRight;
+        ammo.rectTransform.anchoredPosition = new Vector2(-121, 46);
+        ammoPlate = Plate(ammo, 192, 40);
+        weapon.rectTransform.anchoredPosition = new Vector2(0, 35);
+        weaponPlate = Plate(weapon, 332, 38);
+        foreach (var mark in reticle.GetComponentsInChildren<Graphic>())
+        {
+            if (mark.TryGetComponent<Shadow>(out var shadow)) shadow.enabled = false;
+            else mark.rectTransform.sizeDelta = new Vector2(5, 5);
+            var outline = mark.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0, 0, 0, .95f);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            mark.color = Color.white;
+        }
         marker = (RectTransform)Instantiate(reticle, reticle.transform.parent).transform;
         marker.name = "Shot marker";
         foreach (var mark in marker.GetComponentsInChildren<Graphic>())
@@ -64,34 +118,93 @@ public sealed class DuelHud : MonoBehaviour
         lockPoint.localRotation = Quaternion.Euler(0, 0, 45);
         Bar("Inset", lockPoint, 6, 6, new Color(.15f, .1f, .05f, .9f));
         shiftLine = Bar("Shot shift", marker.parent, 0, 2, new Color(1, .77f, .4f, .65f));
-        noticeHome = notice.rectTransform.anchoredPosition;
-        history = Bar("Round history", weapon.transform.parent, 510, 0, new Color(.035f, .055f, .09f, .94f));
-        history.pivot = new Vector2(.5f, 1);
-        history.anchoredPosition = new Vector2(0, 128);
-        HistoryLabel("Title", 24, 12, 210).text = "ROUND LOG";
-        pages = HistoryLabel("Pages", 258, 12, 228, TextAnchor.UpperRight);
-        pages.color = botStatus.color;
-        var line = Bar("Divider", history, 462, 1, new Color(.38f, .47f, .54f));
-        line.anchorMin = line.anchorMax = new Vector2(.5f, 1);
-        line.anchoredPosition = new Vector2(0, -43);
-        times = HistoryLabel("Time", 24, 53, 98);
-        times.color = new Color(.7f, .78f, .84f);
-        actors = HistoryLabel("Fighter", 114, 53, 80);
-        actions = HistoryLabel("Hit or heal", 206, 53, 182);
-        changes = HistoryLabel("HP change", 390, 53, 96, TextAnchor.UpperRight);
+        shade.transform.SetAsFirstSibling();
+        BuildRecap();
     }
 
-    Text HistoryLabel(string title, float x, float y, float width, TextAnchor alignment = TextAnchor.UpperLeft)
+    static GameObject Plate(Text label, float width, float height, float offset = 0)
+    {
+        var r = label.rectTransform;
+        var plate = Bar(label.name + " panel", r.parent, width, height, Steel);
+        plate.anchorMin = plate.anchorMax = r.anchorMin;
+        plate.anchoredPosition = r.anchoredPosition + new Vector2(0, offset);
+        plate.SetAsFirstSibling();
+        return plate.gameObject;
+    }
+
+    static void Nameplate(Text label)
+    {
+        Plate(label, 286, 63, -6);
+        for (int i = 1; i < 5; i++)
+        {
+            var tick = Bar("Health notch", label.transform, 2, 9, Steel);
+            tick.anchoredPosition = new Vector2(i * 52 - 130, -26);
+        }
+    }
+
+    void BuildRecap()
+    {
+        // Keep the center and gun side of the frame clear for the winner.
+        sheet = Bar("Duel recap", weapon.transform.parent, 468, 0, new Color32(16, 25, 34, 251));
+        sheet.anchorMin = sheet.anchorMax = sheet.pivot = Vector2.up;
+        sheet.anchoredPosition = new Vector2(25, -136);
+        for (int i = 0; i < 3; i++)
+        {
+            var slash = Bar("Brand", sheet, 5, 11 + i * 4, Amber);
+            slash.anchorMin = slash.anchorMax = Vector2.up;
+            slash.anchoredPosition = new Vector2(27 + 8 * i, -30 + i * 2);
+            slash.localRotation = Quaternion.Euler(0, 0, -22);
+        }
+        var station = SheetLabel(sheet, "Station", 60, 14, 244);
+        station.color = Amber;
+        station.text = "REDROCK STATION";
+        elapsed = SheetLabel(sheet, "Elapsed", 286, 14, 158, TextAnchor.UpperRight);
+        elapsed.color = Muted;
+        var title = notice.rectTransform;
+        title.SetParent(sheet, false);
+        title.anchorMin = title.anchorMax = title.pivot = Vector2.up;
+        title.anchoredPosition = new Vector2(22, -32);
+        title.sizeDelta = new Vector2(420, 73);
+        notice.alignment = TextAnchor.MiddleLeft;
+        notice.fontSize = 51;
+        history = Bar("Round history", sheet, 420, 1, Line);
+        history.anchorMin = history.anchorMax = history.pivot = Vector2.up;
+        history.anchoredPosition = new Vector2(24, -144);
+        var heading = SheetLabel(history, "Title", 0, -33, 200);
+        heading.text = "ROUND LOG";
+        heading.color = Amber;
+        pages = SheetLabel(history, "Pages", 200, -33, 220, TextAnchor.UpperRight);
+        pages.color = Muted;
+        times = SheetLabel(history, "Time", 0, 10, 78);
+        times.color = Muted;
+        actors = SheetLabel(history, "Fighter", 83, 10, 94);
+        actions = SheetLabel(history, "Hit or heal", 180, 10, 149);
+        changes = SheetLabel(history, "HP change", 330, 10, 90, TextAnchor.UpperRight);
+        controls = SheetLabel(sheet, "Controls", 24, 111, 226);
+        modes = SheetLabel(sheet, "Playtest modes", 256, 111, 188);
+        controls.lineSpacing = modes.lineSpacing = 1.28f;
+        var footer = Bar("Continue", sheet, 468, 54, new Color32(34, 48, 59, 255));
+        footer.anchorMin = footer.anchorMax = footer.pivot = Vector2.zero;
+        resume = SheetLabel(footer, "Continue hint", 24, 14, 290);
+        resume.color = Amber;
+        var kit = SheetLabel(footer, "Loadout hint", 308, 14, 136, TextAnchor.UpperRight);
+        kit.text = "[L]   LOADOUT";
+        sheet.gameObject.SetActive(false);
+    }
+
+    Text SheetLabel(RectTransform parent, string title, float x, float y, float width, TextAnchor alignment = TextAnchor.UpperLeft)
     {
         var label = Label(title, Vector2.up, 0);
         var rect = label.rectTransform;
-        rect.SetParent(history, false);
+        rect.SetParent(parent, false);
         rect.pivot = Vector2.up;
         rect.anchoredPosition = new Vector2(x, -y);
-        rect.sizeDelta = new Vector2(width, RowsPerPage * 30);
+        rect.sizeDelta = new Vector2(width, 30);
         label.alignment = alignment;
-        label.fontSize = 20;
-        label.lineSpacing = 1.2f;
+        label.fontSize = 18;
+        label.supportRichText = true;
+        label.verticalOverflow = VerticalWrapMode.Overflow;
+        label.lineSpacing = 1.05f;
         return label;
     }
 
@@ -108,7 +221,7 @@ public sealed class DuelHud : MonoBehaviour
         {
             var e = events[i];
             times.text += $"{e.Time:0.00} s\n";
-            actors.text += e.Local ? "YOU\n" : $"<color=#{amber}>RIVAL</color>\n";
+            actors.text += e.Local ? "YOU\n" : $"<color=#{amber}>{RivalName}</color>\n";
             if (e.Feint || e.QuickHands)
             {
                 actions.text += e.Feint ? "FEINT\n" : "QUICK HANDS\n";
@@ -124,7 +237,8 @@ public sealed class DuelHud : MonoBehaviour
             changes.text += e.HpChange > 0 ? $"<color=#79E8AF>+{e.HpChange} HP</color>\n" :
                 e.HpChange == 0 ? "<color=#ADBBC9>0 DMG</color>\n" : $"{-e.HpChange} DMG\n";
         }
-        history.sizeDelta = new Vector2(history.sizeDelta.x, 50 + times.preferredHeight);
+        if (history.gameObject.activeSelf)
+            sheet.sizeDelta = new Vector2(sheet.sizeDelta.x, 220 + times.preferredHeight);
     }
 
     Text StimLabel(string title, Text status, bool local)
@@ -155,6 +269,8 @@ public sealed class DuelHud : MonoBehaviour
     {
         var text = Instantiate(weapon, weapon.transform.parent);
         text.name = title;
+        text.text = "";
+        text.raycastTarget = false;
         text.rectTransform.anchorMin = text.rectTransform.anchorMax = anchor;
         text.rectTransform.anchoredPosition = new Vector2(0, y);
         text.rectTransform.sizeDelta = new Vector2(680, 36);
@@ -166,9 +282,9 @@ public sealed class DuelHud : MonoBehaviour
 
     public void ResetFeedback()
     {
-        history.gameObject.SetActive(false);
+        sheet.gameObject.SetActive(false);
         page = 0;
-        notice.rectTransform.anchoredPosition = noticeHome;
+        notice.rectTransform.localScale = Vector3.one;
         dealt.text = taken.text = "";
         previousPlayer = previousBot = -1;
         edgeUntil = 0;
@@ -227,14 +343,17 @@ public sealed class DuelHud : MonoBehaviour
     void LateUpdate()
     {
         var rules = duel.Rules;
+        bool visible = !duel.Introducing || duel.Paused;
+        if (display.activeSelf != visible) display.SetActive(visible);
+        if (!visible) return;
         int hp = rules.Player.HP, enemy = rules.Bot.HP;
         bool healthChanged = hp != previousPlayer || enemy != previousBot;
         if (healthChanged)
         {
             playerStatus.text = $"YOU     {hp}";
-            botStatus.text = $"{enemy}     RIVAL";
-            score.text = $"<size=26>{rules.PlayerWins}</size>      FIRST TO {rules.WinsRequired}      " +
-                $"<color=#{ColorUtility.ToHtmlStringRGB(botStatus.color)}><size=26>{rules.BotWins}</size></color>";
+            botStatus.text = $"{enemy}     {RivalName}";
+            score.text = $"<color=#{ColorUtility.ToHtmlStringRGB(Ivory)}><size=27>{rules.PlayerWins}</size></color>      FIRST TO {rules.WinsRequired}      " +
+                $"<color=#{ColorUtility.ToHtmlStringRGB(Amber)}><size=27>{rules.BotWins}</size></color>";
             playerHealth.sizeDelta = new Vector2(260f * hp / duel.tuning.hp, 8);
             botHealth.sizeDelta = new Vector2(260f * enemy / duel.tuning.hp, 8);
             previousPlayer = hp;
@@ -242,11 +361,12 @@ public sealed class DuelHud : MonoBehaviour
         }
         if (Time.time > takenUntil) taken.text = "";
         if (Time.time > dealtUntil) dealt.text = "";
+        dealtPlate.SetActive(dealt.text.Length > 0);
+        takenPlate.SetActive(taken.text.Length > 0);
         bool overlay = rules.Finished || duel.Paused;
         bool hints = overlay || rules.Countdown > 0;
         var footwork = duel.tuning.footwork;
         bool free = footwork == Footwork.Strafe;
-        string mode = free ? "FREE MOVE" : footwork == Footwork.Steps ? "STEPS" : "LEANS";
         var p = rules.Player;
         bool quick = duel.tuning.QuickHands;
         playerStim.text = quick ? p.Hastened ? "QUICK HANDS" : p.SkillUsed ? "QUICK  0" : "[E]  QUICK  1"
@@ -262,18 +382,20 @@ public sealed class DuelHud : MonoBehaviour
             ammo.text = rounds < 0 ? "" : $"{gun}    {rounds} / {duel.tuning.Capacity}";
             ammo.color = rounds <= 1 ? botStatus.color : playerStatus.color;
         }
-        modes.text = hints ? $"[R] {(duel.tuning.RotateWeapons ? "ROTATE / " : "")}{gun}   [T] {(quick ? "QUICK HANDS" : "STIM")}   [F] {mode}   [G] SHIELD {(shields ? "ON" : "OFF")}" : "";
+        ammoPlate.SetActive(rounds >= 0);
+        shieldPlate.SetActive(shields && !hints);
+        weaponPlate.SetActive(!hints);
         shield.text = !shields || hints ? "" : p.Guard >= 1 ? "GUARD UP" :
             p.Guard > 0 ? "MOVING SHIELD" : p.GuardCooldown > 0 ? $"SHIELD    {p.GuardCooldown:0.0} s" :
             p.CanGuard ? "[RMB]  GUARD" : "GUARD BUSY";
         shield.color = p.Guard >= 1 ? botStatus.color : playerStatus.color;
         bool aiming = !hints && rules.Bot.Phase is Phase.Raise or Phase.Commit;
-        track.gameObject.SetActive(free && !hints);
+        movement.gameObject.SetActive(free && !hints);
         if (free && !hints)
         {
             Mark(playerMark, p.HeadOffset, 0);
             feetMark.gameObject.SetActive(p.Lean != 0);
-            Mark(feetMark, p.Step, -11);
+            Mark(feetMark, p.Step, -13);
             aimMark.gameObject.SetActive(aiming);
         }
         position.text = footwork != Footwork.Steps || hints ? "" : Time.time < edgeUntil ? "EDGE   /   STEP IN OR DUCK" :
@@ -286,7 +408,7 @@ public sealed class DuelHud : MonoBehaviour
         if (aiming)
         {
             var aim = duel.RivalAim;
-            if (free) Mark(aimMark, aim.x, 15);
+            if (free) Mark(aimMark, aim.x, 14);
             string lane = aim.x < -.5f ? "LEFT" : aim.x > .5f ? "RIGHT" : "CENTER";
             // P19: no target height. Read it from the rival's pistol.
             warning.text = free ? "RIVAL AIM" : $"RIVAL AIM     {lane}";
@@ -313,47 +435,58 @@ public sealed class DuelHud : MonoBehaviour
             warning.color = rules.BotWins > rules.PlayerWins ? botStatus.color : playerStatus.color;
         }
         else warning.text = "";
-        // Keep the result and rematch input immediate, but let the final hit play behind them.
-        shade.SetActive(overlay && !duel.ShowingFall);
+        warningPlate.SetActive(warning.text.Length != 0);
+        shade.SetActive(duel.Paused && !rules.Finished);
         reticle.SetActive(!overlay);
         ShowShot(shotMarker && !overlay && rules.Player.Phase == Phase.Commit);
+        prompt.text = !overlay && rules.Countdown > 0 && free ? "A/D  MOVE      Z/X  LEAN      S  DUCK      LMB  FIRE" : "";
+        promptPlate.SetActive(prompt.text.Length > 0);
+        bool opened = overlay && !sheet.gameObject.activeSelf;
+        sheet.gameObject.SetActive(overlay);
         if (rules.Finished)
         {
-            if (healthChanged)
+            if (opened || healthChanged)
             {
-                notice.rectTransform.anchoredPosition = new Vector2(0, 190);
+                resultTime = Time.time;
+                controls.gameObject.SetActive(false);
+                modes.gameObject.SetActive(false);
+                history.gameObject.SetActive(false);
+                notice.color = hp == enemy ? Muted : hp > 0 ? Amber : Ivory;
+                string result = hp > 0 ? "WON" : "LOST";
+                notice.text = hp == enemy ? "DRAW" : rules.MatchFinished ? $"MATCH {result}" : $"ROUND {result}";
+                elapsed.text = $"{(rules.MatchFinished ? duel.MatchTime : duel.RoundTime):0.0} s";
+                resume.text = rules.MatchFinished ? "CLICK TO REMATCH" : hp == enemy ? "CLICK TO REPLAY ROUND" : "CLICK FOR NEXT ROUND";
+                sheet.sizeDelta = new Vector2(sheet.sizeDelta.x, 168);
+            }
+            if (!duel.ShowingFall && !history.gameObject.activeSelf)
+            {
                 history.gameObject.SetActive(true);
                 ChangePage(0);
-                if (rules.MatchFinished)
-                {
-                    prompt.text = $"{duel.MatchTime:0.0} s    /    CLICK TO REMATCH    /    [L] LOADOUT";
-                    notice.text = hp > 0 ? "MATCH WON" : "MATCH LOST";
-                }
-                else
-                {
-                    string action = hp == enemy ? "CLICK TO REPLAY ROUND" : "CLICK FOR NEXT ROUND";
-                    prompt.text = $"{duel.RoundTime:0.0} s     /     {action}";
-                    notice.text = hp == enemy ? "DRAW" : hp > 0 ? "ROUND WON" : "ROUND LOST";
-                }
             }
-            history.gameObject.SetActive(!duel.ShowingFall);
+            notice.rectTransform.localScale = Vector3.one * Mathf.SmoothStep(1.05f, 1, (Time.time - resultTime) / .2f);
         }
-        else if (duel.Paused)
+        else if (opened)
         {
+            history.gameObject.SetActive(false);
+            controls.gameObject.SetActive(true);
+            modes.gameObject.SetActive(true);
             notice.text = "PAUSED";
-            prompt.text = "CLICK TO RESUME    /    [L] LOADOUT";
-        }
-        else
-        {
-            notice.text = "";
-            string action = free ? "MOVE   Z/X (M4/5) LEAN" : footwork == Footwork.Steps ? "STEP" : "LEAN";
-            prompt.text = rules.Countdown <= 0 ? "" :
-                $"A/D {action}   S DUCK   LMB FIRE" + (shields ? "   RMB GUARD" : "");
+            notice.color = Ivory;
+            elapsed.text = $"VS   {RivalName}";
+            string move = free ? "MOVE\n[Z/X]   LEAN  /  M4 OR M5" : footwork == Footwork.Steps ? "STEP" : "LEAN";
+            string mode = free ? "FREE MOVE" : footwork == Footwork.Steps ? "STEPS" : "LEANS";
+            string accent = ColorUtility.ToHtmlStringRGB(Amber);
+            controls.text = $"<color=#{accent}>CONTROLS</color>\n[A/D]   {move}\n[S]   DUCK\n[LMB]   FIRE\n[Q]   FEINT\n[E]   USE SKILL"
+                + (shields ? "\n[RMB]   GUARD" : "");
+            modes.text = $"<color=#{accent}>SWITCH & RESTART</color>\n[R]   {(duel.tuning.RotateWeapons ? "ROTATION" : gun)}\n" +
+                $"[T]   {(quick ? "QUICK HANDS" : "STIM")}\n[F]   {mode}\n[G]   SHIELD {(shields ? "ON" : "OFF")}";
+            sheet.sizeDelta = new Vector2(sheet.sizeDelta.x, 185 + controls.preferredHeight);
+            resume.text = "[ESC]   OR CLICK TO RESUME";
         }
         weapon.text = hints ? "" : p.Guard > 0 ? "LOWER SHIELD TO FIRE" : p.FireQueued ? "SHOT QUEUED" : p.Phase switch
         {
             Phase.Ready when !p.CanDodge => "DODGE RECOVERING",
-            Phase.Ready => p.FeintUsed ? "READY" : "READY     [Q]  FEINT",
+            Phase.Ready => p.FeintUsed ? "[LMB]  FIRE" : "[LMB]  FIRE     [Q]  FEINT",
             Phase.Raise => p.FeintUsed ? "RAISING" : "RAISING     [Q]  FEINT",
             Phase.Feint => "FEINT   /   LOWERING",
             Phase.Commit => "COMMITTED",

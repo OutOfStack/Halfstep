@@ -8,7 +8,9 @@ namespace Halfstep;
 public sealed class Duel : MonoBehaviour
 {
     [SerializeField] DuelFighter player, bot;
+    [SerializeField] DuelFighter sablePrefab;
     [SerializeField] LoadoutScreen loadoutPrefab;
+    [SerializeField] RedrockStation stationPrefab;
     [SerializeField] internal Camera view;
     [SerializeField] Renderer[] lamps;
     [SerializeField] Material lit, dark;
@@ -16,7 +18,7 @@ public sealed class Duel : MonoBehaviour
     [SerializeField] float sensitivity = .055f;
     [Tooltip("P01: keep the first-person pistol on the locked shot during commitment.")]
     [SerializeField] bool holdPistol = true;
-    [Tooltip("P06: seconds each shot's tracer and impact spark stay visible.")]
+    [Tooltip("P06: seconds each shot's tracer stays visible.")]
     [SerializeField] float tracerTime = .12f;
     [Tooltip("P14: blend fighter poses between combat ticks so movement is smooth at any frame rate.")]
     [SerializeField] bool smoothPoses = true;
@@ -67,23 +69,32 @@ public sealed class Duel : MonoBehaviour
     [SerializeField, Range(0, 1)] float rapidDuckChance = .24f;
     [SerializeField, Range(0, 1)] float rapidGuessChance = .72f;
     [SerializeField, Min(0)] float rapidGuessTime = .24f;
+    [Header("Sable")]
+    [SerializeField] Vector2 openingDraw = new(.18f, .42f), pressureDraw = new(.025f, .18f);
+    [SerializeField, Range(0, 1)] float crossingStride = .82f;
 #pragma warning restore CA1051
 
     public DuelFighter Player => player;
     public DuelFighter Bot => bot;
+    public bool Sable => bot.Sable;
+    DuelFighter jack, sable;
     public DuelRules Rules { get; private set; }
     public bool Paused { get; private set; }
     public bool Choosing => loadout && loadout.gameObject.activeSelf;
     public float RoundTime => Rules.RoundTime;
     public float MatchTime { get; private set; }
     internal bool ShowingFall => player.Falling || bot.Falling;
+    internal float ResultAge { get; private set; }
 
     InputAction look, attack, feint, move, leanLeft, leanRight, cancel, toggleFootwork, toggleShield, toggleWeapon, toggleSkill, guard, skill;
     DuelAudio sound;
     DuelHud hud;
     InputAction choose;
     LoadoutScreen loadout;
-    bool resumeAfterMenu, started;
+    bool resumeAfterMenu, started, introduction;
+    RedrockStation station;
+    DuelEffects effects;
+    internal bool Introducing => introduction && Rules.Countdown > RedrockStation.Reveal;
     HitZone[] playerZones, botZones;
     Command input;
     Vector2 angles, previousMove;
@@ -101,13 +112,12 @@ public sealed class Duel : MonoBehaviour
     internal Vector3 PlayerAimAtLock { get; private set; }
     readonly Transform[] lanes = new Transform[3];
     float playerRaise, botRaise, playerKick, botKick;
-    GameObject playerFlash, botFlash, impactSpark;
+    GameObject playerFlash, botFlash;
+    const float GlintDepth = .02f;
     System.Func<bool, Aim, Part> trace;
     // P06, indexed 0 for the player's shot and 1 for the bot's.
     readonly LineRenderer[] tracers = new LineRenderer[2];
     readonly LineRenderer[,] spread = new LineRenderer[2, DuelRules.PelletCount - 1];
-    readonly LineRenderer[][] fragments = new LineRenderer[2][];
-    readonly float[] burstTime = new float[2];
     readonly Vector3[] shotEnd = new Vector3[2];
     readonly bool[] shotDodged = new bool[2];
     readonly float[] tracerUntil = new float[2];
@@ -142,13 +152,15 @@ public sealed class Duel : MonoBehaviour
         center = player.transform.position;
         sound = GetComponent<DuelAudio>();
         hud = GetComponent<DuelHud>();
+        jack = bot;
         playerZones = player.GetComponentsInChildren<HitZone>();
         botZones = bot.GetComponentsInChildren<HitZone>();
         view.transform.SetParent(player.Eye, false);
         view.transform.localPosition = Vector3.zero;
         player.SetFirstPerson(view.transform);
         playerFlash = LitShape(PrimitiveType.Sphere, "Commit glint", player.muzzle, .011f);
-        botFlash = LitShape(PrimitiveType.Sphere, "Commit glint", bot.muzzle, .085f);
+        botFlash = LitShape(PrimitiveType.Sphere, "Commit glint", view.transform, .085f * GlintDepth);
+        botFlash.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         for (int i = 0; i < lanes.Length; i++)
             lanes[i] = LitShape(PrimitiveType.Cube, "Step mark").transform;
         for (int i = 0; i < 2; i++)
@@ -167,18 +179,9 @@ public sealed class Duel : MonoBehaviour
                 pellet.endWidth = .001f;
                 spread[i, j] = pellet;
             }
-            fragments[i] = new LineRenderer[9];
-            for (int j = 0; j < fragments[i].Length; j++)
-            {
-                var streak = Instantiate(tracers[i]);
-                streak.name = "Metal spark";
-                streak.useWorldSpace = false;
-                streak.endWidth = 0;
-                fragments[i][j] = streak;
-            }
         }
-        impactSpark = LitShape(PrimitiveType.Sphere, "Impact spark", size: .07f);
-        impactSpark.SetActive(false);
+        station = Instantiate(stationPrefab);
+        effects = gameObject.AddComponent<DuelEffects>();
         trace = Trace;
         Rules = new DuelRules(tuning);
         loadout = Instantiate(loadoutPrefab);
@@ -215,7 +218,22 @@ public sealed class Duel : MonoBehaviour
         resumeAfterMenu = !Paused;
         Focus(false);
         hud.SetVisible(false);
-        loadout.Open(tuning, started);
+        loadout.Open(tuning, started, Sable);
+    }
+
+    void SelectRival(bool useSable)
+    {
+        if (Sable == useSable) return;
+        if (!sable)
+        {
+            sable = Instantiate(sablePrefab, jack.transform.position, jack.transform.rotation);
+            sable.Sable = true;
+        }
+        bot.gameObject.SetActive(false);
+        bot = useSable ? sable : jack;
+        bot.gameObject.SetActive(true);
+        botZones = bot.GetComponentsInChildren<HitZone>();
+        ForgetPlayer();
     }
 
     void CloseLoadout()
@@ -241,6 +259,7 @@ public sealed class Duel : MonoBehaviour
 
     void PrepareRound()
     {
+        ResultAge = 0;
         player.Equip(tuning.Gun);
         bot.Equip(tuning.Gun);
         playerFlash.transform.localPosition = tuning.Gun switch
@@ -260,13 +279,10 @@ public sealed class Duel : MonoBehaviour
         tracerUntil[0] = tracerUntil[1] = 0;
         player.React(Part.Miss, default, false);
         bot.React(Part.Miss, default, false);
-        for (int i = 0; i < 2; i++)
-        {
-            HideTracers(i);
-            burstTime[i] = 0;
-            foreach (var streak in fragments[i]) streak.enabled = false;
-        }
-        NextTarget(thinkTime);
+        introduction = false;
+        effects.Clear();
+        for (int i = 0; i < 2; i++) HideTracers(i);
+        NextTarget(Sable ? openingDraw : thinkTime);
         for (int i = 0; i < lanes.Length; i++)
         {
             lanes[i].gameObject.SetActive(tuning.footwork == Footwork.Steps);
@@ -298,6 +314,14 @@ public sealed class Duel : MonoBehaviour
         input.Aim = view.transform.forward.ToAim();
     }
 
+    void LateUpdate()
+    {
+        station.Present(this);
+        // Keep the glint's projected size and muzzle alignment even behind a raised barrel.
+        if (botFlash.activeSelf)
+            botFlash.transform.position = Vector3.Lerp(view.transform.position, bot.muzzle.position, GlintDepth);
+    }
+
     void Update()
     {
         if (Choosing)
@@ -305,7 +329,9 @@ public sealed class Duel : MonoBehaviour
             if (loadout.Confirmed)
             {
                 if (tuning.ApplyLoadout(loadout.Choice)) ForgetPlayer();
+                SelectRival(loadout.Sable);
                 Restart();
+                introduction = true;
             }
             else if (started && (loadout.Cancelled || cancel.WasPressedThisFrame() || choose.WasPressedThisFrame()))
             {
@@ -323,14 +349,11 @@ public sealed class Duel : MonoBehaviour
         float dt = Paused && !Rules.Finished ? 0 : Time.deltaTime;
         bool reacting = player.AdvanceReaction(dt) | bot.AdvanceReaction(dt);
         if (smoothPoses) PoseBetweenTicks();
-        else if (reacting) Pose();
-        if (Rules.Countdown > 0) bot.FaceOff(Rules.Countdown);
+        else if (reacting || Rules.Finished) Pose();
+        if (Rules.Countdown > 0) bot.FaceOff(Rules.Countdown, Introducing);
+        effects.Advance(dt);
         for (int i = 0; i < 2; i++)
-        {
-            if (burstTime[i] > 0) AnimateSparks(i, dt);
             if (tracers[i].enabled && Time.time > tracerUntil[i]) HideTracers(i);
-        }
-        if (Time.time > tracerUntil[0]) impactSpark.SetActive(false);
         bool click = attack.WasPressedThisFrame();
         bool switchSteps = toggleFootwork.WasPressedThisFrame();
         bool switchShield = toggleShield.WasPressedThisFrame();
@@ -354,6 +377,14 @@ public sealed class Duel : MonoBehaviour
         }
         if (Rules.Finished)
         {
+            ResultAge += dt;
+            if (ResultAge > .1f)
+            {
+                playerFlash.SetActive(false);
+                botFlash.SetActive(false);
+            }
+            if (Rules.Player.HP > 0) player.Celebrate(ResultAge);
+            if (Rules.Bot.HP > 0) bot.Celebrate(ResultAge);
             float direction = move.ReadValue<Vector2>().x;
             if (direction != 0 && direction * previousMove.x <= 0)
                 hud.ChangePage(direction > 0 ? 1 : -1);
@@ -369,6 +400,11 @@ public sealed class Duel : MonoBehaviour
             return;
         }
         if (Paused) return;
+        if (Introducing)
+        {
+            if (click) introduction = false;
+            return;
+        }
         Vector2 delta = look.ReadValue<Vector2>() * sensitivity;
         angles.x = Mathf.Clamp(angles.x - delta.y, -13, 30);
         angles.y = Mathf.Clamp(angles.y + delta.x, -28, 28);
@@ -396,6 +432,13 @@ public sealed class Duel : MonoBehaviour
     void NextTarget(Vector2 delay)
     {
         botShoot = Random.Range(delay.x, delay.y);
+        // Cross between shots so Sable can plant her feet before the direction locks.
+        if (Sable && tuning.footwork == Footwork.Strafe && botMoveLeft <= 0)
+        {
+            botMove = Rules.Bot.Step >= 0 ? -1 : 1;
+            botMoveLeft = tuning.strafeTime * crossingStride;
+            botLeanLeft = 0;
+        }
         float roll = Random.value;
         botHeight = tuning.Gun == Weapon.Shotgun ? shotgunAimDrop : roll < headAimChance ? 0 : chestAimDrop;
         predictedTarget = null;
@@ -538,7 +581,7 @@ public sealed class Duel : MonoBehaviour
         {
             float headAtLock = playerAtLock.Step + playerAtLock.Lean;
             if (tuning.footwork == Footwork.Strafe) moves.Record(headAtLock, p.HeadOffset, p.Duck > 0);
-            NextTarget(Vector2.Lerp(followUpTime, rapidFollowUpTime, fireRead.Strength));
+            NextTarget(Vector2.Lerp(Sable ? pressureDraw : followUpTime, rapidFollowUpTime, fireRead.Strength));
             bool evaded = tuning.footwork == Footwork.Strafe &&
                 (p.Duck > 0 || Mathf.Abs(p.HeadOffset - headAtLock) > evasionThreshold);
             if (evaded && Random.value < lowAimChance) botHeight = lowAimDrop;
@@ -586,16 +629,11 @@ public sealed class Duel : MonoBehaviour
             tracers[i].SetPosition(0, (local ? player : bot).muzzle.position);
             if (tuning.Gun != Weapon.Shotgun) tracers[i].SetPosition(1, shotEnd[i]);
             tracers[i].enabled = true;
-            if (local)
-            {
-                impactSpark.transform.position = shotEnd[i];
-                impactSpark.SetActive(fighter.Hit != Part.Miss);
-            }
+            effects.Fire(view, local, tuning.Gun, tracers[i].GetPosition(0), shotEnd[i], fighter.Hit);
             if (fighter.Hit != Part.Miss)
             {
                 var target = local ? bot : player;
                 target.React(fighter.Hit, shotEnd[i], (local ? Rules.Bot : Rules.Player).HP == 0);
-                if (fighter.Hit is Part.Head or Part.Shield) Burst(i, fighter.Hit);
             }
             tracerUntil[i] = Time.time + tracerTime;
         }
@@ -603,43 +641,6 @@ public sealed class Duel : MonoBehaviour
         kick = fighter.Fired ? 1 : Mathf.MoveTowards(kick, 0, dt * 5);
         raise = Mathf.MoveTowards(raise, locked || fighter.Phase == Phase.Raise ? 1 : 0, dt / tuning.raiseTime);
         flash.SetActive(locked || kick > .75f);
-    }
-
-    void Burst(int i, Part hit)
-    {
-        burstTime[i] = 1;
-        var origin = shotEnd[i];
-        if (i == 1)
-        {
-            // The player's mask is behind the near plane. Keep sparks at the edge of the view.
-            float x = view.transform.InverseTransformPoint(origin).x;
-            origin = view.ViewportToWorldPoint(hit == Part.Head
-                ? new(.5f + Mathf.Sign(x) * .29f, .98f, .36f) : new(Mathf.Clamp(.36f + x, .1f, .64f), .18f, .37f));
-        }
-        foreach (var streak in fragments[i])
-        {
-            streak.transform.SetPositionAndRotation(origin, view.transform.rotation);
-            streak.enabled = true;
-        }
-    }
-
-    void AnimateSparks(int i, float dt)
-    {
-        burstTime[i] = tracerTime > 0 ? Mathf.Max(0, burstTime[i] - dt / tracerTime) : 0;
-        float t = 1 - burstTime[i];
-        float scale = i == 0 ? 1 : .095f;
-        for (int j = 0; j < fragments[i].Length; j++)
-        {
-            var streak = fragments[i][j];
-            streak.enabled = t < 1;
-            // Fixed spread keeps visual effects out of the bot's random sequence.
-            float angle = j * 2.4f + .25f * (j % 3);
-            var ray = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), -.55f) * (.14f + .095f * (j % 4));
-            var end = ray * t + Vector3.down * (.10f * t * t);
-            streak.startWidth = .019f * scale * (1 - t);
-            streak.SetPosition(0, end * scale);
-            streak.SetPosition(1, (end - ray * Mathf.Min(.28f, t)) * scale);
-        }
     }
 
     // Keep idle motion continuous through the countdown and frozen during a pause.

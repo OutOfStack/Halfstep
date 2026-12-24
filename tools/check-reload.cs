@@ -12,7 +12,7 @@ var t = duel.tuning;
 var saved = (t.Gun, t.RotateWeapons);
 var flags = BindingFlags.Instance | BindingFlags.NonPublic;
 var cycle = typeof(DuelFighter).GetMethod("CycleWeapon", flags).CreateDelegate<System.Action<DuelFighter, float, float, float, float>>();
-var faceOff = typeof(DuelFighter).GetMethod("FaceOff", flags).CreateDelegate<System.Action<DuelFighter, float>>();
+var faceOff = DuelSession.Method<System.Action<float, bool>>(duel.Bot, "FaceOff");
 try
 {
     float worst = 0;
@@ -20,7 +20,7 @@ try
     {
         (t.Gun, t.RotateWeapons) = (gun, false);
         session.StartRound();
-        faceOff(duel.Bot, 0); // Finish the countdown stance that StartRound skips.
+        faceOff(0, false); // Finish the countdown stance that StartRound skips.
         // Corners of every hit zone, relative to the fighter's feet.
         Vector3[] Zones(DuelFighter fighter, float raise, float kick, float reload)
         {
