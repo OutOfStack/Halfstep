@@ -33,17 +33,19 @@ jobs:
         run: |
           dotnet format whitespace Assets --folder --verify-no-changes
           dotnet format whitespace tools --folder --verify-no-changes
-      - name: Skip the Windows build for tooling-only changes
+      - name: Test local and relayed High Noon connections
+        run: dotnet run --project tools/HighNoonRelay --configuration Release -- --self-test --delay-ms 50
+      - name: Skip player builds for unrelated tooling changes
         id: changes
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if git rev-parse --verify --quiet "$BASE^{commit}" && git diff --quiet "$BASE" HEAD -- . ':!tools/**' ':!docs/**' ':!*.md'; then
+          if git rev-parse --verify --quiet "$BASE^{commit}" && git diff --quiet "$BASE" HEAD -- . ':!tools/**' ':!docs/**' ':!*.md' && git diff --quiet "$BASE" HEAD -- tools/package-macos.py; then
             echo 'tools-only=true' >> "$GITHUB_OUTPUT"
           fi
 
   windows:
-    name: Unity analyzers, EditMode tests and Windows build
+    name: Unity analyzers, EditMode tests and desktop builds
     needs: lint
     # Off until the project has a Unity serial: Unity Personal can't be activated on a hosted runner.
     # To turn it on, add the UNITY_LICENSE_SERIAL secret and set the repository variable UNITY_WINDOWS_CI to true.
@@ -73,7 +75,7 @@ jobs:
           $line = Select-String '^m_EditorVersionWithRevision: (\S+) \((\w+)\)$' ProjectSettings/ProjectVersion.txt
           if (!$line) { throw 'Missing Unity Editor version' }
           $version, $changeset = $line.Matches[0].Groups[1].Value, $line.Matches[0].Groups[2].Value
-          unity install $version --changeset $changeset --yes --accept-eula
+          unity install $version --changeset $changeset --module mac-coreclr --yes --accept-eula
 
       - name: Compute the Library cache key
         id: cache-key
@@ -124,6 +126,12 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if (!(Test-Path Builds/Windows/Halfstep.exe)) { throw 'Missing Windows player' }
 
+      - name: Build and package macOS for Apple silicon
+        run: |
+          unity build . --target StandaloneOSX --output Builds/macOS/Halfstep.app --timeout 1200 --format github
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/package-macos.py Builds/macOS/Halfstep.app
+
       - name: Return Unity license
         if: always() && steps.license.outcome == 'success'
         run: unity license return --yes
@@ -145,5 +153,14 @@ jobs:
             !Builds/Windows/*_BackUpThisFolder_ButDontShipItWithYourGame/**
             !Builds/Windows/*_BurstDebugInformation_DoNotShip/**
             !Builds/Windows/*.provenance.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload macOS test player
+        uses: actions/upload-artifact@v7
+        with:
+          name: Halfstep-macOS-arm64-${{ github.sha }}
+          path: Builds/macOS/Halfstep.zip
+          compression-level: 0
           if-no-files-found: error
           retention-days: 7

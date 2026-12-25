@@ -5,18 +5,9 @@ using UnityEngine.UI;
 
 namespace Halfstep;
 
-internal sealed class BountyBoard : MonoBehaviour
+internal sealed class BountyBoard : MenuDisplay
 {
-    static readonly Color Ink = new Color32(14, 23, 31, 255);
-    static readonly Color Slate = new Color32(35, 49, 61, 255);
-    static readonly Color Amber = new Color32(255, 180, 77, 255);
-    static readonly Color Ivory = new Color32(255, 243, 219, 255);
-    static readonly Color Ash = new Color32(192, 207, 216, 255);
-
-    public System.Action<string> Choose;
-    TMP_FontAsset face, body;
-    Texture2D[] portraits;
-    GameObject overlay, menu, confirm, lift, contracts, summary, shop, route;
+    GameObject confirm, lift, contracts, summary, shop, route;
     CanvasGroup liftFade;
     RectTransform liftProgress;
     RawImage portrait;
@@ -28,37 +19,11 @@ internal sealed class BountyBoard : MonoBehaviour
 
     internal void Init(LoadoutScreen loadout, Texture2D[] art)
     {
-        portraits = art;
-        var armory = loadout.transform.Find("Armory");
-        face = armory.Find("Header/Game").GetComponent<TextMeshProUGUI>().font;
-        body = armory.Find("Shared equipment/Skill effect").GetComponent<TextMeshProUGUI>().font;
-        overlay = new GameObject("Bounty display", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-        overlay.SetActive(false);
-        var canvas = overlay.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 30;
-        var scale = overlay.GetComponent<CanvasScaler>();
-        scale.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scale.referenceResolution = new Vector2(1440, 810);
-        scale.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-        // The loadout and its input module sleep during the run.
-        var events = Instantiate(loadout.GetComponentInChildren<EventSystem>(true), overlay.transform, false);
-        events.firstSelectedGameObject = null;
-
-        var backdrop = Layer("Bounty board", Ink);
-        menu = backdrop.gameObject;
-        var page = Center(backdrop);
-        var dusk = Instantiate(armory.Find("Canyon").GetComponent<RawImage>(), page, false);
-        dusk.color = new Color(.8f, .8f, .8f);
-        var brand = Instantiate(armory.Find("Header"), page, false);
-        brand.Find("Section").GetComponent<TextMeshProUGUI>().text = "BOUNTY RUN";
-        var entry = Key(armory.Find("Header"), "board", 522, 1, 268, 52, Amber);
+        var page = MakePage(loadout, art, "Bounty display", "BOUNTY RUN", out bank);
+        var entry = Key(loadout.transform.Find("Armory/Header"), "board", 522, 1, 268, 52, Amber);
         Label(entry.transform, "BOUNTY RUN", 20, 0, 205, 52, 23, Ink);
         Arrow(entry.transform, 239, 26, Ink);
 
-        bank = brand.Find("Match").GetComponent<TextMeshProUGUI>();
-        bank.color = Amber;
-        bank.fontSize = 23;
         MakePoster(page);
         MakeContracts(page);
         MakeResults(page);
@@ -260,10 +225,59 @@ internal sealed class BountyBoard : MonoBehaviour
         lift.SetActive(visible == lift);
         overlay.SetActive(true);
     }
+}
+
+internal abstract class MenuDisplay : MonoBehaviour
+{
+    protected static readonly Color Ink = new Color32(14, 23, 31, 255);
+    protected static readonly Color Slate = new Color32(35, 49, 61, 255);
+    protected static readonly Color Amber = new Color32(255, 180, 77, 255);
+    protected static readonly Color Ivory = new Color32(255, 243, 219, 255);
+    protected static readonly Color Ash = new Color32(192, 207, 216, 255);
+
+    internal System.Action<string> Choose { get; set; }
+    TMP_FontAsset face, body;
+    protected Texture2D[] portraits;
+    protected GameObject overlay, menu;
+
+    protected RectTransform MakePage(LoadoutScreen loadout, Texture2D[] art, string display, string title,
+        out TextMeshProUGUI heading)
+    {
+        portraits = art;
+        var armory = loadout.transform.Find("Armory");
+        face = armory.Find("Header/Game").GetComponent<TextMeshProUGUI>().font;
+        body = armory.Find("Shared equipment/Skill effect").GetComponent<TextMeshProUGUI>().font;
+        overlay = new GameObject(display, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        overlay.SetActive(false);
+        var canvas = overlay.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 30;
+        var scale = overlay.GetComponent<CanvasScaler>();
+        scale.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scale.referenceResolution = new Vector2(1440, 810);
+        scale.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+        // The loadout and its input module are inactive on these screens.
+        var events = Instantiate(loadout.GetComponentInChildren<EventSystem>(true), overlay.transform, false);
+        events.firstSelectedGameObject = null;
+
+        var backdrop = Layer(title, Ink);
+        menu = backdrop.gameObject;
+        var page = Center(backdrop);
+        var dusk = Instantiate(armory.Find("Canyon").GetComponent<RawImage>(), page, false);
+        dusk.color = new Color(.8f, .8f, .8f);
+        var brand = Instantiate(armory.Find("Header"), page, false);
+        brand.Find("Section").GetComponent<TextMeshProUGUI>().text = title;
+        var board = brand.Find("board");
+        if (board) board.gameObject.SetActive(false);
+        heading = brand.Find("Match").GetComponent<TextMeshProUGUI>();
+        heading.color = Amber;
+        heading.fontSize = 23;
+        return page;
+    }
 
     internal void Hide() => overlay.SetActive(false);
 
-    RectTransform Layer(string title, Color tint)
+    protected RectTransform Layer(string title, Color tint)
     {
         var rect = Rect(overlay.transform, title, 0, 0, 0, 0);
         rect.anchorMin = Vector2.zero;
@@ -274,14 +288,14 @@ internal sealed class BountyBoard : MonoBehaviour
         return rect;
     }
 
-    static RectTransform Center(RectTransform parent)
+    protected static RectTransform Center(RectTransform parent)
     {
         var rect = Rect(parent, "Layout", -720, -405, 1440, 810);
         rect.anchorMin = rect.anchorMax = Vector2.one * .5f;
         return rect;
     }
 
-    static RectTransform Rect(Transform parent, string title, float x, float y, float width, float height)
+    protected static RectTransform Rect(Transform parent, string title, float x, float y, float width, float height)
     {
         var rect = (RectTransform)new GameObject(title, typeof(RectTransform)).transform;
         rect.SetParent(parent, false);
@@ -291,7 +305,7 @@ internal sealed class BountyBoard : MonoBehaviour
         return rect;
     }
 
-    static RectTransform Box(Transform parent, float x, float y, float width, float height, Color tint)
+    protected static RectTransform Box(Transform parent, float x, float y, float width, float height, Color tint)
     {
         var rect = Rect(parent, "Plate", x, y, width, height);
         var image = rect.gameObject.AddComponent<Image>();
@@ -300,7 +314,7 @@ internal sealed class BountyBoard : MonoBehaviour
         return rect;
     }
 
-    static RawImage Picture(Transform parent, float x, float y, float width, float height, Texture2D texture)
+    protected static RawImage Picture(Transform parent, float x, float y, float width, float height, Texture2D texture)
     {
         var picture = Rect(parent, "Portrait", x, y, width, height).gameObject.AddComponent<RawImage>();
         picture.texture = texture;
@@ -308,7 +322,7 @@ internal sealed class BountyBoard : MonoBehaviour
         return picture;
     }
 
-    TextMeshProUGUI Label(Transform parent, string text, float x, float y, float width, float height, int size, Color tint,
+    protected TextMeshProUGUI Label(Transform parent, string text, float x, float y, float width, float height, int size, Color tint,
         bool right = false, bool prose = false)
     {
         var label = Rect(parent, "Caption", x, y, width, height).gameObject.AddComponent<TextMeshProUGUI>();
@@ -322,7 +336,8 @@ internal sealed class BountyBoard : MonoBehaviour
         return label;
     }
 
-    Button Key(Transform parent, string action, float x, float y, float width, float height, Color color)
+    protected Button Key(Transform parent, string action, float x, float y, float width, float height, Color color,
+        UnityEngine.Events.UnityAction click = null)
     {
         var rect = Box(parent, x, y, width, height, color);
         rect.name = action;
@@ -336,11 +351,11 @@ internal sealed class BountyBoard : MonoBehaviour
         colors.disabledColor = new Color(.62f, .62f, .62f);
         colors.fadeDuration = .08f;
         button.colors = colors;
-        button.onClick.AddListener(() => Choose(action));
+        button.onClick.AddListener(click ?? (() => Choose(action)));
         return button;
     }
 
-    static void Arrow(Transform parent, float x, float y, Color tint)
+    protected static void Arrow(Transform parent, float x, float y, Color tint)
     {
         Box(parent, x, y - 10, 4, 16, tint).localRotation = Quaternion.Euler(0, 0, 45);
         Box(parent, x + 11, y + 1, 4, 16, tint).localRotation = Quaternion.Euler(0, 0, -45);

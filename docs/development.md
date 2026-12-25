@@ -1,6 +1,6 @@
 # Building the first duel in Unity
 
-[Game brief](game-brief.md) · [First playable duel](#first-playable-duel) · Windows prototype · Unity 7 beta · Universal 3D
+[Game brief](game-brief.md) · [First playable duel](#first-playable-duel) · Windows and Apple silicon · Unity 7 beta · Universal 3D
 
 Keep the project in one Git repository. The working directory on this PC is `F:\Dev\Halfstep`. A fresh checkout should contain or fetch everything required to build the same duel, including the correct model and the settings that tell Unity how to import it.
 
@@ -30,6 +30,51 @@ Start-Process Builds/Windows/Halfstep.exe
 The player is in `Builds/Windows`. Keep the whole folder together when moving the build. A build can rewrite some files under `Assets/Settings` and `ProjectSettings` when Unity upgrades their format. Review those changes before committing them.
 
 Keep **Strip Unused Post Processing Variants and Resources** off in the URP global settings. The CLI builds with a null graphics device. In this Editor version that makes the build discard the Gaussian depth-of-field shader used by the portrait camera. Check that the wind pumps soften behind the rival in the Windows introduction and that the view is sharp when the countdown ends.
+
+## Build the macOS test player on Windows
+
+Use the same licensed Editor and LFS checkout as the Windows build. [Unity 7 targets Apple silicon only](https://docs.unity.com/en-us/engine/7000.0/manual/platform-specific/apple-mac/macos-delivery/macos-building). Close the project before a command-line build. Install Mac Build Support (CoreCLR) once and have Python 3.10+ on PATH.
+
+```powershell
+unity install-modules --editor-version 7000.0.0b2 --module mac-coreclr
+make build-mac
+```
+
+Without Make, run the two build steps directly.
+
+```powershell
+unity build . --target StandaloneOSX --output Builds/macOS/Halfstep.app
+python tools/package-macos.py Builds/macOS/Halfstep.app
+```
+
+Transfer `Builds/macOS/Halfstep.zip` to the Mac. The [packaging script](../tools/package-macos.py) checks the ARM64 executable and writes Unix permissions, the Halfstep bundle identifier and the [local network permission message](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy) into the archive. The original build folder stays unchanged.
+
+### Prepare the app on the Mac
+
+For a ZIP transferred from Windows, extract in a fresh directory with `ditto -x -k Halfstep.zip .` and go straight to signing.
+
+To build directly on a Mac with Git LFS, the pinned Apple silicon Editor and Unity CLI, close the project and run these steps from the checkout.
+
+```sh
+unity build . --target StandaloneOSX --output Builds/macOS/Halfstep.app
+cd Builds/macOS
+plutil -replace CFBundleIdentifier -string com.outofstack.halfstep Halfstep.app/Contents/Info.plist
+plutil -replace NSLocalNetworkUsageDescription -string 'Halfstep finds and connects to another player on your network for a private High Noon duel.' Halfstep.app/Contents/Info.plist
+```
+
+For either route, [sign your private test build locally](https://developer.apple.com/documentation/macos-release-notes/macos-big-sur-11_0_1-universal-apps-release-notes/) in the directory containing `Halfstep.app`. Public distribution requires a separate Developer ID signing and notarization pass.
+
+```sh
+codesign --force --sign - Halfstep.app
+codesign --verify --deep --strict Halfstep.app
+open Halfstep.app
+```
+
+### MacBook playtest
+
+1. Check Metal rendering and Retina text, adjust window size, switch apps and verify that the mouse locks again after returning to a duel. Try all three weapons and a rematch.
+2. Use the same revision on both machines. Open High Noon on a shared private network, allow Local Network access if prompted, create a room on Windows and join from the Mac. Retry after granting permission if discovery timed out. On macOS 15 or newer, review **System Settings → Privacy & Security → Local Network**.
+3. Check both players see the same winner and score, rematch, then swap hosts. Verify a disconnect returns the remaining player to a usable menu.
 
 ## What runs where
 
@@ -204,7 +249,9 @@ Record round lengths and count unprompted rematches. Use the [six playtest quest
 
 ## GitHub Actions
 
-The [Unity workflow](../.github/workflows/unity.yml) runs on pull requests and pushes to `main`, except for changes only to `docs/` or Markdown files. A Linux job checks C# formatting. It needs no Unity license. A Windows job can also run the Unity checks, but it's off for now, because Unity Personal licenses can't be activated on a GitHub-hosted runner. Until it's on, run the tests and the build locally, as below. When it's on, and the change touches more than `tools/`, a Windows runner reads the Editor version from [ProjectVersion.txt](../ProjectSettings/ProjectVersion.txt), compiles the project with the analyzers, runs the EditMode suite, then builds the Windows x64 player. The run publishes the test XML when available and the complete player folder on success. Extract the archive before launching `Halfstep.exe`.
+The [Unity workflow](../.github/workflows/unity.yml) runs on pull requests and pushes to `main`, except for changes only to `docs/` or Markdown files. A Linux job checks C# formatting without a Unity license. The optional Windows job needs a serial because Unity Personal licenses cannot activate on a GitHub-hosted runner. Until enabled, run the tests and builds locally.
+
+The Windows job skips tooling-only changes unless they touch the macOS packager. It installs the pinned Editor and Mac Build Support, compiles with analyzers, runs EditMode tests and builds both desktop players. It publishes the test XML when available and both players on success. Extract the Windows archive before launching `Halfstep.exe`. For macOS, unpack the artifact to get `Halfstep.zip`, then use the [Mac test instructions](#build-the-macos-test-player-on-windows).
 
 To turn on the Windows job, add `UNITY_LICENSE_SERIAL` in **Settings → Secrets and variables → Actions → Repository secrets**, then set the repository variable `UNITY_WINDOWS_CI` to `true` on the **Variables** tab. Serials come with paid Unity plans. Use a serial that supports unattended [Unity CLI activation](https://github.com/Unity-Technologies/setup-unity-cli#licensing). The workflow returns the seat after the build or a failed test. [GitHub withholds repository secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) from fork pull requests, so those runs cannot activate Unity.
 

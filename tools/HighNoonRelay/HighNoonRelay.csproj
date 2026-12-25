@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Remove="Microsoft.Unity.Analyzers" />
+    <Compile Include="../../Assets/HighNoonLink.cs" Link="HighNoonLink.cs" />
+  </ItemGroup>
+</Project>
