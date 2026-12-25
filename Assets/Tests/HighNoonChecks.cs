@@ -75,6 +75,35 @@ public class HighNoonChecks
         Assert.That(guestGear.Gun, Is.EqualTo(hostGear.Gun));
     }
 
+    [TestCase(3)]
+    [TestCase(5)]
+    [TestCase(8)]
+    public void DelayedShotsNeverHoldBackEitherPlayersInput(int delay)
+    {
+        var gear = new Tuning { countdown = 0 };
+        var hostRules = new DuelRules(gear);
+        var guestRules = new DuelRules(gear);
+        Queue<(int Due, byte[] Frame)> toHost = [], toGuest = [];
+        int now = 0, ping = delay * 2 * 20;
+        var host = new HighNoonRound(true, 1, hostRules, gear, frame => toGuest.Enqueue((now + delay, frame)));
+        var guest = new HighNoonRound(false, 1, guestRules, gear, frame => toHost.Enqueue((now + delay, frame)));
+        var fire = new Command { Fire = true };
+        for (; now < 300; now++)
+        {
+            while (toHost.TryPeek(out var h) && h.Due <= now) host.Receive(toHost.Dequeue().Frame);
+            while (toGuest.TryPeek(out var g) && g.Due <= now) guest.Receive(toGuest.Dequeue().Frame);
+            Assert.That(host.Submit(fire, ping), Is.True, $"Host input refused on tick {now}");
+            Assert.That(guest.Submit(fire, ping), Is.True, $"Guest input refused on tick {now}");
+            // Two ticks per step to catch up, like Duel.TickHighNoon.
+            for (int i = 0; i < 2; i++)
+            {
+                host.Advance(Step, (_, _) => Part.Miss);
+                guest.Advance(Step, (_, _) => Part.Miss);
+            }
+        }
+        Assert.That(guestRules.Player.ShotsFired, Is.GreaterThan(2));
+    }
+
     [Test]
     public void PredictedMovementNeverChangesTheConfirmedHitPose()
     {

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
@@ -299,15 +300,33 @@ public sealed class HighNoonLink : IDisposable
         }
     }
 
+    // Windows sends a limited broadcast through one adapter, which can be a VPN or virtual machine.
+    // Also address each adapter's own subnet, plus this computer.
+    static IPAddress[] ProbeTargets() =>
+    [
+        IPAddress.Broadcast,
+        IPAddress.Loopback,
+        .. from adapter in NetworkInterface.GetAllNetworkInterfaces()
+           where adapter.OperationalStatus == OperationalStatus.Up && adapter.NetworkInterfaceType != NetworkInterfaceType.Loopback
+           from local in adapter.GetIPProperties().UnicastAddresses
+           where local.Address.AddressFamily == AddressFamily.InterNetwork
+           select new IPAddress(local.Address.GetAddressBytes()
+               .Zip(local.IPv4Mask.GetAddressBytes(), (address, mask) => (byte)(address | ~mask)).ToArray())
+    ];
+
     async Task<WebSocket> JoinLanAsync(CancellationToken token)
     {
         using var udp = new UdpClient(0, AddressFamily.InterNetwork) { EnableBroadcast = true };
         byte[] probe = Probe();
+        var targets = ProbeTargets();
         while (true)
         {
-            try { await udp.SendAsync(probe, new IPEndPoint(IPAddress.Broadcast, DiscoveryPort), token); }
-            catch (SocketException ex) when (ex.SocketErrorCode == SocketError.NetworkUnreachable) { }
-            await udp.SendAsync(probe, new IPEndPoint(IPAddress.Loopback, DiscoveryPort), token);
+            foreach (var target in targets)
+            {
+                try { await udp.SendAsync(probe, new IPEndPoint(target, DiscoveryPort), token); }
+                // One unusable adapter must not stop the search on the others.
+                catch (SocketException ex) when (!target.Equals(IPAddress.Broadcast) || ex.SocketErrorCode == SocketError.NetworkUnreachable) { }
+            }
             using var retry = CancellationTokenSource.CreateLinkedTokenSource(token);
             retry.CancelAfter(500);
             UdpReceiveResult reply;

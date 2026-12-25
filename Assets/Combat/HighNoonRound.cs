@@ -25,9 +25,9 @@ public sealed class HighNoonRound(bool host, int round, DuelRules rules, Tuning 
     public bool Submit(Command command, int pingMs)
     {
         if (rules.Finished) return false;
-        // Don't run away from a slow peer. Keep a few ticks beyond the expected
-        // one-way trip, and let the slower clock recover without skipping inputs.
-        if (local.Count >= Math.Clamp(pingMs / 40 + 4, 5, MaxPending)) return false;
+        // Don't run away from a slow peer. Cover the full round trip the guest waits for
+        // an impact, plus a few ticks for the slower clock to recover without skipping inputs.
+        if (local.Count >= Math.Clamp(pingMs / 20 + 4, 5, MaxPending)) return false;
         if (command.Aim == default) command.Aim = Vector3.UnitZ;
         var packet = new byte[26];
         packet[0] = Input;

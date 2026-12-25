@@ -88,11 +88,8 @@ public sealed partial class Duel
                 link.Send([Hello, Protocol, (byte)(lobby.Sable ? 1 : 0), .. Encoding.ASCII.GetBytes(lobby.PlayerName)]);
                 if (link.IsHost) SendGear();
             }
-            while (link.TryReceive(out var packet))
-            {
-                ReadRoom(packet);
-                if (WaitingForPeer && peerNext) break;
-            }
+            // Once both players continue, leave the next round's packets queued until it starts.
+            while (!(WaitingForPeer && peerNext) && link.TryReceive(out var packet)) ReadRoom(packet);
         }
         catch (InvalidDataException)
         {
