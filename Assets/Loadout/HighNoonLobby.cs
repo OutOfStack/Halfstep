@@ -96,7 +96,10 @@ internal sealed class HighNoonLobby : MenuDisplay
         input.targetGraphic.raycastTarget = true;
         input.textViewport = viewport;
         input.textComponent = Label(viewport, "", 0, 0, width - 36, 64, 23, Ivory, prose: true);
-        input.placeholder = Label(viewport, hint, 0, 0, width - 36, 64, 21, Ash, prose: true);
+        var placeholder = Label(viewport, hint, 0, 0, width - 36, 64, 21, Ash, prose: true);
+        // TMP's geometry alignment centers the caret on the top-left pivot of our labels.
+        input.textComponent.alignment = placeholder.alignment = TextAlignmentOptions.Left;
+        input.placeholder = placeholder;
         input.richText = false;
         input.characterLimit = limit;
         input.lineType = TMP_InputField.LineType.SingleLine;
