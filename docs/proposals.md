@@ -17,7 +17,7 @@ The [game brief](game-brief.md) records the design. This file is where we discus
 
 ## Status
 
-**32 accepted · 3 rejected · 1 open** as of 2026-12-25. The decisions cover the versions in the table. Earlier reviews and experiments below preserve their original wording.
+**32 accepted · 3 rejected · 2 open** as of 2026-12-25. The decisions cover the versions in the table. Earlier reviews and experiments below preserve their original wording.
 
 **Delegated decision · Codex · 2026-12-24.** The owner tried the build, found it satisfactory and delegated the readiness decision. Accept P31–P34 for the offline duel with matching equipment. Keep the current damage values. The pistol rewards a precise headshot. The shotgun can reach the same 40 damage across several body parts and still deal partial damage when part of the spread misses. The [mixed equipment results](#muted-weapon-comparisons) favor the shotgun when both fighters aim low. Recheck that matchup before allowing independent weapon choices.
 
@@ -65,6 +65,17 @@ The [game brief](game-brief.md) records the design. This file is where we discus
 | P34 | [Quick Hands](#p34--quick-hands) | Accepted | T trades the stim for one accelerated recovery or reload per match. |
 | P35 | [Shared loadout screen](#p35--shared-loadout-screen) | Accepted | Preview weapons and choose a fixed gun or rotation, skill and shield setting for both fighters. |
 | P36 | [Bounty Run](#p36--bounty-run) | Testing | Three contracts, travel, the Warden, gear and banked scores. Standalone duels remain available. |
+| P37 | [High Noon](#p37--high-noon) | Testing | Two-player private rooms, shared equipment, first to three, rematches and a running score. |
+
+### P37 · High Noon
+
+**Codex · 2026-12-25 · Owner approved implementation.** [How to play](game-brief.md#high-noon). Claude recommended private matches before expanding the roster. Its networking review flagged timing drift, stalls and disagreement over borderline shots. Both players send simultaneous inputs at the combat tick rate. Each sees their local movement immediately through prediction. The host resolves all pellets against confirmed poses and the guest uses those results for damage.
+
+**Muted playtest · Codex and two guest agents.** Cinder hosted separate Windows review players on one PC. Two agents ran Juniper as Sable, using scripted commands through the live duel. Each pair played a first-to-three match with rotation and stim, then a rematch with Quick Hands. Juniper won all four matches 3–0. Both clients agreed on final HP and score in every round. The LAN run matched all 134 recorded events. A separate [relay](../tools/HighNoonRelay/README.md) run with 50 ms added in each direction measured 111–128 ms round trip and matched all 77 events, allowing either order for two misses on the same tick. The check covered feints, shields, movement, reloads and both skills. These were scripted opponents with different tactics, so the scores alone say little about host advantage.
+
+**Editor checks.** Joined a separate host through the delayed relay. Ducking after 51–57% of commitment produced matching shotgun damage and pellet counts on all six shots. Verified the 0–1 series score, rematch with a skill change, exit to the loadout and an invalid relay URL. The EditMode suite includes simultaneous lethal shots with 120 ms simulated round trip and a drawn round advancing rotation. The offline Bounty Run check still completed in 24 rounds with 113/115 hits.
+
+**Remaining checks.** On separate Windows and Apple silicon machines, swap hosts, compare close dodges and check how many pairs choose to rematch. Also test real internet routes with jitter and packet loss. Keep Bounty Run equipment out of private rooms.
 
 ### P36 · Bounty Run
 

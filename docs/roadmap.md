@@ -1,6 +1,18 @@
 # Halfstep roadmap
 
-## Playable now — Bounty Run
+## Active milestone — High Noon
+
+Two friends meet on the Redrock lift for a private first-to-three duel. Keep local aim and movement responsive. Give both players the same countdown, shot results, round log and score.
+
+- [x] Create or join a six-character room on the same network or through a [self-hosted relay](../tools/HighNoonRelay/README.md).
+- [x] Choose a callsign and fighter. The host sets the shared gun, skill and shield rules. Both players ready up.
+- [x] Resolve shots on the host. Show connection quality, handle departures and offer a rematch with a running series score.
+- [x] Build the Windows player and compare separate clients over LAN and a delayed relay. See the [High Noon playtest](proposals.md#p37--high-noon).
+- [ ] Build and verify the [macOS player](development.md#build-the-macos-test-player-on-windows). Check Metal rendering, Retina HUD scaling, mouse capture and switching apps on Apple silicon.
+
+**Playtest gate** — Put two players in separate game processes. Test a late duck, shield, feint, trade, reload, rematch and disconnect. Compare hit locations and scores at local speed and under delay. Repeat on Windows and Mac hardware and watch for disputed hits and voluntary rematches.
+
+## Playable — Bounty Run
 
 Open [SampleScene](../Assets/Scenes/SampleScene.unity), press **Play**, then select **Bounty Run** at the top of the loadout. **Start Duel** still starts a single match. See the [run rules](game-brief.md#bounty-run) and [playtest notes](proposals.md#p36--bounty-run).
 
@@ -40,23 +52,19 @@ Pick **Rotation** to try every weapon in one standalone match. Start against **R
 
 ## Next milestones
 
-### 1. Content expansion
+### 1. Character customization and equipment
+
+Make the selected fighter and purchased gear visible in the duel. Preserve recognizable silhouettes and shared rules in private matches.
+
+### 2. Content expansion
 
 Expand the roster, weapons and environments. Give each new rival a readable opening and a counter the player can discover. Keep [Quick Hands](proposals.md#p34--quick-hands) and the stim as the baseline for evaluating new skills.
 
 **First playable check** — Can a player recognize the new threat and pick a different tactic on the second attempt?
 
-### 2. macOS support
+### 3. Bounty Run expansion
 
-Build a standalone macOS player using Metal and test it on the owner's MacBook. Start with the same offline duel and controls as Windows.
-
-**First playable check** — Launch outside the Editor, finish a match with each weapon and rematch. Check mouse capture after switching apps, HUD scaling on the Retina display, lighting, materials and frame times during shots and shield raises.
-
-### 3. Private multiplayer
-
-Let two friends start a private online duel, play a first-to-three match and rematch together.
-
-**First playable check** — Play from two machines. Check that both players see the same countdown, shot outcomes, score and match result under network delay.
+Give repeat players branching contracts, rival choices and longer-term progression. Keep campaign purchases separate from private duels.
 
 ### 4. Release polish
 

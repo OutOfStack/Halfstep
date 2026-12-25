@@ -19,7 +19,7 @@ public sealed partial class Duel
 
     public BountyRun Run { get; private set; }
     internal bool InTransit => Run?.Page is RunPage.Ride or RunPage.Victory;
-    internal string RivalName => bot.Warden ? "THE WARDEN" : Sable ? "SABLE" : "RUST JACK";
+    internal string RivalName => Online ? opponent : bot.Warden ? "THE WARDEN" : Sable ? "SABLE" : "RUST JACK";
 
     void InitBounties()
     {
