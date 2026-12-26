@@ -187,6 +187,7 @@ public sealed partial class Duel : MonoBehaviour
         loadout = Instantiate(loadoutPrefab);
         OpenLoadout();
         InitBounties();
+        InitHighNoon();
     }
 
     GameObject LitShape(PrimitiveType type, string name, Transform parent = null, float size = 1)
@@ -334,7 +335,7 @@ public sealed partial class Duel : MonoBehaviour
 
     void Update()
     {
-        if (UpdateBounties()) return;
+        if (UpdateHighNoon() || UpdateBounties()) return;
         if (Choosing)
         {
             if (loadout.Confirmed)
@@ -352,7 +353,7 @@ public sealed partial class Duel : MonoBehaviour
             else loadout.Shortcuts(toggleWeapon.WasPressedThisFrame(), toggleSkill.WasPressedThisFrame(), toggleShield.WasPressedThisFrame());
             return;
         }
-        if (choose.WasPressedThisFrame())
+        if (!Online && choose.WasPressedThisFrame())
         {
             OpenLoadout();
             return;
@@ -370,7 +371,7 @@ public sealed partial class Duel : MonoBehaviour
         bool switchShield = toggleShield.WasPressedThisFrame();
         bool switchWeapon = toggleWeapon.WasPressedThisFrame();
         bool switchSkill = toggleSkill.WasPressedThisFrame();
-        if (Run == null && (switchSteps || switchShield || switchWeapon || switchSkill))
+        if (!Online && Run == null && (switchSteps || switchShield || switchWeapon || switchSkill))
         {
             if (switchSteps)
                 tuning.footwork = tuning.footwork switch
@@ -401,12 +402,13 @@ public sealed partial class Duel : MonoBehaviour
                 hud.ChangePage(direction > 0 ? 1 : -1);
             previousMove.x = direction;
             if (!click) return;
-            if (Run != null) AdvanceBounty();
+            if (Online) NoonContinue();
+            else if (Run != null) AdvanceBounty();
             else if (Rules.MatchFinished) Restart();
             else NextRound();
             return;
         }
-        if (cancel.WasPressedThisFrame() || (Paused && click))
+        if (!Online && (cancel.WasPressedThisFrame() || (Paused && click)))
         {
             Focus(Paused);
             return;
@@ -421,8 +423,8 @@ public sealed partial class Duel : MonoBehaviour
         angles.x = Mathf.Clamp(angles.x - delta.y, -13, 30);
         angles.y = Mathf.Clamp(angles.y + delta.x, -28, 28);
         AimCamera();
-        if (holdPistol && Rules.Player.Phase == Phase.Commit)
-            player.Hold(Quaternion.LookRotation(Rules.Player.Direction.ToUnity()));
+        if (holdPistol && LocalView.Phase == Phase.Commit)
+            player.Hold(Quaternion.LookRotation(LocalView.Direction.ToUnity()));
         input.Fire |= click;
         input.Feint |= feint.WasPressedThisFrame();
         input.UseSkill |= skill.WasPressedThisFrame();
@@ -438,7 +440,9 @@ public sealed partial class Duel : MonoBehaviour
 
     void OnApplicationFocus(bool focused)
     {
-        if (!focused && !Application.isEditor && Rules is { Finished: false }) Focus(false);
+        if (!focused && Online) input = default;
+        else if (!focused && !Application.isEditor && Rules is { Finished: false }) Focus(false);
+        if (focused && Online && !leaving && !Rules.Finished) Focus(true);
     }
 
     void NextTarget(Vector2 delay)
@@ -543,6 +547,11 @@ public sealed partial class Duel : MonoBehaviour
     {
         if (Paused || Rules.Finished) return;
         float dt = Time.fixedDeltaTime;
+        if (Online)
+        {
+            TickHighNoon(dt);
+            return;
+        }
         MatchTime += dt;
         var p = Rules.Player;
         var b = Rules.Bot;
@@ -603,11 +612,16 @@ public sealed partial class Duel : MonoBehaviour
         }
         // Shots on the same tick can't influence a decision already made by the rival.
         if (p.Fired) fireRead.Record(RoundTime, rapidFireIntervals.x, rapidFireIntervals.y);
+        PresentTick(p, b);
+    }
+
+    void PresentTick(Fighter p, Fighter b)
+    {
         Present(p, true, ref playerRaise, ref playerKick, playerFlash);
         Present(b, false, ref botRaise, ref botKick, botFlash);
         Pose();
         Snapshot();
-        if (locked) PlayerAimAtLock = AimPoint(playerEyeAtTick, p.Direction, center.z + spacing);
+        if (p.Entered(Phase.Commit)) PlayerAimAtLock = AimPoint(playerEyeAtTick, p.Direction, center.z + spacing);
         if (Rules.Finished)
         {
             if (p.HP != b.HP) sound.End(p.HP > 0);
@@ -712,7 +726,9 @@ public sealed partial class Duel : MonoBehaviour
     void PoseBetweenTicks()
     {
         float t = Mathf.Clamp01((Time.time - snapTime) / Time.fixedDeltaTime);
-        Show(player, FighterPose.Lerp(previousPose.Player, currentPose.Player, t));
+        if (Online && !Rules.Finished && predicted != null)
+            Show(player, FighterPose.Lerp(previousLocal, currentLocal, Mathf.Clamp01((Time.time - localSnapTime) / Time.fixedDeltaTime)));
+        else Show(player, FighterPose.Lerp(previousPose.Player, currentPose.Player, t));
         Show(bot, FighterPose.Lerp(previousPose.Bot, currentPose.Bot, t));
     }
 

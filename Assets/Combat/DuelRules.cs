@@ -169,6 +169,20 @@ public sealed class Fighter
         t.fireBufferTime > 0 && remaining - Math.Min(boost, remaining * .5f) <= t.fireBufferTime + TimingTolerance;
     public void CancelQueuedFire() => FireQueued = false;
 
+    internal bool FiresNextTick(float dt) => Phase == Phase.Commit && remaining <= dt + Math.Min(boost, dt);
+
+    // The local view can lead the confirmed simulation. Never trace a shot against this copy.
+    internal Fighter Predict(Queue<Command> pending, float dt, Tuning tuning)
+    {
+        var copy = (Fighter)MemberwiseClone();
+        foreach (var command in pending)
+        {
+            copy.Fired = false;
+            copy.Advance(dt, command, tuning);
+        }
+        return copy;
+    }
+
     Phase lastPhase;
     int dodge, maxHP;
     bool plannedFeint, guardReachedFull, duckInterrupted;

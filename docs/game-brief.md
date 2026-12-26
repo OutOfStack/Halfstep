@@ -21,7 +21,15 @@ Three amber lights go out. Across the platform, a duelist in a battered leather 
 - **Bot.** React to the glint or anticipate the raise. Punish predictable dodges, aim lower against early ducks and adapt to rapid fire. Retain [learned movement patterns](proposals.md#p20--bot-reads-free-movement) across rematches. Start tracking the player's firing rhythm afresh each round.
 - **Characters.** Pick a base fighter, then customize weapons, clothing, armor and mechanical parts. A different fighter should still be recognizable after changing gear.
 - **World.** A gritty industrial tournament connects different realities. A tactical officer, a gunslinger and a humanoid mech can share the same arena. Scuffed metal, worn fabric, practical lighting and visible repairs tie them together. Aim for realistic 3D proportions and materials.
-- **Development.** Use Unity with C# and start with free assets. Build an offline duel against a bot first. Private online 1v1 is the next multiplayer goal.
+- **Multiplayer.** Play private one-on-one matches with shared equipment. Bounty upgrades stay in the campaign.
+
+## High Noon
+
+Choose **High Noon** on the loadout. Pick Rust Jack or Sable and enter a name. The other player sees your chosen fighter. On the same local network leave the address blank. For internet play enter the same [relay URL](../tools/HighNoonRelay/README.md) on both computers. The host clicks **Create Room** and shares the six-character code. The friend enters the code and clicks **Join**.
+
+The host sets the shared weapon or rotation, skill and shield rule. Changing equipment clears the guest's ready check. Both players click **Ready Up** to start. Movement, aim, shields and feints use the usual controls. The number under the score shows the round-trip time in milliseconds.
+
+The first player to win three rounds takes the match. Both click through each recap. After a match the room shows the series score and allows new gear for the rematch. **Esc** opens a leave prompt while play continues. Leaving or losing the connection ends the room. Make a new room to play again.
 
 ## Bounty Run
 

@@ -28,6 +28,7 @@ public sealed class DuelHud : MonoBehaviour
     Text menuHint, contract, station;
     GameObject contractPlate;
     string RivalName => duel.Bot.Warden ? "WARDEN" : duel.RivalName;
+    int displayedPing = -2;
     float dealtUntil, takenUntil, edgeUntil, resultTime;
     int previousPlayer = -1, previousBot = -1;
 
@@ -221,11 +222,13 @@ public sealed class DuelHud : MonoBehaviour
         times.text = actors.text = actions.text = changes.text = "";
         int start = page * RowsPerPage, end = Mathf.Min(start + RowsPerPage, events.Count);
         string amber = ColorUtility.ToHtmlStringRGB(botStatus.color);
+        string actor = RivalName;
+        if (duel.Online && actor.Length > 8) actor = actor[..7] + ".";
         for (int i = start; i < end; i++)
         {
             var e = events[i];
             times.text += $"{e.Time:0.00} s\n";
-            actors.text += e.Local ? "YOU\n" : $"<color=#{amber}>{RivalName}</color>\n";
+            actors.text += e.Local ? "YOU\n" : $"<color=#{amber}>{actor}</color>\n";
             if (e.Feint || e.QuickHands)
             {
                 actions.text += e.Feint ? "FEINT\n" : "QUICK HANDS\n";
@@ -288,6 +291,7 @@ public sealed class DuelHud : MonoBehaviour
     {
         sheet.gameObject.SetActive(false);
         page = 0;
+        displayedPing = -2;
         notice.rectTransform.localScale = Vector3.one;
         dealt.text = taken.text = "";
         previousPlayer = previousBot = -1;
@@ -356,11 +360,11 @@ public sealed class DuelHud : MonoBehaviour
         {
             var run = duel.Run;
             station.text = run?.Station ?? "REDROCK STATION";
-            contract.gameObject.SetActive(run != null);
-            contractPlate.SetActive(run != null);
+            contract.gameObject.SetActive(run != null || duel.Online);
+            contractPlate.SetActive(run != null || duel.Online);
             if (run != null)
                 contract.text = $"0{run.Stage} / 03     MATCHES   {run.MatchWins} - {run.MatchLosses}     {run.Payout} CR";
-            menuHint.text = run == null ? "[L]   LOADOUT" : "[L]   LEAVE RUN";
+            menuHint.text = duel.Online ? "[ESC]   LEAVE" : run == null ? "[L]   LOADOUT" : "[L]   LEAVE RUN";
             playerStatus.text = $"YOU     {hp}";
             botStatus.text = $"{enemy}     {RivalName}";
             score.text = $"<color=#{ColorUtility.ToHtmlStringRGB(Ivory)}><size=27>{rules.PlayerWins}</size></color>      FIRST TO {rules.WinsRequired}      " +
@@ -378,7 +382,12 @@ public sealed class DuelHud : MonoBehaviour
         bool hints = overlay || rules.Countdown > 0;
         var footwork = duel.tuning.footwork;
         bool free = footwork == Footwork.Strafe;
-        var p = rules.Player;
+        if (duel.Online && displayedPing != duel.NoonPing)
+        {
+            displayedPing = duel.NoonPing;
+            contract.text = displayedPing < 0 ? "HIGH NOON" : $"HIGH NOON     /     {displayedPing} MS";
+        }
+        var p = duel.LocalView;
         bool quick = duel.tuning.QuickHands;
         playerStim.text = quick ? p.Hastened ? "QUICK HANDS" : p.SkillUsed ? "QUICK  0" : "[E]  QUICK  1"
             : p.Phase == Phase.Inject ? "INJECTING" : p.SkillUsed ? "STIM  0" : "[E]  STIM  1";
@@ -470,6 +479,8 @@ public sealed class DuelHud : MonoBehaviour
                     : hp == enemy ? "CLICK TO REPLAY ROUND" : "CLICK FOR NEXT ROUND";
                 sheet.sizeDelta = new Vector2(sheet.sizeDelta.x, 168);
             }
+            if (duel.Online)
+                resume.text = duel.WaitingForPeer ? "WAITING FOR RIVAL" : rules.MatchFinished ? "CLICK FOR REMATCH LOBBY" : "CLICK FOR NEXT ROUND";
             if (!duel.ShowingFall && !history.gameObject.activeSelf)
             {
                 history.gameObject.SetActive(true);
