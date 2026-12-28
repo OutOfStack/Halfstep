@@ -34,6 +34,11 @@ if ($LASTEXITCODE) { throw "Inno Setup failed with exit code $LASTEXITCODE." }
 
 if ($DraftRelease) {
     $installer = Join-Path $PSScriptRoot "../Builds/Halfstep-$version-windows-x64-setup.exe"
-    gh release create $tag $installer --draft --target $commit --title "Halfstep $version" --generate-notes
-    if ($LASTEXITCODE) { throw 'Could not create the GitHub release draft with the installer.' }
+    make build-mac
+    if ($LASTEXITCODE) { throw 'Mac player build or packaging failed.' }
+    $mac = Join-Path $PSScriptRoot "../Builds/Halfstep-$version-macos-arm64.zip"
+    Copy-Item -LiteralPath "$PSScriptRoot/../Builds/macOS/Halfstep.zip" -Destination $mac
+    $notes = "Windows x64 setup is unsigned. The Apple silicon ZIP is an ad hoc signed test build without Apple notarization. See [Mac setup](https://github.com/OutOfStack/Halfstep/blob/$commit/docs/development.md#prepare-the-app-on-the-mac)."
+    gh release create $tag $installer $mac --draft --target $commit --title "Halfstep $version" --notes $notes --generate-notes
+    if ($LASTEXITCODE) { throw 'Could not create the GitHub release draft with both desktop builds.' }
 }

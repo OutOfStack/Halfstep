@@ -22,7 +22,7 @@ help:
 	@echo "make open          Open the project in the Unity Editor"
 	@echo "make build         Build the Windows player into $(PLAYER)"
 	@echo "make installer     Build the Windows player and setup EXE (Inno Setup 6)"
-	@echo "make release       Build and attach the installer to a new GitHub release draft"
+	@echo "make release       Draft a GitHub release with Windows setup and a macOS test ZIP"
 	@echo "make build-mac     Build and zip the Apple silicon player"
 	@echo "make run           Start the player, building it first if it is missing"
 	@echo "make build run     Rebuild, then start the player"

@@ -44,7 +44,11 @@ Setup installs for the current user under `%LOCALAPPDATA%\Programs\Halfstep` by 
 
 ### Release on GitHub
 
-Use **`make release`** with a local Unity license. Set Unity's **Player → Version** to a new numeric version such as `0.1.0`, commit and push it, then close the Editor. From a clean checkout with the [GitHub CLI](https://cli.github.com/) signed in, run `make release`. It builds the Windows player and creates a **draft** for that commit with the installer attached. Review the notes and click **Publish release** on GitHub. Leave tag creation to the command.
+An ordinary PR needs no release. For a release, include a new numeric **Player → Version** such as `0.2.0` in the changes before merging.
+
+On Windows, install the [installer prerequisites](#package-the-windows-installer) and [Mac Build Support](#build-the-macos-test-player-on-windows). Sign in with the [GitHub CLI](https://cli.github.com/), close the Editor and run **`make release`** from a clean checkout of the pushed merge commit. The command uses the local Unity license and prepares a **draft** for that commit after both builds succeed. Leave tag creation to the command.
+
+Check the draft contains `Halfstep-<version>-windows-x64-setup.exe` and `Halfstep-<version>-macos-arm64.zip`. Verify installation on Windows and [test the ZIP on Apple silicon](#macbook-playtest). Review the notes and any outstanding checks with the owner before publishing. The Mac ZIP is a test build without Developer ID signing or notarization.
 
 With [hosted Windows builds enabled](#github-actions), you can instead publish a GitHub release directly. Use a tag such as `v0.1.0` matching the tagged commit's `bundleVersion`. The workflow tests that commit, builds the Windows installer and attaches it to the release. It leaves an existing installer with the expected name untouched. If the Windows job is disabled or the serial is unavailable, the build and upload jobs skip. You can still attach an existing installer in GitHub's release editor.
 
@@ -64,25 +68,22 @@ unity build . --target StandaloneOSX --output Builds/macOS/Halfstep.app
 python tools/package-macos.py Builds/macOS/Halfstep.app
 ```
 
-Transfer `Builds/macOS/Halfstep.zip` to the Mac. The [packaging script](../tools/package-macos.py) checks the ARM64 executable and writes Unix permissions, the Halfstep bundle identifier and the [local network permission message](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy) into the archive. The original build folder stays unchanged.
+Transfer `Builds/macOS/Halfstep.zip` to the Mac. The [Unity build callback](../Assets/Editor/MacBuild.cs) sets the Halfstep bundle identifier and [local network permission message](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy), then applies an ad hoc signature. The [packaging script](../tools/package-macos.py) checks the ARM64 executable, preserves the signed files and sets Unix permissions in the ZIP.
 
 ### Prepare the app on the Mac
 
-For a ZIP transferred from Windows, extract in a fresh directory with `ditto -x -k Halfstep.zip .` and go straight to signing.
+Extract the ZIP into a fresh directory with `ditto -x -k Halfstep.zip .`, substituting the downloaded filename. Go straight to verification.
 
 To build directly on a Mac with Git LFS, the pinned Apple silicon Editor and Unity CLI, close the project and run these steps from the checkout.
 
 ```sh
 unity build . --target StandaloneOSX --output Builds/macOS/Halfstep.app
 cd Builds/macOS
-plutil -replace CFBundleIdentifier -string com.outofstack.halfstep Halfstep.app/Contents/Info.plist
-plutil -replace NSLocalNetworkUsageDescription -string 'Halfstep finds and connects to another player on your network for a private High Noon duel.' Halfstep.app/Contents/Info.plist
 ```
 
-For either route, [sign your private test build locally](https://developer.apple.com/documentation/macos-release-notes/macos-big-sur-11_0_1-universal-apps-release-notes/) in the directory containing `Halfstep.app`. Public distribution requires a separate Developer ID signing and notarization pass.
+Verify the app in the directory containing `Halfstep.app`. Gatekeeper may block a downloaded test build. For public distribution, plan a separate [Developer ID signing and notarization pass](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 
 ```sh
-codesign --force --sign - Halfstep.app
 codesign --verify --deep --strict Halfstep.app
 open Halfstep.app
 ```
