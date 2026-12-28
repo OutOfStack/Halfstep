@@ -4,6 +4,28 @@ namespace Halfstep;
 
 public class BountyChecks
 {
+    [Test]
+    public void DifficultyAndRecordLockAtFirstContractIndependentlyOfStakes()
+    {
+        var choice = new Tuning { hp = 40, countdown = 0, roundsToWin = 1, shields = false };
+        var run = new BountyRun(choice, 500);
+        run.SetDifficulty(true, 100);
+        Assert.That(choice.Easy, Is.False);
+        Assert.That(run.Loadout.shields, Is.True);
+        run.Accept(true);
+        run.SetDifficulty(false, 500);
+        Assert.That((run.Loadout.Easy, run.HighRisk, run.Best), Is.EqualTo((true, true, 100)));
+        run.Arrive();
+        Match(run, true);
+        Match(run, true);
+        run.SetDifficulty(false, 500);
+        Assert.That((run.Stage, run.Loadout.Easy, run.Best), Is.EqualTo((2, true, 100)));
+        var replay = new BountyRun(run.Loadout, run.Best);
+        Assert.That(replay.Loadout.Easy, Is.True);
+        replay.SetDifficulty(false, 500);
+        Assert.That((replay.Loadout.Easy, replay.Best), Is.EqualTo((false, 500)));
+    }
+
     static BountyRun Start(bool high = true)
     {
         var run = new BountyRun(new Tuning { hp = 40, countdown = 0, roundsToWin = 1 }, 75);

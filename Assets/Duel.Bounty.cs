@@ -4,7 +4,7 @@ namespace Halfstep;
 
 public sealed partial class Duel
 {
-    const string BestBank = "Halfstep.Bounty.Best";
+    static string BestBank(bool easy) => easy ? "Halfstep.Bounty.Best.Easy" : "Halfstep.Bounty.Best";
     [Header("Bounty Run")]
     [SerializeField] DuelFighter wardenPrefab;
     [SerializeField] Texture2D[] posters;
@@ -37,7 +37,7 @@ public sealed partial class Duel
         {
             if (action != "board" || !Choosing) return false;
             loadout.gameObject.SetActive(false);
-            Run = new BountyRun(loadout.Choice, PlayerPrefs.GetInt(BestBank));
+            Run = new BountyRun(loadout.Choice, PlayerPrefs.GetInt(BestBank(loadout.Choice.Easy)));
             board.Show(Run);
             return true;
         }
@@ -93,7 +93,14 @@ public sealed partial class Duel
             }
             return true;
         }
-        if (action is "standard" or "high")
+        if (action is "Easy" or "Standard")
+        {
+            bool easy = action == "Easy";
+            if (easy == Run.Loadout.Easy) return true;
+            Run.SetDifficulty(easy, PlayerPrefs.GetInt(BestBank(easy)));
+            board.Show(Run);
+        }
+        else if (action is "fixedPay" or "high")
         {
             if (standalone == null)
             {
@@ -101,6 +108,7 @@ public sealed partial class Duel
                 previousSable = Sable;
             }
             tuning = Run.Loadout;
+            if (Run.Stage == 1) RememberDifficulty(tuning.Easy);
             Rules = new DuelRules(tuning);
             Rules.Player.Kit = Run.Kit;
             SelectOpponent(Run.Stage);
@@ -163,7 +171,7 @@ public sealed partial class Duel
         hud.SetVisible(false);
         if (Run.Cleared)
         {
-            PlayerPrefs.SetInt(BestBank, Run.Best);
+            PlayerPrefs.SetInt(BestBank(Run.Loadout.Easy), Run.Best);
             PlayerPrefs.Save();
             BeginTrip();
         }
@@ -185,6 +193,7 @@ public sealed partial class Duel
         lift.ResetLift();
         player.ShowHands(true);
         bot.gameObject.SetActive(true);
+        standalone.Easy = tuning.Easy;
         tuning = standalone;
         standalone = null;
         SelectRival(previousSable);

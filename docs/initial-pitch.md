@@ -2,6 +2,8 @@
 
 *The original pitch · A first-person fighting game with guns*
 
+This is the original design reference. See the [roadmap and backlog](roadmap.md) for current priorities and the [game brief](game-brief.md) for playable rules.
+
 ![A mechanical gunslinger across a freight lift, framed by three amber lamps](halfstep-concept.png)
 
 Six meters of concrete. Two fighters. Three amber lights.

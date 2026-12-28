@@ -1,6 +1,6 @@
 # Strategy layer research
 
-**Current status · 2026-12-23.** This note describes the early prototype. The owner accepted [P16](proposals.md#status) for the once-per-match stim only. Stamina, ammunition and additional skills remain deferred. See the [game brief](game-brief.md#what-weve-decided) for the current rules.
+**Historical research · 2026-12-23.** This note describes the early prototype. See the [roadmap and backlog](roadmap.md) for priorities, the [game brief](game-brief.md#what-weve-decided) for current rules and the [proposal log](proposals.md#status) for decisions.
 
 **Claude (Opus 5.5) · 2026-12-20 · Research only, nothing implemented**
 
@@ -97,7 +97,7 @@ Leg hits slow your dodge and gun-arm hits lengthen your commit, each for one act
 
 - **Why it's strategic:** choosing a target becomes choosing which of the opponent's options to take away. Playtest question 3 asks whether players choose their targets deliberately.
 
-## Suggested order
+## Original suggested order
 
 Add one idea at a time and measure it. Each step keeps the brief's rule that the basic exchange must work before equipment.
 

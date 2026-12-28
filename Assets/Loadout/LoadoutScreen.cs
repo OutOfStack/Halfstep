@@ -19,6 +19,7 @@ public sealed class LoadoutScreen : MonoBehaviour
     internal bool Sable { get; private set; }
     internal bool Confirmed { get; private set; }
     internal bool Cancelled { get; private set; }
+    internal System.Action<bool> ShowDifficulty { get; set; }
 
     void Awake()
     {
@@ -44,6 +45,7 @@ public sealed class LoadoutScreen : MonoBehaviour
     internal void Open(Tuning tuning, bool canReturn, bool sable)
     {
         Choice = tuning.Preview();
+        ShowDifficulty(Choice.Easy);
         Sable = sable;
         Confirmed = Cancelled = false;
         back.gameObject.SetActive(canReturn);
@@ -56,6 +58,12 @@ public sealed class LoadoutScreen : MonoBehaviour
     {
         Choice.QuickHands = quick;
         Refresh();
+    }
+
+    internal void SelectDifficulty(bool easy)
+    {
+        Choice.Easy = easy;
+        ShowDifficulty(easy);
     }
 
     void SelectRival(bool sable)

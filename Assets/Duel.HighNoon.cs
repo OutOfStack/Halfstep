@@ -15,7 +15,7 @@ public sealed partial class Duel
     HighNoonRound onlineRound;
     Tuning sharedGear;
     string noonAction, opponent;
-    bool privateRoom, sentHello, peerSable, ready, peerReady, peerNext, leaving;
+    bool privateRoom, sentHello, hasGear, peerSable, ready, peerReady, peerNext, leaving;
     int roundId, seriesWins, seriesLosses;
     byte offer;
     float startAt, lastFrame, continueAt;
@@ -62,9 +62,11 @@ public sealed partial class Duel
             else if (action is "create" or "join")
             {
                 sharedGear = loadout.Choice.Preview();
+                sharedGear.Easy = false;
                 sharedGear.footwork = Footwork.Strafe;
                 sharedGear.roundsToWin = 3;
                 link = new HighNoonLink(action == "create", lobby.Code, lobby.Relay);
+                hasGear = link.IsHost;
                 lobby.Wait(link.IsHost ? "Opening private room..." : "Finding your rival...");
             }
             return true;
@@ -89,7 +91,16 @@ public sealed partial class Duel
                 if (link.IsHost) SendGear();
             }
             // Once both players continue, leave the next round's packets queued until it starts.
-            while (!(WaitingForPeer && peerNext) && link.TryReceive(out var packet)) ReadRoom(packet);
+            while (!(WaitingForPeer && peerNext) && link.TryReceive(out var packet))
+            {
+                ReadRoom(packet);
+                // A click belongs to the rules displayed before this frame's network updates.
+                if (packet[0] == Gear && action == "ready")
+                {
+                    lobby.RequireReady();
+                    action = null;
+                }
+            }
         }
         catch (InvalidDataException)
         {
@@ -99,6 +110,8 @@ public sealed partial class Duel
 
         if (!Online)
         {
+            // Hello and the first Gear can arrive on separate frames. Revision zero is valid.
+            if (!hasGear) return true;
             if (link.IsHost && !ready && action is "weapon" or "skill" or "shield")
             {
                 if (action == "weapon") sharedGear.CycleWeapon();
@@ -177,6 +190,8 @@ public sealed partial class Duel
                     if (!char.IsAsciiLetterOrDigit(c) && c is not (' ' or '-' or '_')) throw new InvalidDataException();
                 break;
             case [Gear, var revision, <= 3, <= 1, <= 1] when !Online && !link.IsHost && opponent != null:
+                hasGear = true;
+                if (ready) lobby.RequireReady();
                 offer = revision;
                 sharedGear.RotateWeapons = packet[2] == 3;
                 sharedGear.Gun = sharedGear.RotateWeapons ? Weapon.Pistol : (Weapon)packet[2];
@@ -184,7 +199,7 @@ public sealed partial class Duel
                 sharedGear.shields = packet[4] == 1;
                 ready = peerReady = false;
                 break;
-            case [Ready, var revision, <= 1] when opponent != null:
+            case [Ready, var revision, <= 1] when opponent != null && hasGear:
                 if (!Online && revision == offer) peerReady = packet[2] == 1;
                 break;
             case [Begin, var revision] when !Online && !link.IsHost && opponent != null && offer == revision && peerReady:

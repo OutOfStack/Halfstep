@@ -12,11 +12,11 @@ public sealed class DuelSession : IDisposable
     readonly FieldInfo input = Field("input");
     readonly AudioSource audio;
     readonly bool wasMuted;
-    readonly bool choosing;
+    readonly bool choosing, savedEasy;
     public Duel Duel { get; }
     public Action Tick { get; }
 
-    public DuelSession()
+    public DuelSession(bool easy = false)
     {
         Duel = Application.isPlaying ? UnityEngine.Object.FindAnyObjectByType<Duel>() : null;
         if (Duel == null || Duel.Rules == null)
@@ -27,6 +27,9 @@ public sealed class DuelSession : IDisposable
         audio.mute = true;
         audio.Stop();
         choosing = Duel.Choosing;
+        // A saved menu preference must not change the seeded reference runs.
+        savedEasy = Duel.tuning.Easy;
+        Duel.tuning.Easy = easy;
         if (choosing) Duel.Restart();
     }
 
@@ -51,6 +54,7 @@ public sealed class DuelSession : IDisposable
 
     public void Dispose()
     {
+        Duel.tuning.Easy = savedEasy;
         Duel.ForgetPlayer();
         Duel.Restart();
         if (choosing) Duel.OpenLoadout();
