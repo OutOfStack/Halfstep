@@ -18,9 +18,10 @@ int? firstTo = null;
 int? stimHealth = null;
 int matchesPerSession = 50;
 bool rapidFire = true;
+bool easy = false;
 
 if (!Application.isPlaying) return "Enter Play mode first.";
-var session = new DuelSession();
+var session = new DuelSession(easy);
 var duel = session.Duel;
 var t = duel.tuning;
 var audio = duel.GetComponent<AudioSource>();
@@ -47,6 +48,7 @@ try
 
     // The Editor compiles the strategy table in Assets/Editor/DuelStrategies.cs.
     var report = new System.Text.StringBuilder();
+    if (easy) report.AppendLine("Easy bots (guess percentage below is the base chance before difficulty scaling)");
     string skill = t.QuickHands ? $"Quick Hands {t.quickHandsTime * 1000:0} ms" : $"stim {t.stimHealth} HP";
     report.AppendLine($"{t.footwork}, shields {t.shields}, center to edge {t.strafeTime * 1000:0} ms, {skill}");
     string load = t.Capacity > 0 ? $", {t.Capacity} rounds, reload {t.ReloadTime * 1000:0} ms" : "";

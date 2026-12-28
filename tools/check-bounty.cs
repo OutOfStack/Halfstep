@@ -11,7 +11,7 @@ var original = duel.tuning;
 var saved = Random.state;
 var sound = duel.GetComponent<AudioSource>();
 bool muted = sound.mute;
-const string key = "Halfstep.Bounty.Best";
+string key = original.Easy ? "Halfstep.Bounty.Best.Easy" : "Halfstep.Bounty.Best";
 int best = PlayerPrefs.GetInt(key, -1);
 var tick = DuelSession.Method<System.Action>(duel, "FixedUpdate");
 var update = DuelSession.Method<System.Func<bool>>(duel, "UpdateBounties");
@@ -78,6 +78,8 @@ try
     sound.mute = true;
     Random.InitState(1719);
     Click("board");
+    // A pending loadout preview can differ from the saved level whose record we restore.
+    Click(original.Easy ? "Easy" : "Standard");
     Click("weapon");
     Click("weapon");
     var run = duel.Run;
@@ -86,7 +88,7 @@ try
         if (run.Stage != stage || run.Page != RunPage.Board) throw new System.Exception($"Missing stop {stage}.");
         if (stage == 2) Click("buy0");
         if (stage == 3) Click("buy1");
-        Click("standard");
+        Click("fixedPay");
         SkipRide();
         if (duel.Rules.Player.Kit != run.Kit || duel.Rules.Bot.Kit != Equipment.None || duel.Paused ||
             duel.Bot.GetComponentsInChildren<HitZone>().Length != 14)
@@ -98,7 +100,7 @@ try
     SkipRide();
     if (PlayerPrefs.GetInt(key) != run.Best) throw new System.Exception("Best score was not saved.");
     Click("replay");
-    Click("standard");
+    Click("fixedPay");
     SkipRide();
     while (duel.Run.Page == RunPage.Fight && duel.Run.Rounds < 12) PlayRound(true);
     if (duel.Run.Page != RunPage.Result || duel.Run.Cleared || duel.Run.Credits != 0 || duel.Run.Kit != Equipment.None)

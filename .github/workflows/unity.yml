@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
     paths-ignore: ['docs/**', '**/*.md']
+  release:
+    types: [published]
 
 # One run per branch. A newer push cancels the older run, which still returns its license seat.
 concurrency:
@@ -20,7 +22,8 @@ jobs:
     name: C# formatting
     runs-on: ubuntu-latest
     outputs:
-      tools-only: ${{ steps.changes.outputs.tools-only }}
+      build: ${{ steps.player.outputs.build }}
+      installer: ${{ steps.player.outputs.installer }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -35,31 +38,49 @@ jobs:
           dotnet format whitespace tools --folder --verify-no-changes
       - name: Test local and relayed High Noon connections
         run: dotnet run --project tools/HighNoonRelay --configuration Release -- --self-test --delay-ms 50
-      - name: Skip player builds for unrelated tooling changes
-        id: changes
+      - name: Check whether to build the player
+        if: vars.UNITY_WINDOWS_CI == 'true'
+        id: player
         env:
+          HAS_LICENSE: ${{ secrets.UNITY_LICENSE_SERIAL != '' }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if git rev-parse --verify --quiet "$BASE^{commit}" && git diff --quiet "$BASE" HEAD -- . ':!tools/**' ':!docs/**' ':!*.md' && git diff --quiet "$BASE" HEAD -- tools/package-macos.py; then
-            echo 'tools-only=true' >> "$GITHUB_OUTPUT"
+          if [[ $HAS_LICENSE != true ]]; then
+            echo "Skipping Unity builds because no serial is available."
+            exit 0
           fi
+          if [[ $GITHUB_EVENT_NAME == release ]]; then
+            version=$(awk '$1 == "bundleVersion:" {print $2}' ProjectSettings/ProjectSettings.asset)
+            if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || $TAG != "v$version" ]]; then
+              echo "::error::Use v<major>.<minor>.<patch> matching Unity's bundleVersion."
+              exit 1
+            fi
+            installer="Halfstep-$version-windows-x64-setup.exe"
+            assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+            if grep -Fxq "$installer" <<< "$assets"; then
+              echo "Installer already attached."
+              exit 0
+            fi
+            echo "installer=$installer" >> "$GITHUB_OUTPUT"
+          elif git rev-parse --verify --quiet "$BASE^{commit}" &&
+               git diff --quiet "$BASE" HEAD -- . ':!tools/**' ':!docs/**' ':!*.md' &&
+               git diff --quiet "$BASE" HEAD -- 'tools/package-*' tools/installer.iss tools/halfstep.ico; then
+            exit 0
+          fi
+          echo 'build=true' >> "$GITHUB_OUTPUT"
 
   windows:
     name: Unity analyzers, EditMode tests and desktop builds
     needs: lint
     # Off until the project has a Unity serial: Unity Personal can't be activated on a hosted runner.
     # To turn it on, add the UNITY_LICENSE_SERIAL secret and set the repository variable UNITY_WINDOWS_CI to true.
-    if: vars.UNITY_WINDOWS_CI == 'true' && needs.lint.outputs.tools-only != 'true'
+    if: needs.lint.outputs.build == 'true'
     runs-on: windows-latest
     # A run without a cached Library installs the Editor and imports the whole project.
     timeout-minutes: 90
     steps:
-      - name: Check for a Unity license
-        env:
-          UNITY_LICENSE_SERIAL: ${{ secrets.UNITY_LICENSE_SERIAL }}
-        run: |
-          if (!$env:UNITY_LICENSE_SERIAL) { throw 'Set the UNITY_LICENSE_SERIAL Actions secret. Fork PRs cannot access it.' }
-
       - uses: actions/checkout@v6
         with:
           lfs: true
@@ -75,7 +96,9 @@ jobs:
           $line = Select-String '^m_EditorVersionWithRevision: (\S+) \((\w+)\)$' ProjectSettings/ProjectVersion.txt
           if (!$line) { throw 'Missing Unity Editor version' }
           $version, $changeset = $line.Matches[0].Groups[1].Value, $line.Matches[0].Groups[2].Value
-          unity install $version --changeset $changeset --module mac-coreclr --yes --accept-eula
+          $modules = @()
+          if ($env:GITHUB_EVENT_NAME -ne 'release') { $modules = '--module', 'mac-coreclr' }
+          unity install $version --changeset $changeset @modules --yes --accept-eula
 
       - name: Compute the Library cache key
         id: cache-key
@@ -126,7 +149,11 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if (!(Test-Path Builds/Windows/Halfstep.exe)) { throw 'Missing Windows player' }
 
+      - name: Package Windows installer
+        run: ./tools/package-windows.ps1
+
       - name: Build and package macOS for Apple silicon
+        if: github.event_name != 'release'
         run: |
           unity build . --target StandaloneOSX --output Builds/macOS/Halfstep.app --timeout 1200 --format github
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -145,6 +172,7 @@ jobs:
           retention-days: 7
 
       - name: Upload Windows player
+        if: github.event_name != 'release'
         uses: actions/upload-artifact@v7
         with:
           name: Halfstep-Windows-${{ github.sha }}
@@ -156,7 +184,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: Halfstep-Setup-${{ github.sha }}
+          path: Builds/Halfstep-*-windows-x64-setup.exe
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload macOS test player
+        if: github.event_name != 'release'
         uses: actions/upload-artifact@v7
         with:
           name: Halfstep-macOS-arm64-${{ github.sha }}
@@ -164,3 +202,22 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
+
+  release:
+    name: Attach Windows installer
+    needs: [lint, windows]
+    if: github.event_name == 'release' && needs.lint.outputs.installer != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Halfstep-Setup-${{ github.sha }}
+      - name: Upload to the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+          INSTALLER: ${{ needs.lint.outputs.installer }}
+        run: gh release upload "$TAG" "$INSTALLER"

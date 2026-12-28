@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
@@ -11,11 +12,13 @@ internal sealed class BountyBoard : MenuDisplay
     CanvasGroup liftFade;
     RectTransform liftProgress;
     RawImage portrait;
-    Button standard, replay, cancel;
+    Button fixedPay, replay, cancel;
     TextMeshProUGUI bank, stamp, rival, station, gun, skill, back, posted, wager, odds, tip;
     TextMeshProUGUI verdict, record, totals, score, best, destination, ascent;
     readonly Button[] items = new Button[3];
     readonly TextMeshProUGUI[] costs = new TextMeshProUGUI[3];
+    System.Action<bool> showDifficulty;
+    GameObject levels;
 
     internal void Init(LoadoutScreen loadout, Texture2D[] art)
     {
@@ -24,6 +27,12 @@ internal sealed class BountyBoard : MenuDisplay
         Label(entry.transform, "BOUNTY RUN", 20, 0, 205, 52, 23, Ink);
         Arrow(entry.transform, 239, 26, Ink);
 
+        var offline = Rect(loadout.transform.Find("Armory"), "Bot level", 450, 119, 363, 42);
+        loadout.ShowDifficulty = MakeDifficulty(offline,
+            () => loadout.SelectDifficulty(true), () => loadout.SelectDifficulty(false));
+        var runLevel = Rect(page, "Bot level", 604, 38, 363, 42);
+        levels = runLevel.gameObject;
+        showDifficulty = MakeDifficulty(runLevel);
         MakePoster(page);
         MakeContracts(page);
         MakeResults(page);
@@ -32,15 +41,32 @@ internal sealed class BountyBoard : MenuDisplay
         MakeLift();
     }
 
+    System.Action<bool> MakeDifficulty(Transform parent, UnityAction onEasy = null, UnityAction onStandard = null)
+    {
+        Label(parent, "DIFFICULTY", 0, 0, 106, 42, 18, Ivory);
+        var easy = Key(parent, "Easy", 112, 0, 106, 42, Slate, onEasy);
+        var standard = Key(parent, "Standard", 224, 0, 139, 42, Slate, onStandard);
+        var easyLabel = Label(easy.transform, "EASY", 0, 0, 106, 42, 19, Ivory);
+        var standardLabel = Label(standard.transform, "STANDARD", 0, 0, 139, 42, 19, Ivory);
+        easyLabel.alignment = standardLabel.alignment = TextAlignmentOptions.Midline;
+        return isEasy =>
+        {
+            easy.image.color = isEasy ? Amber : Slate;
+            standard.image.color = isEasy ? Slate : Amber;
+            easyLabel.color = isEasy ? Ink : Ivory;
+            standardLabel.color = isEasy ? Ivory : Ink;
+        };
+    }
+
     void MakePoster(Transform page)
     {
         portrait = Picture(page, 62, 127, 704, 396, portraits[0]);
         Box(page, 62, 127, 704, 4, Amber);
         Box(page, 62, 131, 242, 40, Ink);
         stamp = Label(page, "", 80, 131, 214, 40, 18, Amber);
-        Box(page, 62, 523, 704, 103, Ink);
-        rival = Label(page, "", 84, 523, 404, 103, 55, Ivory);
-        station = Label(page, "", 495, 523, 248, 103, 21, Amber, true);
+        Box(page, 62, 523, 704, 81, Ink);
+        rival = Label(page, "", 84, 523, 404, 81, 50, Ivory);
+        station = Label(page, "", 495, 523, 248, 81, 21, Amber, true);
     }
 
     void MakeContracts(Transform page)
@@ -50,11 +76,11 @@ internal sealed class BountyBoard : MenuDisplay
         tip = Label(panel, "", 390, 740, 988, 50, 20, Ash, true, true);
         Label(panel, "TAKE A CONTRACT", 798, 118, 580, 62, 38, Ivory);
         Label(panel, "Win two matches to advance. Each match is first to three rounds.", 798, 175, 580, 32, 19, Ash, prose: true);
-        standard = Key(panel, "standard", 798, 221, 580, 91, Amber);
-        Label(standard.transform, "STANDARD", 22, 7, 290, 44, 27, Ink);
-        Label(standard.transform, "Full pay for any win.", 22, 48, 350, 29, 19, Ink, prose: true);
-        posted = Label(standard.transform, "", 341, 0, 180, 91, 29, Ink, true);
-        Arrow(standard.transform, 548, 45, Ink);
+        fixedPay = Key(panel, "fixedPay", 798, 221, 580, 91, Amber);
+        Label(fixedPay.transform, "FIXED PAY", 22, 7, 290, 44, 27, Ink);
+        Label(fixedPay.transform, "Full pay for any win.", 22, 48, 350, 29, 19, Ink, prose: true);
+        posted = Label(fixedPay.transform, "", 341, 0, 180, 91, 29, Ink, true);
+        Arrow(fixedPay.transform, 548, 45, Ink);
 
         var high = Key(panel, "high", 798, 324, 580, 91, Slate);
         Label(high.transform, "HIGH STAKES", 22, 7, 276, 44, 27, Ivory);
@@ -62,6 +88,8 @@ internal sealed class BountyBoard : MenuDisplay
         wager = Label(high.transform, "", 324, 7, 197, 44, 26, Amber, true);
         Arrow(high.transform, 548, 45, Amber);
 
+        Label(panel, "BOTH FIGHTERS", 62, 604, 320, 42, 18, Amber);
+        Label(panel, "SHIELDS ALWAYS ON", 402, 604, 364, 42, 18, Ivory, true);
         gun = Equipment(panel, 62, "weapon", "WEAPON   [ R ]");
         skill = Equipment(panel, 420, "skill", "SKILL   [ T ]");
         var strip = Rect(panel, "Route", 798, 445, 580, 276);
@@ -77,8 +105,8 @@ internal sealed class BountyBoard : MenuDisplay
 
         var counter = Rect(panel, "Outfitter", 798, 445, 580, 276);
         shop = counter.gameObject;
-        Label(counter, "OUTFITTER", 0, 0, 204, 37, 22, Ivory);
-        Label(counter, "SPENDING REDUCES YOUR FINAL SCORE", 204, 0, 376, 37, 17, Ash, true);
+        Label(counter, "OUTFITTER   /   YOU ONLY", 0, 0, 285, 37, 21, Ivory);
+        Label(counter, "GEAR LASTS FOR THIS RUN", 285, 0, 295, 37, 17, Ash, true);
         for (int i = 0; i < items.Length; i++)
         {
             var item = items[i] = Key(counter, "buy" + i, 0, 49 + 79 * i, 580, 70, Slate);
@@ -148,7 +176,8 @@ internal sealed class BountyBoard : MenuDisplay
     {
         bool opening = !menu.activeInHierarchy;
         Present(run, false);
-        stamp.text = $"WANTED     /     0{run.Stage}   OF   03";
+        showDifficulty(run.Loadout.Easy);
+        stamp.text = $"{(run.Stage == 1 ? "WANTED" : run.Loadout.Easy ? "EASY" : "STANDARD")}     /     0{run.Stage}   OF   03";
         tip.text = run.Stage switch
         {
             1 => "Jack learns your dodges. Vary your timing and direction.",
@@ -170,12 +199,13 @@ internal sealed class BountyBoard : MenuDisplay
             costs[i].text = owned ? "EQUIPPED" : $"{BountyRun.Price(i)} CR";
             costs[i].color = items[i].interactable ? Amber : Ash;
         }
-        if (opening || EventSystem.current && !EventSystem.current.currentSelectedGameObject) standard.Select();
+        if (opening || EventSystem.current && !EventSystem.current.currentSelectedGameObject) fixedPay.Select();
     }
 
     void Present(BountyRun run, bool done)
     {
         Display(menu);
+        levels.SetActive(!done && run.Stage == 1);
         contracts.SetActive(!done);
         summary.SetActive(done);
         portrait.texture = portraits[run.Stage - 1];
@@ -193,7 +223,7 @@ internal sealed class BountyBoard : MenuDisplay
         record.text = $"{(run.Cleared ? 3 : run.Stage - 1)} / 3  CONTRACTS     /     {run.Earned} CR EARNED";
         totals.text = $"{run.Wins} - {run.Losses}\n{run.Rounds}\n{run.Shots} / {run.Hits}\n{run.Headshots}\n{(int)run.Seconds / 60}:{(int)run.Seconds % 60:00}";
         score.text = $"{run.Credits} CR";
-        best.text = $"BEST COMPLETED RUN     /     {run.Best} CR";
+        best.text = $"BEST ON {(run.Loadout.Easy ? "EASY" : "STANDARD")}     /     {run.Best} CR";
         back.text = "DUEL LOADOUT";
         replay.Select();
     }
@@ -337,7 +367,7 @@ internal abstract class MenuDisplay : MonoBehaviour
     }
 
     protected Button Key(Transform parent, string action, float x, float y, float width, float height, Color color,
-        UnityEngine.Events.UnityAction click = null)
+        UnityAction click = null)
     {
         var rect = Box(parent, x, y, width, height, color);
         rect.name = action;

@@ -1,6 +1,6 @@
 # Halfstep game brief
 
-[Current prototype](../README.md) · [Playtest questions](#what-to-watch-for) · [Gameplay review log](proposals.md)
+[Current prototype](../README.md) · [Roadmap and backlog](roadmap.md) · [Playtest questions](#what-to-watch-for) · [Gameplay review log](proposals.md)
 
 Three amber lights go out. Across the platform, a duelist in a battered leather jacket raises a mechanical arm. You slip left. Their shot chips your shoulder plate. You have time for one clean shot before they can fire again. Do you aim for the visor, the gun arm, or the knee they keep dodging on?
 
@@ -23,11 +23,17 @@ Three amber lights go out. Across the platform, a duelist in a battered leather 
 - **World.** A gritty industrial tournament connects different realities. A tactical officer, a gunslinger and a humanoid mech can share the same arena. Scuffed metal, worn fabric, practical lighting and visible repairs tie them together. Aim for realistic 3D proportions and materials.
 - **Multiplayer.** Play private one-on-one matches with shared equipment. Bounty upgrades stay in the campaign.
 
+## Bot difficulty
+
+Choose **Easy** or **Standard** on the loadout or the first bounty board. Starting a duel or taking the first contract saves that choice locally. Cancelling a preview keeps the current match unchanged. A run keeps its difficulty through the final contract. Each level tracks its own best bank.
+
+**Standard** is the original bot and the default on first launch. On **Easy**, opponents take a little longer to line up their next shot, aim less precisely and anticipate fewer dodges on the raise. They keep their individual tactics. Your controls, damage, firing timings and the rules of High Noon stay the same.
+
 ## High Noon
 
-Choose **High Noon** on the loadout. Pick Rust Jack or Sable and enter a name. The other player sees your chosen fighter. On the same local network leave the address blank. For internet play enter the same [relay URL](../tools/HighNoonRelay/README.md) on both computers. The host clicks **Create Room** and shares the six-character code. The friend enters the code and clicks **Join**.
+Choose **High Noon** on the loadout. Pick Rust Jack or Sable and enter a name. The other player sees your chosen fighter. On the same local network leave the address blank. For internet play enter the same [relay URL](../tools/HighNoonRelay/README.md) on both computers. The host clicks **Host a Room** and shares the six-character code. The friend enters the code and clicks **Join**.
 
-The host sets the shared weapon or rotation, skill and shield rule. Changing equipment clears the guest's ready check. Both players click **Ready Up** to start. Movement, aim, shields and feints use the usual controls. The number under the score shows the round-trip time in milliseconds.
+The host's loadout supplies the starting rules. Only the host can change the weapon or rotation, skill and shield setting in the room. Turning shields off disables them for both of you. Guests see the rules before they commit. The host can click **Cancel Ready** to edit until the match starts. Changing a rule highlights it for the guest and clears their ready check. When both players are ready the duel starts. The number under the score shows the round-trip time in milliseconds.
 
 The first player to win three rounds takes the match. Both click through each recap. After a match the room shows the series score and allows new gear for the rematch. **Esc** opens a leave prompt while play continues. Leaving or losing the connection ends the room. Make a new room to play again.
 
@@ -37,7 +43,7 @@ Select **Bounty Run** from the loadout. Start at Redrock Station against Rust Ja
 
 First to three rounds wins a match. First to two matches claims the contract. A draw replays the round. Losing two matches to the same rival ends the run.
 
-| Contract | Standard | High stakes, win 2–0 | High stakes, win 2–1 |
+| Contract | Fixed pay | High stakes, win 2–0 | High stakes, win 2–1 |
 | --- | ---: | ---: | ---: |
 | Rust Jack | 100 | 200 | 50 |
 | Sable | 150 | 300 | 75 |
@@ -51,11 +57,11 @@ Change the shared weapon (**R**) or skill (**T**) on each board. Shields are alw
 | Double Bluff | 100 | Grants a second feint each round. |
 | Reserve Cell | 200 | Refreshes the stim or Quick Hands at the start of every round. |
 
-Spend credits between stops or keep them. The unspent bank at the summit is your score. A new run starts empty. Only the best completed score persists locally. The report's time counts fighting and countdowns. **Esc** pauses a fight. **L** asks before abandoning the run. The standalone controls below apply outside Bounty Run.
+Spend credits between stops or keep them. The unspent bank at the summit is your score. A new run starts empty. Your best completed score for each difficulty persists locally. The report's time counts fighting and countdowns. **Esc** pauses a fight. **L** asks before abandoning the run. The standalone controls below apply outside Bounty Run.
 
 ## Controls and HUD
 
-Both fighters share one loadout. The screen opens with pistols, stims and shields selected. Click the options or use **R**, **T** and **G** to preview changes. Rotation starts with pistols. **Start Duel** starts a fresh match. Wait for the three amber lights to go out.
+In a standalone duel the weapon, skill and shield setting apply to you and the bot. Turning shields off disables them for both fighters. The screen opens with pistols, stims and shields selected. Click the options or use **R**, **T** and **G** to preview changes. Rotation starts with pistols. **Start Duel** starts a fresh match. Wait for the three amber lights to go out.
 
 Pick **Rust Jack** for an opponent who reads your habits and counters, or **Sable** for a quicker draw. In free movement Sable crosses the deck before her opening shot and moves again between shots. Her hat brim is cosmetic. Both opponents use the same body zones, weapon timings, equipment rules and damage. Changing rivals clears movement memory.
 
@@ -186,36 +192,9 @@ Run combat on a fixed tick in plain C#. Pass player and bot inputs into the same
 
 Start with hit shapes attached to the moving body parts, as in the [development guide](development.md). Check that what players see through the sights agrees with what they hit, especially halfway through a lean or duck.
 
-## Proposed changes (ideas to playtest later)
+## Future experiments
 
-See the [gameplay review log](proposals.md) for active proposals, second opinions, decisions and playtest results.
-
-Try these individually once the first duel works. Each is an open question.
-
-### Timing and tactics
-
-- **Steady aim.** Try shortening the time from commitment to fire at the cost of a more obvious tell.
-- **Weapon rhythm.** Compare a revolver with a long recovery and roughly 350 ms from commitment to fire against a semi-automatic pistol with roughly 150 ms. Try each in a mirror match. Can players learn when to react and when to predict?
-- **Forward steps.** Let a successful dodge earn a step forward while the rival yields the same distance. Does pressure near the platform edge change anyone's decisions?
-- **Stalling.** If waiting dominates, try a timer. The fighter with more HP wins when time runs out. Check whether the leader simply stops attacking. Test slow aim drift separately.
-- **Short rounds.** If rounds end before players can learn a habit, try splitting them into exchanges. Restart the countdown after the first hit or once both fighters have fired. Compare counterattack opportunities and rematch rates with continuous rounds. Treat the pitch's 20–60 seconds as a starting guess.
-
-### Damage and feedback
-
-- **Limb hits.** Try one effect at a time. A gun-arm hit could lengthen the time between commitment and fire on the next shot. A guard-arm hit could slow the next guard recovery. Two leg hits could shorten the next dodge. Let each penalty expire after the affected action. Can the wounded fighter still come back?
-- **Reading your own pose.** If players can't tell what they left exposed, try a small HUD silhouette showing pose and armor damage. Try a one- or two-second replay from the shooter's view after the round-ending hit.
-- **Armor.** Start with one breakable chest plate. Try shader masks on the shared rig for chipped plates and cracked visors. Give each chip a distinct sound. Let visible damage persist after temporary penalties wear off.
-
-### Opponents and progression
-
-- **Bot tracking.** Try improving the bot's aim the longer it tracks you. Can players still learn its habits?
-- **Fighter variety.** Try a gunslinger who recovers from dodges faster or a heavy robot that absorbs more damage but leans more slowly. The Warden already uses different guard tactics with the shared combat rules.
-- **Progression.** Award credits after wins. Try equipment grades from D to S and trade protection against weight or recovery time. For competitive matches, test equal equipment budgets so experience unlocks more choices without deciding the outcome.
-
-### Private online duels
-
-- **Close dodges.** In a match between friends, send the commitment cue immediately and resolve the shot against the defender's pose when it fires. Under latency, check whether both players agree on the countdown, the warning and which shots landed. Use those results to evaluate networking and rollback options before considering ranked play.
-- **Hit detection.** If players disagree about close calls, compare hit shapes attached to bones with shapes calculated from lean, duck, guard and step values. Check that the animation still matches what can be hit throughout each movement.
+See the [roadmap and backlog](roadmap.md) for priorities and experiments. The [gameplay review log](proposals.md#status) tracks decisions, second opinions and test results.
 
 ## Further reading
 

@@ -13,10 +13,12 @@ internal sealed class HighNoonLobby : MenuDisplay
     Button jack, sable, create, join, ready, resume;
     RawImage portrait;
     readonly Button[] options = new Button[3];
+    readonly GameObject[] arrows = new GameObject[3];
     readonly TextMeshProUGUI[] values = new TextMeshProUGUI[3];
     readonly RawImage[] photos = new RawImage[2];
     readonly TextMeshProUGUI[] names = new TextMeshProUGUI[2], states = new TextMeshProUGUI[2];
     float copiedUntil;
+    bool readyReset;
     int displayedPing;
     (int Wins, int Losses) displayedSeries;
 
@@ -67,9 +69,9 @@ internal sealed class HighNoonLobby : MenuDisplay
         callsign.onValidateInput = (_, _, c) => char.IsAsciiLetterOrDigit(c) || c is ' ' or '-' or '_' ? c : '\0';
 
         Label(panel, "PRIVATE DUEL", 798, 117, 580, 68, 44, Ivory);
-        Label(panel, "One friend. First to three rounds wins.", 798, 181, 580, 32, 20, Ash, prose: true);
+        Label(panel, "The host sets the weapon, skill and shields for both fighters.", 798, 181, 580, 32, 20, Ash, prose: true);
         create = Key(panel, "create", 798, 232, 580, 78, Amber);
-        Label(create.transform, "CREATE ROOM", 22, 0, 460, 78, 28, Ink);
+        Label(create.transform, "HOST A ROOM", 22, 0, 460, 78, 28, Ink);
         Arrow(create.transform, 546, 39, Ink);
         Label(panel, "OR ENTER A ROOM CODE", 798, 339, 580, 40, 19, Amber);
         invite = Field(panel, "invite", "6 characters", 798, 384, 340, 6);
@@ -141,9 +143,11 @@ internal sealed class HighNoonLobby : MenuDisplay
         for (int i = 0; i < options.Length; i++)
         {
             var key = options[i] = Key(panel, actions[i], 798, 318 + 92 * i, 580, 80, Slate);
-            Label(key.transform, actions[i].ToUpperInvariant(), 22, 0, 170, 80, 19, Ash);
+            Label(key.transform, i == 2 ? "SHIELDS" : actions[i].ToUpperInvariant(), 22, 0, 170, 80, 19, Ash);
             values[i] = Label(key.transform, "", 202, 0, 315, 80, 24, Ivory, true);
-            Arrow(key.transform, 547, 40, Amber);
+            var arrow = Rect(key.transform, "Edit", 547, 40, 0, 0);
+            arrows[i] = arrow.gameObject;
+            Arrow(arrow, 0, 0, Amber);
         }
         ready = Key(panel, "ready", 798, 618, 580, 103, Amber);
         readyText = Label(ready.transform, "", 22, 0, 490, 103, 30, Ink);
@@ -211,8 +215,10 @@ internal sealed class HighNoonLobby : MenuDisplay
         back.text = "CANCEL";
     }
 
+    internal void RequireReady() => readyReset = true;
+
     internal void Room(string code, bool host, string peer, bool peerSable, bool ready, bool peerReady,
-        Tuning gear, int wins, int losses, int pingMs, string status = null)
+        Tuning gear, int wins, int losses, int pingMs)
     {
         bool connected = !string.IsNullOrEmpty(peer);
         bool opening = !room.activeInHierarchy;
@@ -244,21 +250,38 @@ internal sealed class HighNoonLobby : MenuDisplay
             displayedSeries = (wins, losses);
             series.text = $"{wins}   -   {losses}";
         }
-        settings.text = host ? "SHARED GEAR   /   YOU HOST" : "SHARED GEAR   /   SET BY HOST";
-        values[0].text = gear.RotateWeapons ? "ROTATION" : gear.Gun switch
+        bool editable = host && !ready;
+        settings.text = !host ? "BOTH FIGHTERS   /   SET BY HOST" :
+            ready ? "BOTH FIGHTERS   /   CANCEL READY TO EDIT" : "BOTH FIGHTERS   /   YOU SET THE RULES";
+        if (opening || ready) readyReset = false;
+        SetOption(0, gear.RotateWeapons ? "ROTATION" : gear.Gun switch
         {
             Weapon.Pistol => "SIDEWINDER",
             Weapon.Revolver => "LONGSPUR",
             _ => "RATTLER"
-        };
-        values[1].text = gear.QuickHands ? "QUICK HANDS" : "STIM INJECTOR";
-        values[2].text = gear.shields ? "ON" : "OFF";
-        foreach (var key in options) key.interactable = host && !ready;
+        });
+        SetOption(1, gear.QuickHands ? "QUICK HANDS" : "STIM INJECTOR");
+        SetOption(2, gear.shields ? "ON FOR BOTH" : "OFF FOR BOTH");
         this.ready.interactable = connected;
         readyText.text = !connected ? "WAITING FOR RIVAL" : ready ? "CANCEL READY" : wins + losses > 0 ? "REMATCH" : "READY UP";
         back.text = "LEAVE ROOM";
-        message.text = status ?? (!connected ? "Share the room code with a friend." : "The duel starts when both players are ready.");
+        message.text = !connected ? "Share the room code with a friend." :
+            readyReset ? "The host updated the rules. Check them and ready up again." :
+            host && peerReady ? "Changing a rule will reset your rival's ready status." :
+            "The duel starts when both players are ready.";
         if (opening && connected) this.ready.Select();
+
+        void SetOption(int i, string value)
+        {
+            if (options[i].interactable != editable)
+            {
+                options[i].interactable = editable;
+                arrows[i].SetActive(editable);
+            }
+            if (opening || ready) values[i].color = Ivory;
+            else if (!host && values[i].text != value) values[i].color = Amber;
+            values[i].text = value;
+        }
     }
 
     internal void ConfirmLeave()

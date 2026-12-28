@@ -3246,7 +3246,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: FOREARM SHIELD
+  m_text: SHIELDS FOR BOTH
   m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: 5779e43fef957a549a81a9e32fb32c76, type: 2}
   m_sharedMaterial: {fileID: 8020540984773279893, guid: 5779e43fef957a549a81a9e32fb32c76, type: 2}
@@ -3728,7 +3728,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: SKILL   /   ONCE PER MATCH
+  m_text: SKILL   /   BOTH FIGHTERS
   m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: 5779e43fef957a549a81a9e32fb32c76, type: 2}
   m_sharedMaterial: {fileID: 8020540984773279893, guid: 5779e43fef957a549a81a9e32fb32c76, type: 2}

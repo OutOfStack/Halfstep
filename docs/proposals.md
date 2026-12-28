@@ -17,7 +17,7 @@ The [game brief](game-brief.md) records the design. This file is where we discus
 
 ## Status
 
-**32 accepted · 3 rejected · 2 open** as of 2026-12-25. The decisions cover the versions in the table. Earlier reviews and experiments below preserve their original wording.
+**32 accepted · 3 rejected · 3 open** as of 2026-12-28. The decisions cover the versions in the table. Earlier reviews and experiments below preserve their original wording.
 
 **Delegated decision · Codex · 2026-12-24.** The owner tried the build, found it satisfactory and delegated the readiness decision. Accept P31–P34 for the offline duel with matching equipment. Keep the current damage values. The pistol rewards a precise headshot. The shotgun can reach the same 40 damage across several body parts and still deal partial damage when part of the spread misses. The [mixed equipment results](#muted-weapon-comparisons) favor the shotgun when both fighters aim low. Recheck that matchup before allowing independent weapon choices.
 
@@ -66,6 +66,19 @@ The [game brief](game-brief.md) records the design. This file is where we discus
 | P35 | [Shared loadout screen](#p35--shared-loadout-screen) | Accepted | Preview weapons and choose a fixed gun or rotation, skill and shield setting for both fighters. |
 | P36 | [Bounty Run](#p36--bounty-run) | Testing | Three contracts, travel, the Warden, gear and banked scores. Standalone duels remain available. |
 | P37 | [High Noon](#p37--high-noon) | Testing | Two-player private rooms, shared equipment, first to three, rematches and a running score. |
+| P38 | [Bot difficulty and shared rules](#p38--bot-difficulty-and-shared-rules) | Testing | Easy or Standard for bots. Show who controls gear and when the host can edit it. |
+
+### P38 · Bot difficulty and shared rules
+
+**Codex · 2026-12-28 · Owner approved a trial.** The owner often couldn't clear all three contracts and found the private lobby's shield control ambiguous. Standard preserves the existing bots. Easy adds up to 38 cm of horizontal aim error sampled once per target, adds 200 ms to the bot's decision time and multiplies the chance of anticipating a raise by 0.35. No changes to player timing, damage, shared shield rules or the network protocol.
+
+**Muted comparison with 3c6f122.** The [duel harness](../tools/duel-harness.cs) reproduced the full Standard report for 14 pistol strategies, 50 single rounds each, seeds 1701–1750, 20 s combat cap. Chest aim with right, duck, left and re-aim went from 17/50 on Standard to 42/50 on Easy. Across all strategies the cap caught 0/700 Standard and 41/700 Easy rounds. Some stationary tactics became strong on Easy, including upper chest at 43/50.
+
+**Scripted pistol checks.** [Against each rival](../tools/check-difficulty.cs), resetting memory for each seed, the player won 29/50 versus Rust Jack, 15/50 versus Sable and 14/50 versus the Warden on Standard. Easy gave 50/50, 40/50 and 46/50 respectively. All rounds finished. The player tracked every 160 ms, tried firing every 220 ms, ducked on alternate shots and feinted against the Warden.
+
+In full runs with the same tactic, seeds 1701–1720, fixed pay, stim and no purchases, Standard lost all 20 at Jack. Easy cleared 15/20 and lost five at Sable. With smaller Easy aim errors of 28 and 33 cm the script cleared 4 and 8 runs. These are scripted comparisons. Check whether a human can finish Easy and still needs to read each opponent.
+
+**Menus.** Verified preview cancellation, saved difficulty, guest read-only controls, host editing before ready and after cancellation, and a guest ready reset on a shield change over a local LAN connection on one PC.
 
 ### P37 · High Noon
 
@@ -75,7 +88,11 @@ The [game brief](game-brief.md) records the design. This file is where we discus
 
 **Editor checks.** Joined a separate host through the delayed relay. Ducking after 51–57% of commitment produced matching shotgun damage and pellet counts on all six shots. Verified the 0–1 series score, rematch with a skill change, exit to the loadout and an invalid relay URL. The EditMode suite includes simultaneous lethal shots with 120 ms simulated round trip and a drawn round advancing rotation. The offline Bounty Run check still completed in 24 rounds with 113/115 hits.
 
-**Remaining checks.** On separate Windows and Apple silicon machines, swap hosts, compare close dodges and check how many pairs choose to rematch. Also test real internet routes with jitter and packet loss. Keep Bounty Run equipment out of private rooms.
+**Cross-platform play.** The owner confirmed playing High Noon between a Windows PC and a MacBook. The exact build revisions and host direction were not recorded.
+
+**After the network fixes in [PR #10](https://github.com/OutOfStack/Halfstep/pull/10).** Two muted Windows players on one PC played a scripted first-to-three match through a local relay with 50 ms added each way. They alternated who advanced first, waiting 0.6 and 3 seconds at each recap. Both rotated from pistol to revolver to shotgun, agreed on all 36 events in order, final HP each round and the guest's 3–0 win, then returned to the lobby. Observed round-trip times ranged from 111 to 126 ms.
+
+**Further checks.** Swap hosts, compare close dodges and watch for voluntary rematches over a real internet route with jitter and packet loss. Keep Bounty Run equipment out of private rooms.
 
 ### P36 · Bounty Run
 

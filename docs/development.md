@@ -31,6 +31,27 @@ The player is in `Builds/Windows`. Keep the whole folder together when moving th
 
 Keep **Strip Unused Post Processing Variants and Resources** off in the URP global settings. The CLI builds with a null graphics device. In this Editor version that makes the build discard the Gaussian depth-of-field shader used by the portrait camera. Check that the wind pumps soften behind the rival in the Windows introduction and that the view is sharp when the countdown ends.
 
+## Package the Windows installer
+
+Use PowerShell 7 and [Inno Setup 6](https://jrsoftware.org/isdl.php) on Windows. Run `winget install -e --id JRSoftware.InnoSetup` if needed. For a custom compiler location, set `$env:ISCC` to the full path of `ISCC.exe`.
+
+- Run `make installer` with the Editor closed to rebuild the player and package it.
+- If you already built the player in `Builds/Windows`, run `pwsh -NoProfile -File tools/package-windows.ps1` to package those files directly.
+
+The output is `Builds/Halfstep-<version>-windows-x64-setup.exe`. The version comes from Unity's `bundleVersion`. The Windows CI job uploads the installer separately from the portable player when enabled.
+
+Setup installs for the current user under `%LOCALAPPDATA%\Programs\Halfstep` by default. Keep the same `AppId` in [installer.iss](../tools/installer.iss) for updates. After changing the Unity build layout, compare the installed files with the player and check that uninstall leaves player preferences intact.
+
+### Release on GitHub
+
+An ordinary PR needs no release. For a release, include a new numeric **Player → Version** such as `0.2.0` in the changes before merging.
+
+On Windows, install the [installer prerequisites](#package-the-windows-installer) and [Mac Build Support](#build-the-macos-test-player-on-windows). Sign in with the [GitHub CLI](https://cli.github.com/), close the Editor and run **`make release`** from a clean checkout of the pushed merge commit. The command uses the local Unity license and prepares a **draft** for that commit after both builds succeed. Leave tag creation to the command.
+
+Check the draft contains `Halfstep-<version>-windows-x64-setup.exe` and `Halfstep-<version>-macos-arm64.zip`. Verify installation on Windows and [test the ZIP on Apple silicon](#macbook-playtest). Review the notes and any outstanding checks with the owner before publishing. The Mac ZIP is a test build without Developer ID signing or notarization.
+
+With [hosted Windows builds enabled](#github-actions), you can instead publish a GitHub release directly. Use a tag such as `v0.1.0` matching the tagged commit's `bundleVersion`. The workflow tests that commit, builds the Windows installer and attaches it to the release. It leaves an existing installer with the expected name untouched. If the Windows job is disabled or the serial is unavailable, the build and upload jobs skip. You can still attach an existing installer in GitHub's release editor.
+
 ## Build the macOS test player on Windows
 
 Use the same licensed Editor and LFS checkout as the Windows build. [Unity 7 targets Apple silicon only](https://docs.unity.com/en-us/engine/7000.0/manual/platform-specific/apple-mac/macos-delivery/macos-building). Close the project before a command-line build. Install Mac Build Support (CoreCLR) once and have Python 3.10+ on PATH.
@@ -47,25 +68,22 @@ unity build . --target StandaloneOSX --output Builds/macOS/Halfstep.app
 python tools/package-macos.py Builds/macOS/Halfstep.app
 ```
 
-Transfer `Builds/macOS/Halfstep.zip` to the Mac. The [packaging script](../tools/package-macos.py) checks the ARM64 executable and writes Unix permissions, the Halfstep bundle identifier and the [local network permission message](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy) into the archive. The original build folder stays unchanged.
+Transfer `Builds/macOS/Halfstep.zip` to the Mac. The [Unity build callback](../Assets/Editor/MacBuild.cs) sets the Halfstep bundle identifier and [local network permission message](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy), then applies an ad hoc signature. The [packaging script](../tools/package-macos.py) checks the ARM64 executable, preserves the signed files and sets Unix permissions in the ZIP.
 
 ### Prepare the app on the Mac
 
-For a ZIP transferred from Windows, extract in a fresh directory with `ditto -x -k Halfstep.zip .` and go straight to signing.
+Extract the ZIP into a fresh directory with `ditto -x -k Halfstep.zip .`, substituting the downloaded filename. Go straight to verification.
 
 To build directly on a Mac with Git LFS, the pinned Apple silicon Editor and Unity CLI, close the project and run these steps from the checkout.
 
 ```sh
 unity build . --target StandaloneOSX --output Builds/macOS/Halfstep.app
 cd Builds/macOS
-plutil -replace CFBundleIdentifier -string com.outofstack.halfstep Halfstep.app/Contents/Info.plist
-plutil -replace NSLocalNetworkUsageDescription -string 'Halfstep finds and connects to another player on your network for a private High Noon duel.' Halfstep.app/Contents/Info.plist
 ```
 
-For either route, [sign your private test build locally](https://developer.apple.com/documentation/macos-release-notes/macos-big-sur-11_0_1-universal-apps-release-notes/) in the directory containing `Halfstep.app`. Public distribution requires a separate Developer ID signing and notarization pass.
+Verify the app in the directory containing `Halfstep.app`. Gatekeeper may block a downloaded test build. For public distribution, plan a separate [Developer ID signing and notarization pass](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 
 ```sh
-codesign --force --sign - Halfstep.app
 codesign --verify --deep --strict Halfstep.app
 open Halfstep.app
 ```
@@ -123,13 +141,15 @@ For third-party assets, record the source URL, author, version, license and any 
 
 ## First playable duel
 
+Run `unity command script eval --file tools/check-difficulty.cs --timeout 120` from the default muted loadout to compare all three rivals on Easy and Standard. The [seeded check](../tools/check-difficulty.cs) resets bot memory between rounds. The main duel harness uses Standard regardless of the locally saved choice. Change `easy` in a temporary copy to compare Easy.
+
 For the campaign, start from the default loadout in muted Play mode and run `unity command script eval --file tools/check-bounty.cs --timeout 120`. This [integration check](../tools/check-bounty.cs) drives the board and real combat ticks through the summit, then loses a replay and returns to the standalone loadout. It restores the local best score. [BountyChecks](../Assets/Tests/BountyChecks.cs) covers contract payouts, gear, draws and reset behavior in EditMode.
 
 Open [SampleScene](../Assets/Scenes/SampleScene.unity) and press Play. The [loadout prefab](../Assets/Loadout/Loadout.prefab) previews a copy of the scene's tuning. Pick Rust Jack or Sable and a shared weapon, skill and shield setting. Click **Start Duel** to apply the choices and begin the countdown. Press **L** (`Player/Loadout`) to reopen the screen. Esc discards edits. Check that the clock, score, rival and ammo stay unchanged while previewing, and that applying the choices from the result screen resets the score and equips both fighters.
 
 Aim with the mouse, click to fire, hold A/D to move sideways or tap S to duck. In free movement, hold Z/X or mouse back/forward to lean independently. F cycles through free movement, three fixed positions and returning leans. G toggles shields for both fighters. Shields start on. Hold the right mouse button to guard. Each in-match toggle resets the score and bot memory. Mode choices carry into rematches for this Play session. Escape pauses the duel. Click to resume or advance past a result. The **Halfstep** scene object holds the combat and bot settings.
 
-Build one offline round against a bot. The three amber lights go out once, you dodge a committed shot, and you have time to fire back. Either fighter can win, and one click starts a fresh round. Use one pistol and location-based damage. Leave armor, temporary penalties, extra weapons and networking for [later playtests](game-brief.md#proposed-changes-ideas-to-playtest-later).
+Build one offline round against a bot. The three amber lights go out once, you dodge a committed shot, and you have time to fire back. Either fighter can win, and one click starts a fresh round. Use one pistol and location-based damage. This exercise covers only the original pistol duel. See the [roadmap and backlog](roadmap.md) for the current game and planned work.
 
 ### 1. Open the project
 
@@ -249,9 +269,9 @@ Record round lengths and count unprompted rematches. Use the [six playtest quest
 
 ## GitHub Actions
 
-The [Unity workflow](../.github/workflows/unity.yml) runs on pull requests and pushes to `main`, except for changes only to `docs/` or Markdown files. A Linux job checks C# formatting without a Unity license. The optional Windows job needs a serial because Unity Personal licenses cannot activate on a GitHub-hosted runner. Until enabled, run the tests and builds locally.
+The [Unity workflow](../.github/workflows/unity.yml) runs on published releases and on pull requests and pushes to `main` that change more than docs or Markdown. A Linux job checks C# formatting without a Unity license. The optional Windows job needs a serial because Unity Personal licenses cannot activate on a GitHub-hosted runner. Until enabled, run the tests and builds locally.
 
-The Windows job skips tooling-only changes unless they touch the macOS packager. It installs the pinned Editor and Mac Build Support, compiles with analyzers, runs EditMode tests and builds both desktop players. It publishes the test XML when available and both players on success. Extract the Windows archive before launching `Halfstep.exe`. For macOS, unpack the artifact to get `Halfstep.zip`, then use the [Mac test instructions](#build-the-macos-test-player-on-windows).
+On pull requests and pushes the Windows job skips tooling-only changes unless they touch either packager. It installs the pinned Editor and Mac Build Support, compiles with analyzers, runs EditMode tests and builds both desktop players. It publishes the test XML when available and both players and the Windows installer on success. Extract the Windows archive before launching `Halfstep.exe`. For macOS, unpack the artifact to get `Halfstep.zip`, then use the [Mac test instructions](#build-the-macos-test-player-on-windows).
 
 To turn on the Windows job, add `UNITY_LICENSE_SERIAL` in **Settings → Secrets and variables → Actions → Repository secrets**, then set the repository variable `UNITY_WINDOWS_CI` to `true` on the **Variables** tab. Serials come with paid Unity plans. Use a serial that supports unattended [Unity CLI activation](https://github.com/Unity-Technologies/setup-unity-cli#licensing). The workflow returns the seat after the build or a failed test. [GitHub withholds repository secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) from fork pull requests, so those runs cannot activate Unity.
 

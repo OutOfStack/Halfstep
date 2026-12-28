@@ -36,7 +36,9 @@ Tune **Flinch Time** and **Fall Time** on the duelist prefab. Run [check-reactio
 
 Check the new equipment at normal speed. Can players distinguish a feint from a committed shot, track the rival through recoil and see when the shield is ready? Watch for clipping during rapid transitions between firing, guarding and healing.
 
-### Character studies for later
+### Character workflow
+
+These steps support the [visual overhaul](roadmap.md#visual-overhaul).
 
 1. Make front, side, back and three-quarter reference views of the same gunslinger. Check proportions, shoulder asymmetry, the tilt of the mask and where the coat and trousers fold under tension.
 2. Compare one higher-detail character against the current Blender model. Try a reference-based mesh from Meshy, Tripo or Hunyuan3D if approved. Alternatives include combining artist-made clothing with our mechanical parts or commissioning a character sculpt. Check licensing, cost and whether source art may be uploaded before choosing a service. No new tools or services are required for the current pass.

@@ -66,6 +66,13 @@ public sealed class BountyRun
     public int Reward(bool high) => Contracts[Stage - 1].Pay * (high ? 2 : 1);
     public int Payout => HighRisk && MatchLosses > 0 ? Reward(false) / 2 : Reward(HighRisk);
 
+    public void SetDifficulty(bool easy, int best)
+    {
+        if (Stage != 1 || Page != RunPage.Board) return;
+        Loadout.Easy = easy;
+        Best = best;
+    }
+
     public void Buy(int i)
     {
         if (Page != RunPage.Board || (uint)i >= Shop.Length || Owned(i) || Credits < Price(i)) return;

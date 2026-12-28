@@ -47,6 +47,13 @@ The brief's "What we've decided" and the [proposal status table](docs/proposals.
 - Write commit messages in the Conventional Commits style: `type(optional scope): summary`, such as `fix(bot): read the player's dodge after two repeats`.
 - Don't add `Co-authored-by` lines or any other attribution to Claude, Codex or another agent, in commit messages or in pull or merge request descriptions.
 
+## Desktop releases
+
+- For normal PRs, run the relevant checks locally and let GitHub run its available checks. Take care of builds yourself. A merge alone doesn't call for a release.
+- When the owner asks for a release, include a new numeric Unity `bundleVersion` in the release changes. Use a clean, pushed checkout of the merged commit unless the owner chose a different revision. Follow [Release on GitHub](docs/development.md#release-on-github).
+- Run `make release` on Windows with the pinned Editor closed and Mac Build Support installed. Verify both the Windows x64 installer and the Apple silicon ZIP in the same GitHub draft. Never publish without owner approval.
+- Treat the ad hoc signed Mac ZIP as a test build. Verify launch, Metal rendering and cross-platform play on a Mac before claiming runtime support for that build. Record any untested steps and signing status in the release notes.
+
 ## Skills
 
 Shared skills live in `.agents/skills/`. Claude Code uses relative symlinks in `.claude/skills/` to load the same files.

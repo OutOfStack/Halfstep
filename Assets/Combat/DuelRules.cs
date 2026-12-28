@@ -42,6 +42,7 @@ public sealed class Tuning
     public Weapon Gun { get; set; }
     public bool RotateWeapons { get; set; }
     public bool QuickHands { get; set; }
+    public bool Easy { get; set; }
     public int Capacity => Gun switch { Weapon.Revolver => 6, Weapon.Shotgun => 2, _ => 0 };
     public float ActiveCommitTime => Gun switch { Weapon.Revolver => revolverCommitTime, Weapon.Shotgun => shotgunCommitTime, _ => commitTime };
     public float ActiveRecoveryTime => Gun switch { Weapon.Revolver => revolverRecoveryTime, Weapon.Shotgun => shotgunRecoveryTime, _ => recoveryTime };
@@ -67,11 +68,12 @@ public sealed class Tuning
     public bool ApplyLoadout(Tuning choice)
     {
         bool changed = RotateWeapons != choice.RotateWeapons || (!RotateWeapons && Gun != choice.Gun)
-            || QuickHands != choice.QuickHands || shields != choice.shields;
+            || QuickHands != choice.QuickHands || shields != choice.shields || Easy != choice.Easy;
         Gun = choice.Gun;
         RotateWeapons = choice.RotateWeapons;
         QuickHands = choice.QuickHands;
         shields = choice.shields;
+        Easy = choice.Easy;
         return changed;
     }
 

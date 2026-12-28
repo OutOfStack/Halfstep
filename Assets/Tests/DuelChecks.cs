@@ -1109,6 +1109,20 @@ public class DuelChecks(bool asPlayer)
 public class MatchChecks
 {
     [Test]
+    public void DifficultyIsPreviewedAndOnlyAChangeClearsTheBotRead()
+    {
+        var current = new Tuning();
+        var choice = current.Preview();
+        choice.Easy = true;
+        Assert.That(current.Easy, Is.False);
+        Assert.That(current.ApplyLoadout(choice), Is.True);
+        Assert.That(current.Easy, Is.True);
+        Assert.That(current.ApplyLoadout(current.Preview()), Is.False);
+        Assert.That(current.ApplyLoadout(new Tuning()), Is.True);
+        Assert.That(current.Easy, Is.False);
+    }
+
+    [Test]
     public void PreviewLeavesTheLiveRoundAloneUntilConfirmed()
     {
         var t = new Tuning { Gun = Weapon.Revolver, revolverTorso = 37 };

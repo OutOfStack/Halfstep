@@ -69,6 +69,11 @@ public sealed partial class Duel : MonoBehaviour
     [SerializeField, Range(0, 1)] float rapidDuckChance = .24f;
     [SerializeField, Range(0, 1)] float rapidGuessChance = .72f;
     [SerializeField, Min(0)] float rapidGuessTime = .24f;
+    [Header("Easy bots")]
+    [Tooltip("Maximum horizontal aiming error in metres, sampled once per shot.")]
+    [SerializeField, Min(0)] float easyAimError = .38f;
+    [SerializeField, Range(0, 1)] float easyAnticipation = .35f;
+    [SerializeField, Min(0)] float easyExtraThinkTime = .2f;
     [Header("Sable")]
     [SerializeField] Vector2 openingDraw = new(.18f, .42f), pressureDraw = new(.025f, .18f);
     [SerializeField, Range(0, 1)] float crossingStride = .82f;
@@ -99,6 +104,7 @@ public sealed partial class Duel : MonoBehaviour
     Command input;
     Vector2 angles, previousMove;
     float botShoot, botDodge, botHeight;
+    float aimError;
     float botMove, botMoveLeft, botLeanLeft;
     bool botGuess, guardNext;
     int playerDodge, repeats, edgeResponse;
@@ -183,10 +189,11 @@ public sealed partial class Duel : MonoBehaviour
         station = Instantiate(stationPrefab);
         effects = gameObject.AddComponent<DuelEffects>();
         trace = Trace;
+        tuning.Easy = PlayerPrefs.GetInt(EasyPreference) == 1;
         Rules = new DuelRules(tuning);
         loadout = Instantiate(loadoutPrefab);
-        OpenLoadout();
         InitBounties();
+        OpenLoadout();
         InitHighNoon();
     }
 
@@ -214,6 +221,16 @@ public sealed partial class Duel : MonoBehaviour
     // P20: the bot's read of free movement lasts across rematches, like a person learning an opponent.
     // Switching a playtest mode starts it fresh.
     public void ForgetPlayer() => moves.Reset();
+
+    const string EasyPreference = "Halfstep.Easy";
+
+    static void RememberDifficulty(bool easy)
+    {
+        int value = easy ? 1 : 0;
+        if (PlayerPrefs.GetInt(EasyPreference) == value) return;
+        PlayerPrefs.SetInt(EasyPreference, value);
+        PlayerPrefs.Save();
+    }
 
     public void OpenLoadout()
     {
@@ -341,6 +358,7 @@ public sealed partial class Duel : MonoBehaviour
             if (loadout.Confirmed)
             {
                 if (tuning.ApplyLoadout(loadout.Choice)) ForgetPlayer();
+                RememberDifficulty(tuning.Easy);
                 SelectRival(loadout.Sable);
                 Restart();
                 introduction = true;
@@ -448,6 +466,8 @@ public sealed partial class Duel : MonoBehaviour
     void NextTarget(Vector2 delay)
     {
         botShoot = Random.Range(delay.x, delay.y);
+        aimError = tuning.Easy ? Random.Range(-easyAimError, easyAimError) : 0;
+        if (tuning.Easy) botShoot += easyExtraThinkTime;
         // Cross between shots so Sable can plant her feet before the direction locks.
         if (Sable && tuning.footwork == Footwork.Strafe && botMoveLeft <= 0)
         {
@@ -510,6 +530,7 @@ public sealed partial class Duel : MonoBehaviour
             // P23: don't follow an early duck down past the standing chest. Keep P20's learned aim.
             if (!duck && p.Duck > 0) target.y = center.y + eyeRest.y - lowAimDrop;
         }
+        target.x += aimError;
         command.Aim = (target - botEyeAtTick).normalized.ToAim();
         if ((botDodge -= dt) <= 0)
         {
@@ -597,6 +618,7 @@ public sealed partial class Duel : MonoBehaviour
             // The Warden spends a ready guard even on a bluff. A second draw can punish him.
             if (bot.Warden && b.CanGuard) guardNext = true;
             float chance = Mathf.Lerp(guessChance, Mathf.Max(guessChance, rapidGuessChance), fireRead.Strength);
+            if (tuning.Easy) chance *= easyAnticipation;
             botGuess = chance >= 1 || Random.value < chance;
             botDodge = botGuess ? Mathf.Lerp(guessTime, rapidGuessTime, fireRead.Strength) : float.PositiveInfinity;
         }
