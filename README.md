@@ -13,21 +13,23 @@ Halfstep is a first-person dueling game. Face a friend in a private match, chall
 
 ## Play
 
-**Windows** — If you have a build, run `Halfstep.exe` from the extracted folder. To build from source, follow the [Windows setup guide](docs/development.md#build-and-run-on-windows).
+**Windows** — Download `Halfstep-<version>-windows-x64-setup.exe` from [GitHub Releases](https://github.com/OutOfStack/Halfstep/releases), run it, then open **Halfstep** from Start. The installer is unsigned, so Windows may show a SmartScreen warning. Uninstall through **Settings → Apps → Installed apps**. Your preferences and Bounty Run scores are kept.
+
+For the portable ZIP, extract the whole folder and run `Halfstep.exe`. To build either version, see the [Windows setup guide](docs/development.md#build-and-run-on-windows).
 
 **macOS** — See [Apple silicon test builds](docs/development.md#build-the-macos-test-player-on-windows) for packaging and launch instructions.
 
 **Unity Editor** — Open the repository in Unity `7000.0.0b2`, open [SampleScene](Assets/Scenes/SampleScene.unity) and press **Play**.
 
-Choose **High Noon** to play with a friend. On the same network leave the relay address blank. One player creates the room and shares the six-character code. The other enters it and clicks **Join**. Over the internet both players need the same [relay address](tools/HighNoonRelay/README.md).
+Choose **High Noon** to play with a friend. On the same network leave the relay address blank. One player clicks **Host a Room** and shares the six-character code. The other enters it and clicks **Join**. The host sets the weapon, skill and shields for both players before readying up. Over the internet both players need the same [relay address](tools/HighNoonRelay/README.md).
 
-Choose **Bounty Run** for the campaign or **Start Duel** for a standalone offline match.
+Choose **Easy** or **Standard** for bots, then **Bounty Run** for the campaign or **Start Duel** for a single match. Easy gives you more openings. Standard keeps the original difficulty.
 
 [Controls and HUD](docs/game-brief.md#controls-and-hud) · [Duel rules](docs/game-brief.md#how-a-duel-works) · [Playtest questions](docs/game-brief.md#what-to-watch-for)
 
 ## Development
 
-The [roadmap](docs/roadmap.md) tracks the current milestone and upcoming work. [Art and assets](docs/art-and-assets.md) covers the arena, fighters, equipment, credits and export instructions.
+The [roadmap and backlog](docs/roadmap.md) is the single list of priorities, planned features and ideas to test. [Art and assets](docs/art-and-assets.md) covers the arena, fighters, equipment, credits and export instructions.
 
 The project uses Unity 7 beta, URP, .NET 10 and C# 14. See the [development guide](docs/development.md) for setup, tests and builds. With the prerequisites installed, run `make setup` once and `make build run` to rebuild and play the latest code.
 
