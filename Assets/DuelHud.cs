@@ -13,12 +13,12 @@ public sealed class DuelHud : MonoBehaviour
     [SerializeField] bool shotMarker = true;
     Duel duel;
     GameObject display, warningPlate, weaponPlate, shieldPlate, ammoPlate, dealtPlate, takenPlate, promptPlate;
-    static readonly Color Steel = new Color32(16, 25, 34, 222);
+    static readonly Color Steel = new Color32(12, 22, 30, 238);
     static readonly Color Ivory = new Color32(255, 243, 219, 255);
     static readonly Color Amber = new Color32(255, 180, 77, 255);
     static readonly Color Muted = new Color32(184, 199, 209, 255);
     static readonly Color Line = new Color32(92, 113, 127, 255);
-    RectTransform marker, lockPoint, shiftLine, movement, track, playerMark, feetMark, aimMark;
+    RectTransform marker, lockPoint, shiftLine, movement, track, playerMark, feetMark, aimMark, readiness;
     Text position, warning, shield, score, playerStim, botStim, ammo;
     int lastAmmo = -1;
     const int RowsPerPage = 9;
@@ -66,7 +66,7 @@ public sealed class DuelHud : MonoBehaviour
         position = Label("Footwork", new Vector2(.5f, 0), 83);
         movement = Bar("Movement", weapon.transform.parent, 332, 44, Steel);
         movement.anchorMin = movement.anchorMax = new Vector2(.5f, 0);
-        movement.anchoredPosition = new Vector2(0, 80);
+        movement.anchoredPosition = new Vector2(0, 76);
         track = Bar("Movement range", movement, 242, 4, Line);
         track.anchoredPosition = new Vector2(0, -2);
         for (int i = -2; i <= 2; i++)
@@ -79,7 +79,7 @@ public sealed class DuelHud : MonoBehaviour
             key.rectTransform.anchoredPosition = new Vector2(145 * side, 0);
             key.text = side < 0 ? "A" : "D";
             key.color = Muted;
-            key.fontSize = 17;
+            key.fontSize = 19;
         }
         playerMark = Bar("You", track, 9, 17, Ivory);
         feetMark = Bar("Foot position", track, 17, 4, Ivory);
@@ -108,6 +108,8 @@ public sealed class DuelHud : MonoBehaviour
         ammoPlate = Plate(ammo, 192, 40);
         weapon.rectTransform.anchoredPosition = new Vector2(0, 35);
         weaponPlate = Plate(weapon, 332, 38);
+        readiness = Bar("Weapon readiness", weaponPlate.transform, 0, 4, Amber);
+        readiness.anchorMin = readiness.anchorMax = readiness.pivot = Vector2.zero;
         foreach (var mark in reticle.GetComponentsInChildren<Graphic>())
         {
             if (mark.TryGetComponent<Shadow>(out var shadow)) shadow.enabled = false;
@@ -408,7 +410,9 @@ public sealed class DuelHud : MonoBehaviour
         shield.text = !shields || hints ? "" : p.Guard >= 1 ? "GUARD UP" :
             p.Guard > 0 ? "MOVING SHIELD" : p.GuardCooldown > 0 ? $"SHIELD    {p.GuardCooldown:0.0} s" :
             p.CanGuard ? "[RMB]  GUARD" : "GUARD BUSY";
-        shield.color = p.Guard >= 1 ? botStatus.color : playerStatus.color;
+        shield.color = p.Guard >= 1 ? Amber : p.CanGuard ? Ivory : Muted;
+        float progress = p.Phase == Phase.Reload ? p.ReloadProgress(duel.tuning) : p.RecoveryProgress(duel.tuning);
+        readiness.sizeDelta = new Vector2(332 * progress, 4);
         bool aiming = !hints && rules.Bot.Phase is Phase.Raise or Phase.Commit;
         movement.gameObject.SetActive(free && !hints);
         if (free && !hints)
@@ -503,7 +507,7 @@ public sealed class DuelHud : MonoBehaviour
                 + (shields ? "\n[RMB]   GUARD" : "");
             if (duel.Run is { } run)
             {
-                modes.text = $"<color=#{accent}>BOUNTY RUN</color>\n{(run.HighRisk ? "HIGH STAKES" : "STANDARD")}   /   {run.Payout} CR\nBANK   {run.Credits} CR";
+                modes.text = $"<color=#{accent}>BOUNTY RUN</color>\n{(run.HighRisk ? "HIGH STAKES" : "FIXED PAY")}   /   {run.Payout} CR\nBANK   {run.Credits} CR";
                 for (int i = 0; i < 3; i++)
                     if (run.Owned(i)) modes.text += "\n" + BountyRun.Gear(i);
             }

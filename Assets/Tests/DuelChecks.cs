@@ -233,11 +233,13 @@ public class DuelChecks(bool asPlayer)
         Assert.That(Shooter.SkillUsed, Is.True);
         Assert.That(Target.SkillUsed, Is.False);
         Assert.That(duel.History[^1].QuickHands, Is.True);
+        Assert.That(Shooter.RecoveryProgress(t), Is.EqualTo(1f / 3).Within(.0001f));
         Step(default);
         Assert.That(Shooter.CanQueueFire(t), Is.True);
         Step(default);
         Assert.That(Shooter.Phase, Is.EqualTo(Phase.Ready));
         Assert.That(Shooter.Hastened, Is.False);
+        Assert.That(Shooter.RecoveryProgress(t), Is.Zero);
         t.head = t.hp;
         Step(fire);
         Step(default);

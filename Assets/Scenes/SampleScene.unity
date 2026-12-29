@@ -4142,6 +4142,7 @@ GameObject:
   - component: {fileID: 791618728}
   - component: {fileID: 791618727}
   - component: {fileID: 791618726}
+  - component: {fileID: 791618731}
   m_Layer: 0
   m_Name: Halfstep
   m_TagString: Untagged
@@ -4168,6 +4169,7 @@ MonoBehaviour:
   - {fileID: 2800000, guid: c92381fcc5f0e1e4ab84abdafc9a4b4d, type: 3}
   rideTime: 4
   escapeTime: 6
+  lift: {fileID: 791618731}
   player: {fileID: 2452683715218966901}
   bot: {fileID: 1215292509}
   sablePrefab: {fileID: 4837426188924699293, guid: 45a6659a5d27cec488c5b1d8025a06ae, type: 3}
@@ -4405,6 +4407,28 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &791618731
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 791618725}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ef71873a811406286b15ea7934848ed, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Halfstep.BountyLift
+  mineworks: {fileID: -8667483818930587056, guid: cd7775f89c485cf48bebdbefd852d416, type: 3}
+  foundry: {fileID: 1947735081940531188, guid: 9f94d8955122ff548b223c4bb7e72c22, type: 3}
+  lantern: {fileID: 8122544115990408041, guid: 9419fde0ae52d8140828bd8b0b44ddee, type: 3}
+  oxide: {fileID: 2100000, guid: c8f7369dda911364490c404c6b13d99c, type: 2}
+  brass: {fileID: 2100000, guid: 4f38d11771e43d044be16bfc169708ba, type: 2}
+  smelting: {fileID: 4800000, guid: 53462cb3f57634048ba343c786dd39e2, type: 3}
+  wind: {fileID: 8300000, guid: d647fbd7d7551854abac50dd57bc8454, type: 3}
+  smelter: {fileID: 8300000, guid: 82115e8dbf7e97449b44ce922d0560ba, type: 3}
+  drum: {fileID: 8300000, guid: f720f11be3183124591067d67c918601, type: 3}
+  brake: {fileID: 8300000, guid: 46f38a7f678004b4dba211ff8b7c3549, type: 3}
 --- !u!1 &794152228
 GameObject:
   m_ObjectHideFlags: 0

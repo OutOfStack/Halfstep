@@ -56,10 +56,13 @@ public sealed class DuelFighter : MonoBehaviour
     SkinnedMeshRenderer panels;
     Vector3 plateScale;
     Transform offElbow;
-    Transform belt, jacket, gunSleeve, guardSleeve, helmet, gunHand;
+    Transform belt, jacket, scarf, gunSleeve, guardSleeve, helmet, gunHand;
+    Renderer optics;
     Quaternion helmetRest;
+    MaterialPropertyBlock iris;
     public Transform Eye => eye;
     internal bool Sable { get; set; }
+    internal bool IsJack => !Sable && !Warden;
     internal bool Warden { get; set; }
 
     internal void ShowHands(bool visible)
@@ -78,12 +81,14 @@ public sealed class DuelFighter : MonoBehaviour
         elbowRest = offElbow.localRotation;
         belt = hips.Find("Hips shell");
         jacket = spine.Find("Jacket shell");
+        FitCoat();
         gunSleeve = shoulder.Find("GunArm shell");
         guardSleeve = guard.Find("GuardArm shell");
         gunHand = elbow.Find("Trigger arm shell");
         gunGrip = pistol.localPosition;
         pistolMuzzle = muzzle.localPosition;
         helmet = eye.Find("Optics shell");
+        optics = helmet.GetComponent<Renderer>();
         helmetRest = helmet.localRotation;
         feetAtRest = System.Array.ConvertAll(ankles, foot => foot.localPosition);
 
@@ -97,6 +102,23 @@ public sealed class DuelFighter : MonoBehaviour
         StowStim();
         panels = plate.GetComponent<SkinnedMeshRenderer>();
         plateScale = new Vector3(shieldSize.x / PlateSize.x, shieldSize.y / PlateSize.y, shieldSize.z / PlateSize.z);
+    }
+
+    void FitCoat()
+    {
+        // The three coat bones share the hip origin. The Warden's cuirass stays rigid.
+        var mesh = jacket.GetComponent<MeshFilter>().sharedMesh;
+        if (mesh.bindposeCount == 0) return;
+        var shell = jacket.GetComponent<MeshRenderer>();
+        scarf = new GameObject("Scarf").transform;
+        scarf.SetParent(jacket, false);
+        var coat = new GameObject("Coat").AddComponent<SkinnedMeshRenderer>();
+        coat.transform.SetParent(jacket, false);
+        coat.sharedMesh = mesh;
+        coat.sharedMaterials = shell.sharedMaterials;
+        coat.rootBone = jacket;
+        coat.bones = [jacket, belt, scarf];
+        shell.enabled = false;
     }
 
     internal void React(Part part, Vector3 point, bool lethal)
@@ -464,6 +486,20 @@ public sealed class DuelFighter : MonoBehaviour
         }
         PoseBody(0, t, 0, 0, 0, hipDrop);
         eye.localRotation = Quaternion.Euler(4 * t, -6 * t, 2 * t);
+        if (portrait && IsJack)
+        {
+            // Open the shutter as the chin lifts, then focus on the challenger.
+            float open = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(2.48f, 2.12f, secondsLeft));
+            float focus = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(2.02f, 1.65f, secondsLeft));
+            iris ??= new MaterialPropertyBlock();
+            iris.SetFloat("_Aperture", .1f + .59f * open - .23f * focus);
+            optics.SetPropertyBlock(iris);
+        }
+        else if (iris != null)
+        {
+            optics.SetPropertyBlock(null);
+            iris = null;
+        }
         if (portrait)
         {
             // Lift the mask toward the challenger without moving the eye or hit zones.
@@ -476,20 +512,35 @@ public sealed class DuelFighter : MonoBehaviour
         var across = Quaternion.FromToRotation(Vector3.down, Sable ? new(.27f, -.115f, .09f) : new(.274f, .115f, .09f));
         guard.localRotation = Quaternion.Slerp(guardRest, raised, t);
         offElbow.localRotation = Quaternion.Slerp(elbowRest, Quaternion.Inverse(raised) * across, t);
-        shoulder.localRotation = Quaternion.Slerp(shoulder.localRotation, Quaternion.Euler(-4, 0, 15), t);
+        shoulder.localRotation = Quaternion.Slerp(shoulder.localRotation, Quaternion.Euler(-4, 0, IsJack ? 21 : 15), t);
         elbow.localRotation = Quaternion.Slerp(elbow.localRotation, Quaternion.Euler(-8, 0, 0), t);
-        pistol.localRotation = Quaternion.Slerp(pistol.localRotation, Quaternion.Euler(91, 0, -54), t);
+        pistol.localRotation = Quaternion.Slerp(pistol.localRotation, IsJack ? Quaternion.Euler(77, 0, -75) : Quaternion.Euler(91, 0, -54), t);
+        FitSleeve(gunSleeve, elbow);
+        FitSleeve(guardSleeve, offElbow);
     }
 
     public void Pose(float lean, float duck, float raise, float recoil, float leanDistance, float duckDistance,
         FootPose feet = default, float poseTime = 0)
     {
+        // Both lift arcs overlap at the handoff. Plant the lower sole without moving either hit zone.
+        float overlap = Mathf.Min(feet.LeftLift, feet.RightLift);
         for (int i = 0; i < ankles.Length; i++)
         {
             float side = Mathf.Sign(feetAtRest[i].x);
             float lift = side < 0 ? feet.LeftLift : feet.RightLift;
             ankles[i].localPosition = feetAtRest[i] + new Vector3(side * feet.Spread * leanDistance, bootLift * lift, 0);
-            ankles[i].localRotation = Quaternion.Euler(9 * lift, 0, -side * 5 * lift);
+            var roll = Quaternion.Euler(9 * lift, 0, -side * 5 * lift);
+            ankles[i].localRotation = roll;
+            var boot = ankles[i].GetChild(0);
+            if (overlap == 0)
+            {
+                boot.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                continue;
+            }
+            var unroll = Quaternion.Inverse(roll);
+            float swing = lift - overlap;
+            boot.SetLocalPositionAndRotation(unroll * (Vector3.down * (bootLift * overlap)),
+                unroll * Quaternion.Euler(9 * swing, 0, -side * 5 * swing));
         }
         float support = feet.LeftLift - feet.RightLift;
         if (fall > 0 && !firstPerson)
@@ -499,11 +550,11 @@ public sealed class DuelFighter : MonoBehaviour
             raise *= 1 - fall;
         }
         PoseBody(lean, duck, raise, recoil, leanDistance, duckDistance);
-        ShiftWeight(support, feet.Spread, lean, duck, raise, poseTime);
+        ShiftWeight(support, feet.Spread, lean, duck, raise, recoil, poseTime);
     }
 
     // Only the shells move relative to the combat rig. Eyes, weapon and hit zones keep their original paths.
-    void ShiftWeight(float support, float spread, float lean, float duck, float raise, float poseTime)
+    void ShiftWeight(float support, float spread, float lean, float duck, float raise, float recoil, float poseTime)
     {
         // Brace over the feet as the near shoulder leads. Cap the twist for full-width leans.
         float brace = Mathf.Clamp(lean / .4f, -1, 1);
@@ -523,10 +574,11 @@ public sealed class DuelFighter : MonoBehaviour
         }
         float shift = stepShift * support - leanBrace * brace + idleShift * sway;
         float turn = shoulderTurn * (support + .35f * sway) + (shoulderTurn * tuck - leanTurn * brace) * (1 - .6f * raise);
-        float drop = stepDrop * (spread / maxSpread);
+        // Settle into the double plant, then rise over the supporting boot.
+        float plant = (spread / maxSpread) * (1 - .55f * Mathf.Abs(support));
+        float drop = stepDrop * plant;
         float roll = Mathf.Atan2(shift, collarHeight) * Mathf.Rad2Deg;
         float back = sitBack * tuck;
-        float pitch = duckPitch * tuck;
         float twist = hit switch
         {
             Part.Torso => 12 * hitSide,
@@ -542,10 +594,22 @@ public sealed class DuelFighter : MonoBehaviour
         drop += .045f * buckle;
         roll += (3 * buckle + 2 * snap) * hitSide;
         float jolt = 4 * buckle - (hit == Part.Torso ? 6 * flinch : 0);
-        pitch += jolt;
+        float pitch = duckPitch * tuck + jolt;
         belt.SetLocalPositionAndRotation(new(shift, -drop * .5f, -back), Quaternion.Euler(pitch * .5f, -turn, roll * .5f - 2 * sway));
-        jacket.SetLocalPositionAndRotation(new(shift, -drop, -back), Quaternion.Euler(pitch, turn, roll));
+        // Hips fold first. The shooting shoulder takes the kick before the cloth swings out.
+        float kick = recoil * recoil;
+        jacket.SetLocalPositionAndRotation(new(shift, -drop, -back),
+            Quaternion.Euler(duckPitch * duck + jolt - 2 * kick, turn + shoulderTurn * kick, roll));
         jacket.localScale = new Vector3(1, 1 + breath / collarHeight, 1 + 2 * breath / collarHeight);
+        if (scarf)
+        {
+            float gust = Mathf.Sin(4.1f * poseTime) + .42f * Mathf.Sin(7.7f * poseTime);
+            float pull = .012f * gust - .025f * support - .016f * brace;
+            float lift = stepDrop * Mathf.Max(plant, 4 * duck * (1 - duck));
+            float flick = .032f * recoil * (1 - raise);
+            scarf.localPosition = new(pull, .013f * tuck + .3f * Mathf.Abs(pull) + lift,
+                .009f + .006f * gust + .018f * tuck + .012f * flinch + flick);
+        }
         helmet.SetLocalPositionAndRotation(new(-.028f * snap * hitSide, -.044f * buckle, back * .6f - .046f * snap + .01f * jolt),
             Quaternion.Euler(chinTuck * tuck - 17 * snap + 22 * fall, 12 * snap * hitSide - sway, lean * headLevel + roll * flinch - sway) * helmetRest);
         // Deflect the gun elbow around the grip, leaving the barrel and muzzle on target.
@@ -560,6 +624,7 @@ public sealed class DuelFighter : MonoBehaviour
         {
             float side = Mathf.Sign(feetAtRest[i].x);
             float angle = side * kneeTurn * Mathf.Max(duck, side * brace);
+            if (side * support < 0) angle += kneeTurn * .45f * support;
             if (side == hitSide) angle -= side * Mathf.Lerp(32, 12, tuck) * buckle;
             var axis = thighs[i].localPosition - shins[i].localPosition;
             SwivelShell(thighs[i], axis, angle, Vector3.up);
@@ -625,8 +690,9 @@ public sealed class DuelFighter : MonoBehaviour
         {
             pistolPosition = Vector3.Lerp(new(.131f, -.075f, .554f), new(.086f, -.077f, .49f), raise);
             pistolPosition.z -= (equipped == Weapon.Shotgun ? .044f : .03f) * recoil;
-            float twist = equipped switch { Weapon.Revolver => -5, Weapon.Shotgun => 1, _ => -2 };
-            pistolRotation = Quaternion.Euler(-2 - 5 * raise - 13 * recoil, -11 + 3 * raise + 1.5f * recoil, 7 - 5 * raise + twist * recoil);
+            // Let the heavier grips roll back into the palm as the barrel settles.
+            float twist = equipped switch { Weapon.Revolver => -5 * recoil + 3 * rebound, Weapon.Shotgun => recoil - 2 * rebound, _ => -2 * recoil };
+            pistolRotation = Quaternion.Euler(-2 - 5 * raise - 13 * recoil, -11 + 3 * raise + 1.5f * recoil, 7 - 5 * raise + twist);
             if (equipped != Weapon.Pistol)
             {
                 pistolPosition += new Vector3(.009f, -.018f, .025f);

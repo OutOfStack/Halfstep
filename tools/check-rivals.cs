@@ -21,7 +21,26 @@ try
         if (duel.Sable != sable || duel.Bot.GetComponentsInChildren<HitZone>().Length != 14 ||
             Object.FindObjectsByType<DuelFighter>().Length != 2)
             throw new System.Exception("Expected one rival with 13 body zones and a shield.");
+        var coat = duel.Bot.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == "Coat");
+        if (coat.sharedMesh.bindposeCount != 3 || !coat.bones.Select(b => b.name).SequenceEqual(new[] { "Jacket shell", "Hips shell", "Scarf" }))
+            throw new System.Exception("The coat needs the chest, belt and scarf bones.");
+        var rig = duel.Bot.GetComponentsInChildren<Transform>().Where(t => t == duel.Bot.Eye ||
+            t.name is "Pistol" or "Muzzle" || t.GetComponent<Collider>()).ToArray();
+        var rest = rig.Select(t => t.localToWorldMatrix).ToArray();
+        var shift = DuelSession.Method<System.Action<float, float, float, float, float, float, float>>(duel.Bot, "ShiftWeight");
+        shift(0, 0, 0, 0, .8f, 1, 0);
+        float launch = coat.bones[2].localPosition.z;
+        shift(0, 0, 0, 0, 0, .6f, 0);
+        if (coat.bones[2].localPosition.z <= launch + .01f || !rest.SequenceEqual(rig.Select(b => b.localToWorldMatrix)))
+            throw new System.Exception("Expected scarf follow-through without moving the combat rig.");
         if (!sable && !saved.Sable && duel.Bot != jack) throw new System.Exception("Jack was replaced.");
+        var boots = duel.Bot.GetComponentsInChildren<Renderer>().Where(r => r.name == "Boot shell").ToArray();
+        for (int step = 0; step <= 32; step++)
+        {
+            duel.Bot.Pose(0, 0, 0, 0, duel.leanDistance, duel.duckDistance, FootPose.At(step / 32f, 1));
+            if (boots.Length != 2 || Mathf.Abs(boots.Min(r => r.bounds.min.y) - duel.Bot.transform.position.y) > .001f)
+                throw new System.Exception($"Expected a planted boot at stride sample {step}.");
+        }
         foreach (var gun in System.Enum.GetValues<Weapon>())
         {
             t.Gun = gun;

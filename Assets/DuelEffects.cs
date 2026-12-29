@@ -7,7 +7,7 @@ public sealed class DuelEffects : MonoBehaviour
 {
     // Effects must never advance the bot's seeded Unity random sequence.
     readonly System.Random random = new(743);
-    readonly Light[] flashes = new Light[2];
+    readonly Light[] flashes = new Light[3];
     ParticleSystem vapor, sparks, ripples;
     Material material, hot, arc;
     Texture2D falloff, ring;
@@ -42,7 +42,7 @@ public sealed class DuelEffects : MonoBehaviour
         ripples.GetComponent<ParticleSystemRenderer>().sharedMaterial = arc;
         for (int i = 0; i < flashes.Length; i++)
         {
-            var flash = new GameObject(i == 0 ? "Player muzzle light" : "Rival muzzle light").AddComponent<Light>();
+            var flash = new GameObject(i switch { 0 => "Player muzzle light", 1 => "Rival muzzle light", _ => "Impact light" }).AddComponent<Light>();
             flash.transform.SetParent(transform, false);
             flash.type = LightType.Point;
             flash.shadows = LightShadows.None;
@@ -147,6 +147,16 @@ public sealed class DuelEffects : MonoBehaviour
 
         var point = end - view.transform.forward * (.045f * scale);
         var tint = shield ? new Color32(32, 180, 255, 255) : new Color32(255, 137, 33, 255);
+        if (local)
+        {
+            // Catch the reflected flash on the rival's visor and sleeve, clear of the hit surface.
+            var bounce = flashes[2];
+            bounce.transform.position = point - view.transform.forward * .18f;
+            bounce.range = shield ? .95f : .57f;
+            bounce.color = tint;
+            bounce.intensity = (shield ? 1.65f : .93f) * power;
+            bounce.enabled = true;
+        }
         Emit(vapor, point, Vector3.zero, .23f * scale, .105f, tint);
         if (shield)
         {

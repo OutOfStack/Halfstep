@@ -29,8 +29,33 @@ void Click(string name)
 
 void SkipRide()
 {
-    DuelSession.Field("travel").SetValue(duel, 1f);
+    var progress = DuelSession.Field("travel");
+    var travel = DuelSession.Method<System.Action>(duel, "Travel");
+    var drum = GameObject.Find("Port drum").transform;
+    progress.SetValue(duel, .25f);
+    travel();
+    if (Quaternion.Angle(drum.localRotation, Quaternion.identity) < 10)
+        throw new System.Exception("The hoist failed to turn during travel.");
+    progress.SetValue(duel, .5f);
+    travel();
+    float shaftLight = RenderSettings.sun.intensity;
+    var route = GameObject.Find("Bounty route");
+    var tracks = route.GetComponents<AudioSource>();
+    if (tracks.Length != 3 || tracks.Any(t => !t.clip || t.isPlaying))
+        throw new System.Exception("The muted harness must load the lift sounds without queuing voices.");
+    foreach (var name in new[] { "Mineworks", "Foundry", "Rail lantern" })
+    {
+        var prop = route.GetComponentsInChildren<MeshFilter>().First(m => m.name == name);
+        var materials = prop.GetComponent<MeshRenderer>().sharedMaterials;
+        if (materials.Length != prop.sharedMesh.subMeshCount || materials.Any(m => !m || !m.shader.isSupported))
+            throw new System.Exception("Invalid scenery materials on " + name);
+    }
+    progress.SetValue(duel, 1f);
     update();
+    if (Quaternion.Angle(drum.localRotation, Quaternion.identity) > .1f)
+        throw new System.Exception("The cable drum failed to settle on arrival.");
+    if (RenderSettings.sun.intensity <= shaftLight || GameObject.Find("Shaft lamp"))
+        throw new System.Exception("Shaft lighting persisted after skipping the ride.");
 }
 
 void PlayRound(bool idle)
@@ -90,6 +115,10 @@ try
         if (stage == 3) Click("buy1");
         Click("fixedPay");
         SkipRide();
+        if ((GameObject.Find("Rims") != null) != (stage == 1))
+            throw new System.Exception("Daylight ledges visible at the wrong stop.");
+        if (GameObject.Find("Winding house exhaust").GetComponent<ParticleSystem>().isPlaying != (stage == 2))
+            throw new System.Exception("Mine exhaust active at the wrong stop.");
         if (duel.Rules.Player.Kit != run.Kit || duel.Rules.Bot.Kit != Equipment.None || duel.Paused ||
             duel.Bot.GetComponentsInChildren<HitZone>().Length != 14)
             throw new System.Exception("Unexpected equipment, rig or pause at " + run.Rival);
@@ -106,7 +135,8 @@ try
     if (duel.Run.Page != RunPage.Result || duel.Run.Cleared || duel.Run.Credits != 0 || duel.Run.Kit != Equipment.None)
         throw new System.Exception("Idle replay did not end cleanly.");
     Click("back");
-    if (duel.Run != null || !duel.Choosing || duel.tuning != original || duel.Rules.Player.Kit != Equipment.None)
+    if (duel.Run != null || !duel.Choosing || duel.tuning != original || duel.Rules.Player.Kit != Equipment.None ||
+        GameObject.Find("Bounty route") || !GameObject.Find("Rims"))
         throw new System.Exception("Standalone loadout was not restored.");
     return $"PASS: {run.Rounds} rounds, {run.Hits}/{run.Shots} hits, {run.Seconds:0.0} seconds";
 }

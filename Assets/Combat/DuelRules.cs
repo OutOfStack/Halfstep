@@ -144,6 +144,8 @@ public sealed class Fighter
     public int RayIndex { get; internal set; }
     public float ReloadProgress(Tuning t) => Phase == Phase.Reload && t.ReloadTime > 0
         ? Math.Clamp(1 - remaining / t.ReloadTime, 0, 1) : 0;
+    public float RecoveryProgress(Tuning t) => Phase == Phase.Recover && t.ActiveRecoveryTime > 0
+        ? Math.Clamp(1 - remaining / t.ActiveRecoveryTime, 0, 1) : 0;
     public float CommitProgress(Tuning t) => Phase == Phase.Commit && t.ActiveCommitTime > 0
         ? Math.Clamp(1 - remaining / t.ActiveCommitTime, 0, 1) : 0;
     public Equipment Kit { get; set; }

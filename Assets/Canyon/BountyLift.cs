@@ -6,15 +6,24 @@ namespace Halfstep;
 
 internal sealed class BountyLift : MonoBehaviour
 {
+    const float Mine = -26;
+    [SerializeField] Mesh mineworks, foundry, lantern;
+    [SerializeField] Material oxide, brass;
+    [SerializeField] Shader smelting;
+    [SerializeField] AudioClip wind, smelter, drum, brake;
+    AudioSource master, air, mill, hoist;
+    Light pour;
+    readonly List<Mesh> batches = new();
     // Only the scenery beyond the rear rail moves. The fighters, deck and aiming camera never ride a transform.
-    Transform scenery, cage, skyline, cliffs;
+    Transform scenery, cage, skyline, cliffs, rims;
     MeshRenderer horizon;
     Material day, sky, amber, furnace;
     Vector3 skyHome, cliffHome;
     Color ambient, horizonLight, ground;
-    Lamp sun, key, rim, bounce;
+    Lamp sun, key, rim, bounce, hands;
     Duel duel;
-    ParticleSystem embers, steam;
+    RedrockStation station;
+    ParticleSystem embers, steam, smoke;
     float heat, clock;
 
     readonly record struct Lamp(Light Source, Color Tint, float Power)
@@ -38,8 +47,8 @@ internal sealed class BountyLift : MonoBehaviour
         cliffHome = cliffs.localPosition;
         day = horizon.sharedMaterial;
         sky = new Material(day);
-        amber = new Material(day) { mainTexture = null, color = new Color(3.1f, 1.38f, .43f) };
-        furnace = new Material(day) { mainTexture = null, color = new Color(3.64f, 1.08f, .22f) };
+        amber = new Material(day) { mainTexture = null, color = new Color(1.65f, .79f, .32f) };
+        furnace = new Material(smelting);
         ambient = RenderSettings.ambientSkyColor;
         horizonLight = RenderSettings.ambientEquatorColor;
         ground = RenderSettings.ambientGroundColor;
@@ -48,6 +57,7 @@ internal sealed class BountyLift : MonoBehaviour
         key = Capture(GameObject.Find("Warm key").GetComponent<Light>());
         rim = Capture(GameObject.Find("Cool rim").GetComponent<Light>());
         bounce = Capture(GameObject.Find("Deck bounce").GetComponent<Light>());
+        hands = Capture(GameObject.Find("Pistol fill").GetComponent<Light>());
         scenery = new GameObject("Bounty route").transform;
         scenery.SetParent(canyon, false);
         cage = new GameObject("Shaft").transform;
@@ -55,33 +65,63 @@ internal sealed class BountyLift : MonoBehaviour
         skyline = new GameObject("Districts").transform;
         skyline.SetParent(scenery, false);
         Build(lift);
-        var haze = FindAnyObjectByType<RedrockStation>().transform.Find("Canyon dust/Mesa haze");
-        embers = Instantiate(haze.GetComponent<ParticleSystem>(), scenery);
+        master = GetComponent<AudioSource>();
+        air = Track(wind);
+        mill = Track(smelter);
+        hoist = Track(drum);
+        hoist.loop = false;
+        station = FindAnyObjectByType<RedrockStation>();
+        rims = station.transform.Find("Rims");
+        var haze = station.transform.Find("Canyon dust/Mesa haze");
+        embers = Instantiate(haze.GetComponent<ParticleSystem>(), skyline);
         embers.name = "Furnace updraft";
         embers.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        embers.transform.SetPositionAndRotation(new(0, -2, 12), Quaternion.Euler(-90, 0, 0));
+        embers.transform.localPosition = new(-2.63f, -52.31f, 18.1f);
+        embers.transform.localRotation = Quaternion.Euler(-90, 0, 0);
         embers.randomSeed = 671;
         var shape = embers.shape;
-        shape.scale = new(13, 3, 1);
+        shape.scale = new(.52f, .47f, .2f);
         var main = embers.main;
+        main.simulationSpace = ParticleSystemSimulationSpace.Local;
         main.prewarm = true;
         main.maxParticles = 180;
         main.startSize3D = false;
-        main.startSize = new ParticleSystem.MinMaxCurve(.014f, .073f);
+        main.startSize = new ParticleSystem.MinMaxCurve(.012f, .046f);
         main.startSpeed = new ParticleSystem.MinMaxCurve(.84f, 1.95f);
-        main.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 5.2f);
+        main.startLifetime = new ParticleSystem.MinMaxCurve(.42f, 1.85f);
         main.startColor = new ParticleSystem.MinMaxGradient(new Color(1, .19f, .05f), new Color(1, .72f, .15f));
         var emission = embers.emission;
         emission.rateOverTime = 31;
 
-        steam = Instantiate(haze.GetComponent<ParticleSystem>(), scenery);
+        steam = Instantiate(haze.GetComponent<ParticleSystem>(), skyline);
         steam.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         steam.name = "Slag smoke";
         steam.randomSeed = 881;
-        steam.transform.SetPositionAndRotation(new(-8, -.4f, 15), Quaternion.Euler(0, 90, 0));
+        steam.transform.localPosition = new(-2.85f, -52.4f, 18.4f);
+        steam.transform.localRotation = Quaternion.Euler(-90, 0, 0);
+        var vent = steam.shape;
+        vent.scale = new(.68f, .65f, .18f);
         var plume = steam.main;
+        plume.simulationSpace = ParticleSystemSimulationSpace.Local;
+        plume.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 3.2f);
+        plume.startSpeed = new ParticleSystem.MinMaxCurve(.43f, .89f);
+        plume.startSize3D = false;
+        plume.startSize = new ParticleSystem.MinMaxCurve(.6f, 1.45f);
         plume.startColor = new Color(1, .34f, .1f, .18f);
         plume.maxParticles = 18;
+        smoke = Instantiate(steam, skyline);
+        smoke.name = "Winding house exhaust";
+        smoke.transform.localPosition = new(4.28f, Mine + 5.73f, 22.54f);
+        smoke.transform.localRotation = Quaternion.LookRotation(new(-.52f, 1, 0));
+        smoke.randomSeed = 126;
+        var exhaust = smoke.main;
+        exhaust.startColor = new Color(.26f, .22f, .29f, .3f);
+        exhaust.startSize = new ParticleSystem.MinMaxCurve(1.34f, 2.8f);
+        exhaust.startLifetime = new ParticleSystem.MinMaxCurve(3, 5);
+        exhaust.startSpeed = new ParticleSystem.MinMaxCurve(.67f, 1.12f);
+        exhaust.maxParticles = 36;
+        var rate = smoke.emission;
+        rate.rateOverTime = 7;
     }
 
     internal void Ride(int destination, float progress)
@@ -94,11 +134,24 @@ internal sealed class BountyLift : MonoBehaviour
         float depth = escape ? Mathf.Lerp(2, -1, t) : destination - 2 + t;
         // The last ride climbs through the same districts in reverse and breaks free above the mesa.
         cage.gameObject.SetActive(progress < 1);
-        cage.localPosition = Vector3.up * ((escape ? .5f - t : t - .5f) * 46);
+        float shaftY = (escape ? .5f - t : t - .5f) * 46;
+        cage.localPosition = Vector3.up * shaftY;
         skyline.localPosition = Vector3.up * (depth * 26);
-        cliffs.localPosition = cliffHome + Vector3.up * (depth * 1.42f);
+        // Keep the ledges attached to the cliffs. Change districts behind the closed shaft.
+        rims.gameObject.SetActive(depth < .5f);
+        rims.localPosition = Vector3.up * (depth * 1.42f);
+        cliffs.localPosition = cliffHome + rims.localPosition;
         horizon.transform.localPosition = skyHome + Vector3.up * (depth * 3.8f);
-        Grade(depth);
+        // The shaft passes the camera in both directions. Skipping the ride must restore full light.
+        float shade = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(15, 6, Mathf.Abs(shaftY - 1.65f)));
+        Grade(depth, shade);
+        station.Wind(depth);
+        if (progress >= 1) station.CaptureDeck(destination);
+        Mix(progress, depth, shade);
+        bool nearMine = depth is > .55f and < 1.45f;
+        if (nearMine && smoke.isStopped) smoke.Play();
+        if (!nearMine && !smoke.isStopped)
+            smoke.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         if (heat > .2f && embers.isStopped)
         {
             embers.Play();
@@ -107,27 +160,77 @@ internal sealed class BountyLift : MonoBehaviour
         if (heat <= .2f && !embers.isStopped) Quench();
     }
 
-    void Grade(float depth)
+    AudioSource Track(AudioClip clip)
+    {
+        var track = scenery.gameObject.AddComponent<AudioSource>();
+        track.playOnAwake = false;
+        track.clip = clip;
+        track.loop = true;
+        return track;
+    }
+
+    void Mix(float progress, float depth, float shade)
+    {
+        if (master.mute) return;
+        float below = Mathf.SmoothStep(0, 1, depth * .5f);
+        air.volume = (.13f - .11f * below) * (1 - .95f * shade);
+        mill.volume = .13f * below + .12f * shade;
+        if (progress == 0)
+        {
+            if (!air.isPlaying) air.Play();
+            if (!mill.isPlaying) mill.Play();
+            hoist.clip = drum;
+            hoist.Play();
+        }
+        // A skip also lands here. Cut the cable immediately and seat the brake once.
+        if (progress >= 1 && hoist.clip == drum)
+        {
+            hoist.Stop();
+            hoist.clip = brake;
+            hoist.volume = .35f;
+            hoist.Play();
+        }
+        else if (progress < 1)
+            hoist.volume = (.38f + .23f * shade) * Mathf.SmoothStep(0, 1, (1 - progress) * 9);
+    }
+
+    void Grade(float depth, float shade = 0)
     {
         float dusk = Mathf.SmoothStep(0, 1, depth);
         heat = Mathf.SmoothStep(0, 1, depth - 1);
         float summit = Mathf.SmoothStep(0, 1, -depth);
         Color Blend(Color noon, Color duskColor, Color night) => Color.Lerp(Color.Lerp(noon, duskColor, dusk), night, heat);
-        sky.color = Blend(Color.Lerp(day.color, new Color(1.7f, 1.35f, 1.14f), summit), new(.63f, .43f, .71f), new(.18f, .23f, .38f));
+        sky.color = Blend(Color.Lerp(day.color, new Color(1.7f, 1.35f, 1.14f), summit), new(.58f, .48f, .76f), new(.2f, .32f, .46f));
         RenderSettings.ambientSkyColor = Blend(ambient, new(.44f, .5f, .81f), new(.28f, .39f, .62f));
         RenderSettings.ambientEquatorColor = Blend(horizonLight, new(.55f, .31f, .46f), new(.41f, .27f, .27f));
         RenderSettings.ambientGroundColor = Blend(ground, new(.49f, .27f, .22f), new(.66f, .26f, .12f));
         if (summit > 0) sun.Set(summit, new Color(1, .77f, .44f), 5.7f);
         else sun.Set(dusk, Color.Lerp(new(1, .53f, .39f), new(.46f, .64f, 1), heat), Mathf.Lerp(2.9f, 1.72f, heat));
-        key.Set(dusk, Color.Lerp(new(1, .74f, .59f), new(.78f, .86f, 1), heat), 3.5f);
+        key.Set(dusk, Color.Lerp(new(1, .79f, .63f), new(.78f, .86f, 1), heat), 4.7f);
         rim.Set(dusk, Color.Lerp(new(.46f, .79f, 1), new(1, .37f, .13f), heat), 3.75f);
         bounce.Set(dusk, new(1, .36f, .08f), Mathf.Lerp(1.5f, 4.5f, heat));
+        hands.Set(dusk, Color.Lerp(new(1, .84f, .69f), new(.68f, .81f, 1), heat), 3.2f);
+        if (shade <= 0) return;
+        float fill = 1 - .8f * shade;
+        if (sun.Source) sun.Source.intensity *= 1 - .96f * shade;
+        key.Source.intensity *= fill;
+        rim.Source.intensity *= fill;
+        bounce.Source.intensity *= fill;
+        RenderSettings.ambientSkyColor *= fill;
+        RenderSettings.ambientEquatorColor *= fill;
+        RenderSettings.ambientGroundColor *= fill;
     }
 
     void LateUpdate()
     {
+        if (!scenery || !scenery.gameObject.activeSelf) return;
+        bool paused = duel.SceneryPaused;
+        bool mute = master.mute || paused;
+        if (air.mute != mute) air.mute = mill.mute = hoist.mute = mute;
+        if (paused && smoke.isPlaying) smoke.Pause();
+        if (!paused && smoke.isPaused) smoke.Play();
         if (heat <= .2f) return;
-        if (duel.Paused && !duel.Rules.Finished && !duel.InTransit)
+        if (paused)
         {
             if (embers.isPlaying)
             {
@@ -143,7 +246,8 @@ internal sealed class BountyLift : MonoBehaviour
         }
         clock += Time.deltaTime;
         float flare = .96f + .07f * Mathf.Sin(clock * 8) + .05f * Mathf.Sin(clock * 16.7f);
-        furnace.color = new(3.64f * flare, 1.08f * flare, .22f);
+        furnace.SetFloat("_Flow", clock);
+        pour.intensity = 52 * flare;
     }
 
     internal void ResetLift()
@@ -153,8 +257,19 @@ internal sealed class BountyLift : MonoBehaviour
         horizon.sharedMaterial = day;
         horizon.transform.localPosition = skyHome;
         cliffs.localPosition = cliffHome;
+        if (rims)
+        {
+            rims.localPosition = Vector3.zero;
+            rims.gameObject.SetActive(true);
+        }
         Quench();
+        smoke.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         scenery.gameObject.SetActive(false);
+        if (station)
+        {
+            station.Wind(0);
+            station.CaptureDeck(1);
+        }
     }
 
     void Quench()
@@ -168,9 +283,9 @@ internal sealed class BountyLift : MonoBehaviour
         if (scenery)
         {
             if (horizon && cliffs) ResetLift();
-            foreach (var filter in scenery.GetComponentsInChildren<MeshFilter>(true)) Destroy(filter.sharedMesh);
             Destroy(scenery.gameObject);
         }
+        foreach (var mesh in batches) Destroy(mesh);
         Destroy(sky);
         Destroy(amber);
         Destroy(furnace);
@@ -182,7 +297,7 @@ internal sealed class BountyLift : MonoBehaviour
         // Search the lift only. The bounty board's UI panels are also named Plate.
         var meshes = lift.GetComponentsInChildren<MeshFilter>();
         var box = System.Array.Find(meshes, m => m.name == "Plate").sharedMesh;
-        var drum = System.Array.Find(meshes, m => m.name == "Signal").sharedMesh;
+        var cylinder = System.Array.Find(meshes, m => m.name == "Signal").sharedMesh;
         var steel = System.Array.Find(lift.Find("Canyon/Headframe").GetComponent<Renderer>().sharedMaterials, m => m.name == "Channel");
         var beams = new List<CombineInstance>();
         var windows = new List<CombineInstance>();
@@ -191,27 +306,74 @@ internal sealed class BountyLift : MonoBehaviour
             var batch = glow ? windows : beams;
             batch.Add(new()
             {
-                mesh = round ? drum : box,
+                mesh = round ? cylinder : box,
                 transform = Matrix4x4.TRS(new(x, y, z), Quaternion.Euler(0, 0, roll), new(w, round ? h * .5f : h, d))
             });
         }
-        void Batch(Transform pivot, string label, Material bulbs)
+        void Batch(Transform pivot, string label)
         {
             void Bake(List<CombineInstance> parts, Material surface)
             {
-                var obj = new GameObject(label, typeof(MeshFilter), typeof(MeshRenderer));
-                obj.transform.SetParent(pivot, false);
                 var mesh = new Mesh { name = label };
+                batches.Add(mesh);
                 mesh.CombineMeshes(parts.ToArray());
                 mesh.UploadMeshData(true);
-                obj.GetComponent<MeshFilter>().sharedMesh = mesh;
-                var render = obj.GetComponent<MeshRenderer>();
-                render.sharedMaterial = surface;
-                render.shadowCastingMode = ShadowCastingMode.Off;
+                Mount(pivot, mesh, Vector3.zero, surface);
                 parts.Clear();
             }
             Bake(beams, steel);
-            Bake(windows, bulbs);
+            if (windows.Count > 0) Bake(windows, amber);
+        }
+
+        // The middle floors enclose the lift. Lights ride with the grilles, outside the combat area.
+        Add(0, 0, 13.1f, 27, 20.8f, .5f);
+        for (int i = -2; i < 2; i++)
+        {
+            float y = (i + .5f) * 5.2f;
+            int litSide = i % 2 == 0 ? -1 : 1;
+            Add(0, y, 12.35f, .24f, 5.2f, .42f);
+            Add(0, y, 12.09f, 1.03f, 1.03f, .23f, 45);
+            Add(0, y, 11.95f, .88f, .88f, .09f, 45);
+            for (int j = 0; j < 4; j++)
+            {
+                float a = (j + .5f) * Mathf.PI * .5f;
+                Add(.41f * Mathf.Cos(a), y + .41f * Mathf.Sin(a), 11.89f, .82f, .022f, .04f, -45 + 90 * j);
+            }
+            if (i == 0)
+            {
+                for (int j = -1; j <= 1; j++)
+                    Add(j * .17f, y + j * .045f, 11.89f, .1f, .33f + j * .09f, .05f, -21, glow: true);
+            }
+            foreach (int side in new[] { -1, 1 })
+            {
+                Add(side * 1.64f, y, 12.7f, 3.14f, 4.93f, .2f);
+                Add(side * 1.64f, y, 12.46f, .2f, 5.7f, .24f, side * 33);
+                Add(side * 2.95f, y, 12.13f, .27f, 5.2f, .27f, round: true);
+                Add(side * 3.72f, y, 12.08f, .58f, 5.2f, .58f, round: true);
+                Add(side * 3.72f, y, 12.08f, .68f, .14f, .68f, round: true);
+                Add(side * 5.53f, y, 12.42f, .48f, 5.2f, .58f);
+                Add(side * 6.6f, y, 12.44f, .16f, 5.56f, .26f, side * -22);
+                Add(side * 1.56f, y, 12.28f, 2.94f, .16f, .27f);
+                // Recessed service panels and pipe collars catch the passing light.
+                Add(side * 1.69f, y - 1.05f, 12.1f, 1.58f, 1.29f, .32f);
+                Add(side * 1.69f, y - 1.05f, 11.91f, 1.42f, 1.12f, .12f);
+                for (int j = -2; j <= 2; j++)
+                {
+                    Add(side * 1.69f, y - .96f + j * .127f, 11.8f, 1.14f, .056f, .19f);
+                    Add(side * 2.95f, y + j * 1.04f, 12.13f, .41f, .13f, .41f, round: true);
+                }
+                for (int j = 0; j < 3; j++)
+                    Add(side * (1.22f + .46f * j), y - 2.12f, 12.08f, .102f, 1, .14f);
+                Add(side * 1.56f, y + 1.51f, 12.16f, 2.47f, .74f, .37f);
+                Add(side * 1.56f, y + 1.8f, 11.87f, 2.56f, .09f, .36f);
+                if (side == litSide)
+                    Add(side * 1.56f, y + 1.51f, 11.96f, 2.19f, .36f, .06f, glow: true);
+                for (int j = -1; j <= 1; j++)
+                    Add(side * 1.56f, y + 1.51f + j * .12f, 11.88f, 2.26f, .045f, .11f);
+                for (int j = -2; j <= 2; j++)
+                    Add(side * 1.56f + j * .51f, y + 1.51f, 11.82f, .045f, .47f, .08f);
+            }
+            Glow(cage, "Shaft lamp", new(litSide * 1.56f, y + 1.51f, 10.6f), 8, 48);
         }
 
         for (int i = -2; i <= 2; i++)
@@ -232,13 +394,12 @@ internal sealed class BountyLift : MonoBehaviour
                 Add(side * 3.28f, y, 11.24f, .09f, 1.42f, .07f, glow: true);
             }
         }
-        Batch(cage, "Passing trusses", amber);
+        Batch(cage, "Passing trusses");
 
         // A suspension line between the mine's two watchtowers.
-        const float mine = -26;
         for (int i = -12; i <= 12; i++)
         {
-            float y = mine + 3.58f + .012f * i * i;
+            float y = Mine + 3.58f + .012f * i * i;
             Add(i * .6f, y, 24, .69f, .034f, .044f, i * 2.29f);
             if (i % 3 == 0)
             {
@@ -246,60 +407,47 @@ internal sealed class BountyLift : MonoBehaviour
                 Add(i * .6f, y - .24f, 24, .12f, .13f, .12f, glow: true);
             }
         }
-        foreach (int s in new[] { -1, 1 })
+        Batch(skyline, "Catenary");
+        Mount(skyline, mineworks, new(0, Mine, 0), steel, oxide, brass, amber);
+        Mount(skyline, foundry, new(0, -52, 0), steel, oxide, brass, furnace);
+        Glow(skyline, "Winding house", new(-3.7f, Mine + 1.65f, 16.4f), 5, 23);
+        Glow(skyline, "Boiler", new(4.12f, -50.3f, 17.1f), 5, 35);
+        pour = Glow(skyline, "Molten copper", new(-3.35f, -50.78f, 16.75f), 5, 52);
+        foreach (int side in new[] { -1, 1 })
         {
-            float x = 7.13f * s;
-            for (int j = -2; j <= 2; j++)
-            {
-                Add(x - .89f, mine + j * 2, 24, .123f, 2, .15f);
-                Add(x + .89f, mine + j * 2, 24, .123f, 2, .15f);
-                Add(x, mine + j * 2, 24, 2.7f, .097f, .15f, (j & 1) == 0 ? 48 : -48);
-            }
-            Add(x, mine + 4.96f, 24, 2.7f, .23f, 2.3f);
-            Add(x, mine + 5.6f, 24, 1.92f, 1.25f, 1.58f);
-            Add(x, mine + 6.26f, 24, 2.3f, .16f, 2);
-            Add(x + s * .72f, mine + 7, 24, .07f, 1.64f, .073f);
-            for (int i = -2; i <= 2; i++) Add(x + i * .35f, mine + 5.67f, 23.2f, .28f, .47f, .06f, glow: true);
-            for (int j = 0; j < 5; j++)
-            {
-                float west = s * (4.02f + j * .84f);
-                float y = mine + ((j * 3 + s + 3) % 5) * .47f - 1.62f;
-                Add(west, y - 3, 21, .83f, 6, 1.2f);
-                Add(west, y, 21, .98f, .112f, 1.4f);
-                for (int k = 0; k < 3; k++) Add(west, y - .42f - k * .65f, 20.385f, .42f, .19f, .044f, glow: true);
-            }
+            var foot = new Vector3(side * 2.11f, .86f, 6.56f);
+            Add(foot.x, .4f, foot.z, .14f, .8f, .14f);
+            Add(foot.x, .79f, foot.z, .31f, .08f, .35f);
+            Add(foot.x, .12f, foot.z, .24f, .24f, .24f);
+            var lamp = Mount(scenery, lantern, foot, steel, amber);
+            lamp.localScale = Vector3.one * 1.24f;
+            lamp.localRotation = Quaternion.Euler(0, -72 * side, 0);
+            Glow(scenery, "Rail light", foot + new Vector3(-side * .26f, .42f, -.19f), 3.65f, 3.7f);
         }
-        Batch(skyline, "Mine lights", amber);
+        Batch(scenery, "Lamp stands");
+    }
 
-        const float pit = -52;
-        Add(0, pit - 2.01f, 20, 32, .62f, 2.7f);
-        Add(0, pit - 1.78f, 18.6f, 32, .12f, .2f, glow: true);
-        for (int i = -24; i <= 24; i++) Add(i * .5f, pit - 1.83f, 18.46f, .12f, .48f, .18f);
-        foreach (int s in new[] { -1, 1 })
-        {
-            for (int j = 0; j < 3; j++)
-            {
-                float x = s * (4.18f + 2.21f * j);
-                float z = 18.6f + j * 2.7f;
-                float y = pit + 3.02f + (j == 1 ? 3.04f : 0) + s * .49f;
-                float d = j == 1 ? 2.2f : 1.42f;
-                Add(x, y - 6, z, d, 12, d, round: true);
-                Add(x, y + 1.43f, z, d * .48f, 3.68f, d * .48f, round: true);
-                for (int i = 0; i < 4; i++)
-                {
-                    float ring = y - i * 1.52f;
-                    Add(x, ring, z, d * 1.14f, .28f, d * 1.14f, round: true);
-                    Add(x, ring - .27f, z, d * 1.015f, .18f, d * 1.015f, glow: true, round: true);
-                }
-                for (int k = -2; k <= 2; k++) Add(x + k * d * .17f, y - 1.77f, z - d * .51f, .076f, 4.05f, .16f);
-                Add(x, y + 2.88f, z, d * .59f, .34f, d * .59f, glow: true, round: true);
-                Add(x, y + 3.21f, z, d * .64f, .31f, d * .64f, round: true);
-            }
-            Add(s * 5.87f, pit + 7.65f, 17.4f, .41f, 24.9f, .47f);
-            Add(s * 3.96f, pit + 5.93f, 17.4f, .27f, 5.16f, .47f, -s * 47);
-        }
-        Add(0, pit + 7.62f, 17.4f, 15, .55f, .91f);
-        Add(0, pit + 7.31f, 17.4f, 11.64f, .089f, .72f, glow: true);
-        Batch(skyline, "Furnace bank", furnace);
+    static Transform Mount(Transform parent, Mesh mesh, Vector3 position, params Material[] surfaces)
+    {
+        var prop = new GameObject(mesh.name, typeof(MeshFilter), typeof(MeshRenderer));
+        prop.transform.SetParent(parent, false);
+        prop.transform.localPosition = position;
+        prop.GetComponent<MeshFilter>().sharedMesh = mesh;
+        var render = prop.GetComponent<MeshRenderer>();
+        render.sharedMaterials = surfaces;
+        render.shadowCastingMode = ShadowCastingMode.Off;
+        return prop.transform;
+    }
+
+    static Light Glow(Transform parent, string label, Vector3 position, float range, float intensity)
+    {
+        var light = new GameObject(label, typeof(Light)).GetComponent<Light>();
+        light.transform.SetParent(parent, false);
+        light.transform.localPosition = position;
+        light.type = LightType.Point;
+        light.range = range;
+        light.color = new(1, .41f, .12f);
+        light.intensity = intensity;
+        return light;
     }
 }

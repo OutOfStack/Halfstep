@@ -25,6 +25,27 @@ try
     if (duel.Choosing || camera.enabled || !portrait.isActiveAndEnabled || duel.Rules.Countdown != duel.tuning.countdown)
         throw new Exception("Expected just the portrait camera at the start of the countdown.");
 
+    var mask = duel.Bot.Eye.Find("Optics shell");
+    var shell = mask.GetComponent<Renderer>();
+    var mesh = mask.GetComponent<MeshFilter>().sharedMesh;
+    if (mesh.name == "Deadeye")
+    {
+        int lens = Array.FindIndex(shell.sharedMaterials, m => m.HasProperty("_Aperture"));
+        if (lens < 0 || mesh.GetSubMesh(lens).bounds.size.x < .03f)
+            throw new Exception("The iris material must cover the glass, not a highlight.");
+        var face = DuelSession.Method<Action<float, bool>>(duel.Bot, "FaceOff");
+        var block = new MaterialPropertyBlock();
+        float Aperture(float secondsLeft)
+        {
+            face(secondsLeft, true);
+            shell.GetPropertyBlock(block);
+            return block.GetFloat("_Aperture");
+        }
+        float closed = Aperture(3), open = Aperture(2.1f), focused = Aperture(1.5f);
+        if (!(closed < focused && focused < open)) throw new Exception("Expected the iris to open and refocus.");
+        face(duel.Rules.Countdown, true);
+    }
+
     var aim = camera.transform.localRotation;
     InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
     await Task.Delay(150);
@@ -33,6 +54,8 @@ try
     if (!camera.enabled || portrait.isActiveAndEnabled || camera.transform.localRotation != aim ||
         duel.Rules.Countdown != duel.tuning.countdown || duel.Rules.Player.ShotsFired != 0)
         throw new Exception("Skipping the portrait changed aim, clock or shots.");
+    if (mesh.name == "Deadeye" && shell.HasPropertyBlock())
+        throw new Exception("The portrait aperture survived the skip.");
 
     duel.Restart();
     await Task.Delay(120);

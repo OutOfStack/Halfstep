@@ -11,7 +11,7 @@ public sealed partial class Duel
     [SerializeField, Min(.1f)] float rideTime = 4, escapeTime = 6;
     DuelFighter warden;
     BountyBoard board;
-    BountyLift lift;
+    [SerializeField] BountyLift lift;
     Tuning standalone;
     bool previousSable, confirming;
     string boardAction;
@@ -26,7 +26,6 @@ public sealed partial class Duel
         board = gameObject.AddComponent<BountyBoard>();
         board.Init(loadout, posters);
         board.Choose = action => boardAction = action;
-        lift = gameObject.AddComponent<BountyLift>();
     }
 
     bool UpdateBounties()

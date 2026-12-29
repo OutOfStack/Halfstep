@@ -9,6 +9,9 @@ public sealed class RedrockStation : MonoBehaviour
     [SerializeField] CanvasGroup title;
     [SerializeField] TMPro.TMP_Text rivalName, location;
     [SerializeField] Transform[] rotors;
+    [SerializeField] Transform[] drums;
+    [SerializeField] ReflectionProbe deck;
+    [SerializeField] GameObject shafts;
     [SerializeField] MeshFilter[] pennants;
     [SerializeField] ParticleSystem dust;
 
@@ -16,6 +19,27 @@ public sealed class RedrockStation : MonoBehaviour
     const int Rows = 24;
     readonly Vector3[] cloth = new Vector3[(Rows + 1) * 2];
     float clock;
+
+    void Start() => CaptureDeck(1);
+
+    internal void SetShafts(bool visible) => shafts.SetActive(visible);
+
+    internal void Wind(float depth)
+    {
+        var spin = Quaternion.Euler(720 * depth, 0, 0);
+        foreach (var drum in drums) drum.localRotation = spin;
+    }
+
+    internal void CaptureDeck(int stop)
+    {
+        deck.backgroundColor = stop switch
+        {
+            2 => new(.24f, .2f, .34f),
+            3 => new(.07f, .13f, .24f),
+            _ => new(.52f, .58f, .73f)
+        };
+        deck.RenderProbe();
+    }
 
     void Awake()
     {
@@ -79,7 +103,7 @@ public sealed class RedrockStation : MonoBehaviour
             portrait.gameObject.SetActive(closeup);
             duel.view.enabled = !closeup;
         }
-        if (duel.Choosing || duel.Paused && !duel.Rules.Finished && !duel.InTransit)
+        if (duel.Choosing || duel.SceneryPaused)
         {
             if (dust.isPlaying) dust.Pause();
             return;
@@ -100,6 +124,12 @@ public sealed class RedrockStation : MonoBehaviour
         var offset = defeated
             ? new Vector3(side * (.38f - .31f * t), -.38f + .14f * t, -2.05f + .45f * t)
             : new Vector3(side * (.37f - .35f * t), -.21f + .2f * t, -1.66f + .62f * t - (duel.Sable ? .24f : 0));
+        if (!defeated && duel.Bot.IsJack)
+        {
+            // Follow Jack's draw hand up to the opening iris.
+            target.y -= .38f * (1 - t);
+            offset.z -= 1.06f * (1 - t);
+        }
         float pan = Mathf.Atan(.28f * portrait.aspect * Mathf.Tan(portrait.fieldOfView * Mathf.Deg2Rad * .5f));
         portrait.transform.SetPositionAndRotation(target + offset,
             Quaternion.LookRotation(-offset) * Quaternion.Euler(0, -pan * Mathf.Rad2Deg, 0));
