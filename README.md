@@ -2,7 +2,7 @@
 
 Halfstep is a first-person dueling game. Face a friend in a private match, challenge a rival offline or take the freight lift through a three-opponent bounty hunt.
 
-![The mechanical gunslinger on the lift above the canyon in Unity](docs/duelist.png)
+![First-person duel at Redrock Station as Rust Jack takes aim across the canyon lift](docs/duelist.png)
 
 ## Current build
 

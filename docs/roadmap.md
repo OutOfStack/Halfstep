@@ -47,7 +47,7 @@ Choose **Easy** or **Standard** on the loadout or the first bounty board. Easy g
 
 ### Visual overhaul
 
-Use the [concept](halfstep-concept.png) for direction. The [gameplay image](duelist.png) predates the overhaul. The current [art guide](art-and-assets.md#motion-and-lighting-review) records the costs, comparisons and rejected trials.
+Compare the [concept](halfstep-concept.png) with [Rust Jack at Redrock Station](duelist.png), captured on the Balanced preset after the cinematic art pass. The [art guide](art-and-assets.md#motion-and-lighting-review) records the costs, comparisons and rejected trials.
 
 - [x] **Fighters.** Jack's opening, moving iris, fitted coat and scarf. Sable's weighted poncho. Rigid Warden plates. Shared stance, boot contact, sleeve fit and first-person cuff.
 - [x] **Route.** [Scanned ledges and brush](art-and-assets.md#daylight-ledges), moving shaft, lanterns, winding house, foundry, changing light, dust, steam, embers and atmospheric audio.
