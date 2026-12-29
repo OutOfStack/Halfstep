@@ -4,15 +4,13 @@ Start here for priorities, future features and deferred experiments. The [game b
 
 ## Resume here
 
-**The Last Shift — playable experiment in the Windows Editor.** `feat/the-last-shift` builds on `feat/lift-visual-overhaul`. In SampleScene, press **Play → The Last Shift**. Win or lose, click to descend after the opening round. Watch a first-time player before explaining the encounter.
+**Final art milestone is playable on Windows.** The lift overhaul and The Last Shift merged into `main`. [PR #15](https://github.com/OutOfStack/Halfstep/pull/15) contains the cinematic pass. The [v0.1.0 playtest](https://github.com/OutOfStack/Halfstep/releases/tag/v0.1.0) predates these changes. Use a fresh build for the [MacBook visual check](#macbook-visual-check).
 
-**Current state.** [PR #11](https://github.com/OutOfStack/Halfstep/pull/11) merged difficulty, clearer menus and desktop packaging. The [v0.1.0 playtest](https://github.com/OutOfStack/Halfstep/releases/tag/v0.1.0) has Windows and Apple silicon downloads. The character and mine changes on `feat/lift-visual-overhaul` are newer than those builds. Check the current branch and working tree before editing.
+**Try it.** In SampleScene, press **Play → Start Duel**. Watch Jack's draw hand and eye. Once the lamps change, shoot the round gauge below the left pennant. The face breaks for the rest of the match. Rematch to repair it. Choose **Bounty Run → Easy → Fixed Pay** for Sable at the winding house and the Warden at the copper works. Lose a round to see the rival's salute.
 
-**Try it.** In SampleScene, press **Play** and click **Graphics** on the loadout. Compare **High** with **Ray GI** on a device with inline ray tracing. Choose **Bounty Run → Easy → Fixed Pay**. Watch the cable drums on the way down and the sunlight through the frame. Beat Rust Jack to reach Sable's winding house at dusk, then Sable to reach the Warden's copper works. Win the run to ride back to the summit.
+**Visual freeze.** The [cinematic art pass](#cinematic-art-pass) closes the planned overhaul. Keep further art work to defects, readability, platform compatibility and assets needed for approved content. Windows checks passed. Check Metal on the MacBook and first launch on a cold graphics cache. The audible mix and interpretation of Jack's warning in the optional Last Shift encounter still need human review.
 
-**Latest pass.** The [graphics presets](art-and-assets.md#graphics-presets) include optional Surface Cache GI, verified on an RTX 5080 in the Windows Editor. Look for Jack's leather bandolier and enamel insignia, the shoulder kick followed by scarf movement, rotating hoists, chimney smoke, shadowed sunlight and reflections on the guns. The [mine and foundry](art-and-assets.md#nightfall-mine-and-the-foundry) have distinct machinery, lighting and sound.
-
-**Next assignment.** Check [this revision on the MacBook](#macbook-visual-check) and listen to the lift mix. Test whether Jack's gesture works without prompting. Keep the experiment optional pending that verdict. [Internet invitations](#high-noon-over-the-internet) are next in the queue.
+**Next assignment.** [High Noon over the internet](#high-noon-over-the-internet). Put the existing relay on a VPS and let friends on separate networks join by room code alone. Preserve LAN play. Test with Windows and Mac, then decide whether a small content update is worthwhile.
 
 **Parallel project.** The Last Courtesy lives in the separate sibling folder `../unnamed_game`. Open it as its own Codex project and start with its `AGENTS.md` and `README.md`. Its Unreal Engine experiments and three creative agents belong there. Only [The Last Shift](#the-last-shift) is a Halfstep experiment. Defer a free-roaming shooter campaign and public matchmaking. Reassess the scope after the lift encounter and a remote friend playtest.
 
@@ -25,11 +23,10 @@ Update this section after each playable pass with what changed, how to see it, e
 | 1 · Playable | [Difficulty and clear menus](#difficulty-and-clear-menus) | A more forgiving route through all three bots and clear rules before pressing Play. |
 | 2 · Playable | [Visual overhaul](#visual-overhaul) | Three distinct stops, new character motion, a clearer loadout and readable weapon feedback. |
 | 3 · Playable experiment | [The Last Shift](#the-last-shift) | A familiar countdown breaks down. Read the rival to find out why. |
-| 4 | [High Noon over the internet](#high-noon-over-the-internet) | Invite a friend on another network with just a room code. |
-| Later | [Outlaws](#outlaws) | Branching bounties, new opponents, a new arena and visible rewards. |
-| Later | [The Workshop](#the-workshop) | Customize a fighter and bring that look into multiplayer. |
-| Later | [Arsenal](#arsenal) | New weapons, skills and breakable armor. |
-| Later | [Tournaments and release](#tournaments-and-release) | Competitive play, accessibility and desktop release checks. |
+| 4 · Playable on Windows | [Final art milestone](#cinematic-art-pass) | Cinematic openings and finishes, one breakable prop and a consistent finish across all three rivals and stops. |
+| 5 | [High Noon over the internet](#high-noon-over-the-internet) | Invite a friend on another network with just a room code. |
+| 6 · Optional | Small content update | Consider one weapon, up to two opponents and one arena after testing with remote friends. |
+| 7 | [Release and maintenance](#release-and-maintenance) | Check installs, controls, performance and cross-platform play. Fix defects and focus new development on The Last Courtesy. |
 
 See the [backlog](#backlog) and [what already works](#playable--high-noon).
 
@@ -50,7 +47,7 @@ Choose **Easy** or **Standard** on the loadout or the first bounty board. Easy g
 
 ### Visual overhaul
 
-Use the [concept](halfstep-concept.png) for direction. The [gameplay image](duelist.png) predates the overhaul. The current [art guide](art-and-assets.md#motion-and-lighting-review) records the costs, comparisons and rejected trials.
+Compare the [concept](halfstep-concept.png) with [Rust Jack at Redrock Station](duelist.png), captured on the Balanced preset after the cinematic art pass. The [art guide](art-and-assets.md#motion-and-lighting-review) records the costs, comparisons and rejected trials.
 
 - [x] **Fighters.** Jack's opening, moving iris, fitted coat and scarf. Sable's weighted poncho. Rigid Warden plates. Shared stance, boot contact, sleeve fit and first-person cuff.
 - [x] **Route.** [Scanned ledges and brush](art-and-assets.md#daylight-ledges), moving shaft, lanterns, winding house, foundry, changing light, dust, steam, embers and atmospheric audio.
@@ -61,7 +58,8 @@ Use the [concept](halfstep-concept.png) for direction. The [gameplay image](duel
 ### MacBook visual check
 
 - [ ] Use a [Mac build of the same revision](development.md#prepare-the-app-on-the-mac). The v0.1.0 download predates these assets. Check the loadout portraits, High Noon fields and round log at Retina scale and in a smaller window.
-- [ ] Cycle **Graphics** and restart to check the local preference. Compare Fast, Balanced and High on the same ride. Check Ray GI only if offered. Watch the side posts and floor as the light changes, especially on the first cold launch and after switching cameras.
+- [ ] In **Graphics**, try windowed and fullscreen resolutions, revert one and keep another. Restart to verify the saved mode, dimensions and quality. Compare Fast, Balanced and High on the same ride. Check Ray GI only if offered. Watch the side posts and floor as the light changes, especially on the first cold launch and after switching cameras.
+- [ ] Start a duel at Redrock. Watch the opening cut, skip it on replay and break the gauge. Check the fragments, a round finish and the repaired gauge on rematch. As the gust passes, duck and check that dust stays behind Jack's face, shield and firing cue. Pause mid-gust, then resume. Look for a hard edge or grain crawling along the posts at Retina resolution.
 - [ ] Play **Bounty Run → Easy → Fixed Pay**. On Metal, check Jack's eye and pennants while ducking, the poncho fringe under Sable's hat, the Warden's visor and the molten stream. Watch for missing shaders, flashing leaves and gaps during a skip or return trip.
 - [ ] Fire, guard, reload, pause, switch apps and resume. Check pointer capture and compare frame pacing at a recorded resolution. Listen for wind, cable, brake and smelter levels against the draw cue. Follow the [two-machine playtest](development.md#macbook-playtest) before release.
 
@@ -71,17 +69,35 @@ Select **The Last Shift** in the loadout header. This standalone scene uses Jack
 
 1. Play one ordinary round with all three draw lamps in view. Click **Descend** from either result. The brake catches between floors.
 2. Two lamps go out. Jack lowers his gun and signals for silence. A hand closes around the last light.
-3. When the sight returns, look around and decide whether to fire. A fresh click draws the creature. Waiting 4.5 seconds lets it pass. **Esc** pauses and resumes. Click after either outcome to replay just the descent or press **L** to leave.
+3. When the sight returns, look around and decide whether to fire. A fresh click draws the creature. Waiting 4.5 seconds lets it pass. **Esc** pauses and resumes. Both outcomes end the scene. **Main Menu** returns to the loadout and **Retry Descent** replays only the encounter.
 
-[The muted scene check](../tools/check-last-shift.cs) exercises the opening draw, interrupted countdown, pause, both endings, retry and return. [Art notes](art-and-assets.md#the-last-shift) cover the staging and sound. Human interpretation and the audible mix are still open.
+[The muted scene check](../tools/check-last-shift.cs) exercises the opening draw, interrupted countdown, pause, both endings, retry and return. [Art notes](art-and-assets.md#the-last-shift) cover the staging and sound. [Pause checks](../tools/check-pause.cs) cover standalone and Bounty Run navigation.
 
-**Playtest.** Without a text prompt, do players notice Jack's warning, hesitate and understand what responded to their shot? Compare with the ordinary draw. If the scene works, try a mimic that copies feints half a beat late or a blind bell keeper that follows gunfire. Defer a larger campaign until one encounter earns another.
+**Playtest finding.** The hand and Jack's warning did not clearly communicate the danger of firing. Clicking through the ending felt like an endless loop. The loadout now identifies a short scene. Each ending explains the outcome and offers an explicit return or retry. Check whether a new player understands the warning before the outcome. Keep campaign expansion deferred.
+
+### Cinematic art pass
+
+The [concept](halfstep-concept.png) and Jack on the Redrock lift set the visual direction. The [final art notes](art-and-assets.md#final-art-pass) record asset changes, measurements and limits.
+
+- **Rivals.** Jack's [mask, scarf and sleeves](art-and-assets.md#rust-jack-sculpt), Sable's hat, clasp and rangefinder, and the Warden's mechanical iris and forged armor carry through to their bounty portraits. All three share [planted footwork](art-and-assets.md#rust-jack-footwork). The coat and poncho follow the body while the cuirass stays rigid.
+- **First person.** The [gloves and wrist armor](art-and-assets.md#first-person-hands) fit all three weapons. Watch the Longspur grip, cylinder change, stim and victory flourish.
+- **Route.** [Redrock's ledges and deck](art-and-assets.md#daylight-ledges) catch the [crosswind](art-and-assets.md#redrock-crosswind). The gust fades in the shaft. Look for ore wagons at the winding house and the crane over the foundry.
+- **Camera and scenery.** The skippable opening starts at the draw hand, hat or badge and settles on the eyes before live aim. The finish follows the winner from deck level on defeat. A missed shot can shatter the lift gauge locally. The gauge has no effect on hits, damage or online rules.
+- **Checks.** 179 EditMode tests and 11 muted Play mode checks passed on Windows. Reviewed draw and guard cues on all four presets and tested the gauge with all three weapons. See the [remaining Mac checks](#macbook-visual-check).
 
 ### High Noon over the internet
 
 The [existing relay](../tools/HighNoonRelay/README.md) already supports remote friends when both enter the same WebSocket URL. Host it on a VPS and supply the secure relay address in the game. Keep **Host a Room** and **Join**. The host shares a six-character code and the friend enters it. Keep LAN available and put custom relay settings behind an advanced option.
 
 Keep the current host-decided rules and short-lived invitations. Limit connection attempts and bandwidth at the relay. Handle expired codes, unavailable service and disconnects clearly. Test Windows and Mac on different networks, swap hosts and rematch without either player entering a URL. No public queue, stranger matching or public chat is planned.
+
+### Release and maintenance
+
+Review audio balance, onboarding, accessible cues and input options. Verify clean installs, a complete run and multiplayer on Windows and macOS. After release, fix defects and focus new development on The Last Courtesy.
+
+## Backlog
+
+**Deferred ideas.** These are options to revisit individually if players want more after internet invitations. None is required for release. Keep the optional content update small. The larger progression, customization and competitive systems below have no scheduled milestone. Changes to [settled rules](proposals.md#status) need an explicit decision to reopen them.
 
 ### Outlaws
 
@@ -91,19 +107,17 @@ Try a choice between credits and the defeated rival's gear. Show Flash Coil on t
 
 ### The Workshop
 
-Preview clothing, armor, mechanical parts, glove and weapon finishes on the fighter and in first person. Keep fighters recognizable and hit zones consistent. Show the chosen look to the opponent in private and public matches. Keep competitive power independent of unlocks.
+Preview clothing, armor, mechanical parts, glove and weapon finishes on the fighter and in first person. Keep fighters recognizable and hit zones consistent. Show the chosen look to the opponent in private matches. Keep competitive power independent of unlocks.
 
 ### Arsenal
 
 Try the burst, rail and plasma pistols one at a time. Give each a distinct tell and counter. Compare new skills with the stim and Quick Hands. Prototype one breakable chest plate with visible chips and an audible break before adding more armor slots.
 
-### Tournaments and release
+### Tournaments
 
-Consider invite-only tournaments if groups want organized play. Review audio balance, onboarding, accessible cues and input options. Verify clean installs, a complete run and multiplayer on Windows and macOS.
+Consider invite-only tournaments if groups want organized play.
 
-## Backlog
-
-These are experiments to consider individually. Changes to [settled rules](proposals.md#status) need an explicit decision to reopen them.
+### Other experiments
 
 - **Tactics.** Steady aim with a clearer tell, different weapon rhythms, advancing after a dodge and pressure near the edge. If stalling appears, compare a timer with aim drift. If rounds end too early, try exchanges separated by a countdown.
 - **Damage and feedback.** Try a brief penalty after a limb hit, a pose and armor indicator, cracked visors or a one-to-two-second replay of the final shot. Check whether an injured fighter can still recover. Avoid adding input lag.

@@ -7,10 +7,14 @@ using UnityEngine;
 var duel = Object.FindAnyObjectByType<Duel>();
 if (!Application.isPlaying || duel == null || !UnityEditor.EditorUtility.audioMasterMute)
     throw new System.InvalidOperationException("Enter muted Play mode in SampleScene.");
+if (duel.Run != null)
+    throw new System.InvalidOperationException("Leave Bounty Run before testing reactions. This check restarts matches.");
 var flags = BindingFlags.Instance | BindingFlags.NonPublic;
 var react = typeof(DuelFighter).GetMethod("React", flags).CreateDelegate<System.Action<DuelFighter, Part, Vector3, bool>>();
 var advance = typeof(DuelFighter).GetMethod("AdvanceReaction", flags).CreateDelegate<System.Func<DuelFighter, float, bool>>();
 var saved = Random.state;
+var select = DuelSession.Method<System.Action<int>>(duel, "SelectOpponent");
+var original = (duel.Sable, duel.tuning.Gun, duel.tuning.RotateWeapons);
 try
 {
     duel.Restart();
@@ -53,13 +57,48 @@ try
             fighter.Eye.GetComponentInChildren<Camera>().transform.Find("Pistol/First person").localPosition.y > -.3f)
             throw new System.Exception("Fatal reaction did not finish.");
     }
-    duel.Restart();
-    if (duel.Bot.Eye.localPosition.y < .5f || duel.Bot.Eye.position.y - duel.Bot.transform.position.y < 1.5f ||
-        duel.Player.Eye.GetComponentInChildren<Camera>().transform.Find("Pistol/First person").localPosition != Vector3.zero)
-        throw new System.Exception("Fatal reaction persisted into a new match.");
+    duel.tuning.RotateWeapons = false;
+    for (int rival = 1; rival <= 3; rival++)
+    {
+        select(rival);
+        var bot = duel.Bot;
+        var face = DuelSession.Method<System.Action<float, bool>>(bot, "FaceOff");
+        var muzzle = bot.GetComponentsInChildren<Transform>().Single(t => t.name == "Muzzle");
+        var boots = bot.GetComponentsInChildren<Renderer>().Where(r => r.name == "Boot shell").ToArray();
+        foreach (var gun in System.Enum.GetValues<Weapon>())
+        {
+            duel.tuning.Gun = gun;
+            duel.Restart();
+            if (bot.Eye.localPosition.y < .5f || bot.Eye.position.y - bot.transform.position.y < 1.5f ||
+                duel.Player.Eye.GetComponentInChildren<Camera>().transform.Find("Pistol/First person").localPosition != Vector3.zero)
+                throw new System.Exception("Fatal reaction persisted into a new match.");
+            for (int frame = 36; frame >= 0; frame--)
+            {
+                face(frame / 30f, false);
+                if (Mathf.Abs(boots.Min(boot => boot.bounds.min.y) - bot.transform.position.y) > .001f)
+                    throw new System.Exception($"Unplanted countdown step for rival {rival}.");
+            }
+            if (Quaternion.Angle(bot.Eye.localRotation, Quaternion.identity) > .01f)
+                throw new System.Exception("Countdown changed live aim.");
+            foreach (int side in new[] { -1, 1 })
+            {
+                react(bot, Part.Torso, bot.Eye.position + side * bot.transform.right, true);
+                for (int frame = 0; frame < 40; frame++)
+                {
+                    advance(bot, 1f / 60);
+                    bot.Pose(0, 0, 0, 0, duel.leanDistance, duel.duckDistance);
+                    if (muzzle.position.y < bot.transform.position.y)
+                        throw new System.Exception($"Rival {rival} dropped the {gun} through the deck.");
+                }
+            }
+        }
+    }
 }
 finally
 {
+    select(original.Sable ? 2 : 1);
+    duel.tuning.Gun = original.Gun;
+    duel.tuning.RotateWeapons = original.RotateWeapons;
     duel.Restart();
     Random.state = saved;
 }

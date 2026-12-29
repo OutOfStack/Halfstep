@@ -11,21 +11,57 @@ public sealed class RedrockStation : MonoBehaviour
     [SerializeField] Transform[] rotors;
     [SerializeField] Transform[] drums;
     [SerializeField] ReflectionProbe deck;
-    [SerializeField] GameObject shafts;
+    [SerializeField] Renderer volume;
     [SerializeField] MeshFilter[] pennants;
     [SerializeField] ParticleSystem dust;
+    [SerializeField] MeshRenderer dial;
+    [SerializeField] Mesh chip;
 
     // One cloth strip per hoist, with its top edge fixed to the cleats.
     const int Rows = 24;
     readonly Vector3[] cloth = new Vector3[(Rows + 1) * 2];
-    float clock;
+    static readonly int Weather = Shader.PropertyToID("_Weather");
+    MaterialPropertyBlock air;
+    bool shaftsEnabled;
+    float clock, windSpeed, gustSpacing, front, daylight = 1;
 
     void Start() => CaptureDeck(1);
 
-    internal void SetShafts(bool visible) => shafts.SetActive(visible);
+    internal void RepairDial() => dial.enabled = true;
+
+    // The local lift instrument is behind the fighter. Only missed rays can reach it.
+    internal void StrikeDial(Ray ray, DuelEffects effects, ref Vector3 end)
+    {
+        if (!dial.enabled) return;
+        var face = dial.transform;
+        if (!new Plane(face.forward, face.position).Raycast(ray, out float distance)) return;
+        var point = ray.GetPoint(distance);
+        if ((point - face.position).sqrMagnitude > .193f * .193f) return;
+        end = point;
+        dial.enabled = false;
+        effects.Shatter(point, chip, dial.sharedMaterials[1]);
+    }
+
+    internal void SetShafts(bool visible)
+    {
+        shaftsEnabled = visible;
+        UpdateWeather();
+    }
+
+    void UpdateWeather()
+    {
+        // Anchor the front to the lift clock so pausing or stalling the hoist stops the wind.
+        float drift = clock * windSpeed;
+        front = drift - 9.9f;
+        air.SetVector(Weather, new(drift, daylight, shaftsEnabled ? 1 : 0, front));
+        volume.SetPropertyBlock(air);
+        volume.enabled = shaftsEnabled || daylight > 0;
+    }
 
     internal void Wind(float depth)
     {
+        daylight = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.2f, .48f, depth));
+        UpdateWeather();
         var spin = Quaternion.Euler(720 * depth, 0, 0);
         foreach (var drum in drums) drum.localRotation = spin;
     }
@@ -43,6 +79,9 @@ public sealed class RedrockStation : MonoBehaviour
 
     void Awake()
     {
+        air = new MaterialPropertyBlock();
+        windSpeed = volume.sharedMaterial.GetFloat("_Wind");
+        gustSpacing = volume.sharedMaterial.GetFloat("_GustSpacing");
         var uv = new Vector2[cloth.Length];
         var triangles = new int[Rows * 6];
         for (int i = 0; i <= Rows; i++)
@@ -71,21 +110,32 @@ public sealed class RedrockStation : MonoBehaviour
             if (flag) Destroy(flag.sharedMesh);
     }
 
+    float Gust(float x)
+    {
+        float half = gustSpacing * .5f;
+        float distance = Mathf.Repeat(front - x + half, gustSpacing) - half;
+        return daylight * Mathf.SmoothStep(1, 0, Mathf.Abs(distance) / 5);
+    }
+
     void Wave(MeshFilter flag)
     {
+        float mount = flag.transform.position.x;
+        float gust = Gust(mount);
         for (int i = 0; i <= Rows; i++)
         {
             float t = (float)i / Rows;
-            float a = clock * 3.2f - 8 * t + flag.transform.position.x;
-            float x = t * t * (.11f + .07f * Mathf.Sin(a * .54f));
-            float z = t * (.09f * Mathf.Sin(a) - .18f);
-            float y = -1.26f * t + t * t * (.08f + .048f * Mathf.Cos(a));
+            float a = clock * 3.2f - 8 * t + mount;
+            float x = t * t * (.11f + .07f * Mathf.Sin(a * .54f) + .32f * gust);
+            float z = t * (.09f * Mathf.Sin(a) - .18f + gust * .065f * Mathf.Sin(2 * a));
+            float curl = Mathf.Cos(a);
+            float y = -1.26f * t + t * t * (.08f + .048f * curl + .1f * gust);
             cloth[i * 2] = new(x - .36f, y, z);
-            cloth[i * 2 + 1] = new(x + .36f, y - .035f * t, z + .08f * t * Mathf.Cos(a));
+            cloth[i * 2 + 1] = new(x + .36f, y - .035f * t, z + .08f * t * curl);
         }
-        flag.sharedMesh.vertices = cloth;
-        flag.sharedMesh.RecalculateBounds();
-        flag.sharedMesh.RecalculateNormals();
+        var mesh = flag.sharedMesh;
+        mesh.vertices = cloth;
+        mesh.RecalculateBounds();
+        mesh.RecalculateNormals();
     }
 
     internal void Present(Duel duel)
@@ -103,35 +153,52 @@ public sealed class RedrockStation : MonoBehaviour
             portrait.gameObject.SetActive(closeup);
             duel.view.enabled = !closeup;
         }
-        if (duel.Choosing || duel.SceneryPaused)
+        if (duel.Choosing || duel.SceneryPaused || duel.StillAir)
         {
             if (dust.isPlaying) dust.Pause();
             return;
         }
         if (!dust.isPlaying) dust.Play();
-        if (!duel.StillAir)
+        clock += Time.deltaTime;
+        UpdateWeather();
+        foreach (var rotor in rotors)
         {
-            clock += Time.deltaTime;
-            foreach (var rotor in rotors)
-                rotor.Rotate(0, 0, Time.deltaTime * (rotor.position.x < 0 ? 22 : 32));
-            foreach (var flag in pennants) Wave(flag);
+            float x = rotor.position.x;
+            rotor.Rotate(0, 0, Time.deltaTime * (x < 0 ? 22 : 32) * (1 + .5f * Gust(x)));
         }
+        foreach (var flag in pennants) Wave(flag);
         if (!closeup) return;
 
         // A separate lens keeps the gameplay camera, first-person rig and aim untouched.
         float elapsed = duel.tuning.countdown - duel.Rules.Countdown + Time.time - Time.fixedTime;
-        float t = defeated ? Mathf.SmoothStep(0, 1, (duel.ResultAge - .48f) / 1.65f)
-            : Mathf.SmoothStep(0, 1, elapsed / (duel.tuning.countdown - Reveal));
-        var target = duel.Bot.Eye.position + new Vector3(0, defeated ? -.19f : duel.Sable ? -.012f : -.076f, -.06f);
+        float progress = Mathf.Clamp01(elapsed / (duel.tuning.countdown - Reveal));
+        const float cut = .31f;
+        var target = duel.Bot.Eye.position + Vector3.back * .06f;
         float side = duel.Sable ? -1 : 1;
-        var offset = defeated
-            ? new Vector3(side * (.38f - .31f * t), -.38f + .14f * t, -2.05f + .45f * t)
-            : new Vector3(side * (.37f - .35f * t), -.21f + .2f * t, -1.66f + .62f * t - (duel.Sable ? .24f : 0));
-        if (!defeated && duel.Bot.IsJack)
+        Vector3 offset;
+        if (defeated)
         {
-            // Follow Jack's draw hand up to the opening iris.
-            target.y -= .38f * (1 - t);
-            offset.z -= 1.06f * (1 - t);
+            // Look up from the deck, following the winner's salute.
+            float t = Mathf.SmoothStep(0, 1, (duel.ResultAge - .48f) / 1.32f);
+            target.y -= .32f - .19f * t;
+            offset = new(side * (.74f - .68f * t), -.88f + .62f * t, -2.32f + .88f * t);
+        }
+        else if (progress < cut)
+        {
+            // A short insert on the draw hand, hat brim or foundry badge.
+            float t = progress / cut;
+            if (duel.Bot.IsJack) target += new Vector3(-.39f, -.85f + .1f * t, -.12f);
+            else target.y -= duel.Sable ? .015f : .325f;
+            offset = new((duel.Bot.IsJack ? -1 : 1) * (.55f - .23f * t), duel.Sable ? .18f : -.1f,
+                duel.Sable ? -.91f : -.84f);
+        }
+        else
+        {
+            // Cut wide, then settle on the eyes before the draw lamps take over.
+            float t = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(cut, .92f, progress));
+            target.y -= (duel.Sable ? .012f : .076f) + .23f * t;
+            offset = new(side * (.045f + .53f * t), -.018f - .36f * t,
+                (duel.Sable ? -1.24f : -1.02f) - 1.12f * t);
         }
         float pan = Mathf.Atan(.28f * portrait.aspect * Mathf.Tan(portrait.fieldOfView * Mathf.Deg2Rad * .5f));
         portrait.transform.SetPositionAndRotation(target + offset,

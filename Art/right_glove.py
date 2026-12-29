@@ -1,8 +1,12 @@
 """Run in Blender's Python from the repo root. Regenerates only the shared right-hand FBX and maps."""
 from pathlib import Path
+import sys
 
 import bpy
 import bmesh
+
+sys.path.insert(0, str(Path.cwd() / 'Art'))
+from bake_mesh import exclude_atlas_trim
 
 art = Path.cwd() / 'Art'
 output = Path.cwd() / 'Assets/Sidewinder'
@@ -11,6 +15,14 @@ glove = bpy.data.objects['RightGlove']
 bpy.ops.object.select_all(action='DESELECT')
 glove.select_set(True)
 bpy.context.view_layer.objects.active = glove
+keys = glove.data.shape_keys.key_blocks
+assert list(keys.keys()) == ['Basis', 'Longspur', 'Squeeze', 'Wrist']
+assert not any(k.value for k in keys)
+
+# The seams and hardware reuse small swatches. Keep them out of the texture bake.
+full = glove.data
+glove.data = full.copy()
+exclude_atlas_trim(glove)
 
 # Bake the ambient occlusion and wear in the base color without lighting the glove.
 for kind, label in [('EMIT', 'Color'), ('NORMAL', 'Normal')]:
@@ -34,6 +46,8 @@ for kind, label in [('EMIT', 'Color'), ('NORMAL', 'Normal')]:
     image.filepath_raw = str(output / f'Right Glove {label}.tga')
     image.file_format = 'TARGA'
     image.save()
+
+glove.data = full
 
 # Collapse the painted details to three surface types for Unity.
 def surface_slot(material):
@@ -79,6 +93,6 @@ frame.name = frame.data.name = 'BareFrame'
 bpy.ops.export_scene.fbx(
     filepath=str(output / 'RightGlove.fbx'), use_selection=True, bake_space_transform=True,
     axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_UNITS', bake_anim=False,
-    add_leaf_bones=False, mesh_smooth_type='OFF', use_tspace=False, use_triangles=True)
+    add_leaf_bones=False, mesh_smooth_type='OFF', use_tspace=False, use_triangles=True, use_mesh_modifiers=False)
 
 

@@ -19,18 +19,24 @@ try
     {
         (tuning.Gun, tuning.RotateWeapons) = (gun, false);
         session.StartRound();
-        var glove = view.GetComponentsInChildren<MeshFilter>().Single(m => m.name is "Right glove" or "Gauntlet");
-        if (!glove.sharedMesh.name.StartsWith("RightGlove") || glove.GetComponent<Renderer>().sharedMaterials.Any(m => !m))
-            throw new System.Exception($"Missing gun glove or material on {gun}.");
-        void Pose(float time, float raise)
+        var glove = view.GetComponentsInChildren<SkinnedMeshRenderer>().Single(m => m.name == "Right glove");
+        var mesh = glove.sharedMesh;
+        if (mesh.GetBlendShapeIndex("Longspur") != 0 || mesh.GetBlendShapeIndex("Squeeze") != 1 ||
+            mesh.GetBlendShapeIndex("Wrist") != 2 || glove.sharedMaterials.Any(m => !m) ||
+            glove.GetBlendShapeWeight(0) != (gun == Weapon.Revolver ? 100 : 0))
+            throw new System.Exception($"Incorrect glove or grip on {gun}.");
+        void Pose(float time, float raise, float kick = 0)
         {
             foreach (var f in new[] { player, duel.Bot })
             {
-                f.Pose(0, 0, raise, 0, duel.leanDistance, duel.duckDistance, default, time);
+                f.Pose(0, 0, raise, kick, duel.leanDistance, duel.duckDistance, default, time);
                 f.Guard(raise);
                 f.Inject(0);
             }
+            if (glove.GetBlendShapeWeight(1) != 100 * raise || glove.GetBlendShapeWeight(2) != 100 * kick)
+                throw new System.Exception($"Grip did not follow draw and recoil on {gun}.");
         }
+        Pose(0, 1, .5f);
         foreach (float raise in new[] { 0f, 1f })
         {
             Pose(0, raise);

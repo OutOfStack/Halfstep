@@ -49,7 +49,7 @@ First to three rounds wins a match. First to two matches claims the contract. A 
 | Sable | 150 | 300 | 75 |
 | The Warden | 250 | 500 | 125 |
 
-Change the shared weapon (**R**) or skill (**T**) on each board. Shields are always on for both fighters during a run. Equipment purchases affect only the player and last through the remaining contracts.
+Change the shared weapon (**R**) or skill (**T**) on each board. Shields are always on for both fighters during a run. **Your Upgrades** shows all three effects and prices before you take Jack's contract. Beat Jack to earn credits (CR) and buy gear between stops. Purchases affect only you and last for the rest of the run.
 
 | Upgrade | Credits | Effect |
 | --- | ---: | --- |
@@ -84,8 +84,10 @@ Press **L** to reopen the screen, including after a match. **Esc** or **Back to 
 | G | Toggle shields |
 | Hold right mouse | Raise the shield when enabled. Release to lower it. |
 | E | Use your equipped skill once per match |
-| Esc | Pause or resume |
-| Left click while paused | Resume |
+| Esc | Pause or resume. High Noon keeps playing while its leave menu is open. |
+| Main Menu | Return to the loadout. Bounty Run asks before abandoning progress. In High Noon this closes the room. |
+| Exit Game | Close Halfstep. In Unity this stops Play mode. |
+| Left click outside the pause buttons | Resume |
 | A / D after a round | Page through a long round log |
 | Left click after a round | Continue, replay a draw or start a rematch after the final score |
 

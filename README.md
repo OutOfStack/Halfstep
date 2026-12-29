@@ -2,13 +2,13 @@
 
 Halfstep is a first-person dueling game. Face a friend in a private match, challenge a rival offline or take the freight lift through a three-opponent bounty hunt.
 
-![The mechanical gunslinger on the lift above the canyon in Unity](docs/duelist.png)
+![First-person duel at Redrock Station as Rust Jack takes aim across the canyon lift](docs/duelist.png)
 
 ## Current build
 
 - **[High Noon](docs/game-brief.md#high-noon)** — Play a private first-to-three duel over LAN or a shared WebSocket relay. Pick your fighter, agree on equipment and keep score across rematches.
 - **[Bounty Run](docs/game-brief.md#bounty-run)** — Three contracts, a traveling lift, an outfitter and a final showdown with the Warden. Completed runs have a local high score.
-- **The Last Shift** — An optional story prototype in the Editor, newer than v0.1.0. Play one pistol round with Rust Jack, then click to descend. Watch the lamps. Click after the ending to retry the descent or press **L** for the loadout.
+- **The Last Shift** — A short standalone scene with two endings. Play one pistol round with Rust Jack, then click to descend. Watch the lamps. At the end, choose **Main Menu** or **Retry Descent**.
 - **Gameplay decisions** — The [proposal log](docs/proposals.md#status) records settled rules and active playtests.
 - **Redrock Station** — Choose Rust Jack for a duel against a countershooter or Sable for an aggressive opening. Both rivals have their own introduction and victory pose. See the [showcase checklist](docs/roadmap.md).
 
@@ -22,7 +22,7 @@ For the portable ZIP, extract the whole folder and run `Halfstep.exe`. To build 
 
 **Unity Editor** — Open the repository in Unity `7000.0.0b2`, open [SampleScene](Assets/Scenes/SampleScene.unity) and press **Play**.
 
-On the current branch, click **Graphics** beside the Halfstep logo to cycle through Fast, Balanced and High. **Ray GI** adds hardware ray-traced indirect lighting on supported devices. Balanced is the default. This [visual update](docs/art-and-assets.md#graphics-presets) is newer than v0.1.0.
+Click **Graphics** beside the Halfstep logo to choose **Windowed** or **Fullscreen**, resolution and quality. Select **Apply**, then **Keep Changes** within 12 seconds to save a new display mode. **Esc** cancels. Balanced is the default quality. [Ray GI](docs/art-and-assets.md#graphics-presets) adds ray-traced indirect lighting on supported devices. The v0.1.0 prerelease predates these settings.
 
 Choose **High Noon** to play with a friend. On the same network leave the relay address blank. One player clicks **Host a Room** and shares the six-character code. The other enters it and clicks **Join**. The host sets the weapon, skill and shields for both players before readying up. Over the internet both players need the same [relay address](tools/HighNoonRelay/README.md).
 

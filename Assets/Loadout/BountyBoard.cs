@@ -8,12 +8,12 @@ namespace Halfstep;
 
 internal sealed class BountyBoard : MenuDisplay
 {
-    GameObject confirm, lift, contracts, summary, shop, route;
+    GameObject confirm, lift, contracts, summary;
     CanvasGroup liftFade;
     RectTransform liftProgress;
     RawImage portrait;
     Button fixedPay, replay, cancel;
-    TextMeshProUGUI bank, stamp, rival, station, gun, skill, back, posted, wager, odds, tip;
+    TextMeshProUGUI bank, stamp, rival, station, gun, skill, back, posted, wager, odds, tip, shopHint;
     TextMeshProUGUI verdict, record, totals, score, best, destination, ascent;
     readonly Button[] items = new Button[3];
     readonly TextMeshProUGUI[] costs = new TextMeshProUGUI[3];
@@ -92,27 +92,23 @@ internal sealed class BountyBoard : MenuDisplay
         Label(panel, "SHIELDS ALWAYS ON", 402, 604, 364, 42, 18, Ivory, true);
         gun = Equipment(panel, 62, "weapon", "WEAPON   [ R ]");
         skill = Equipment(panel, 420, "skill", "SKILL   [ T ]");
-        var strip = Rect(panel, "Route", 798, 445, 580, 276);
-        route = strip.gameObject;
-        Label(strip, "THE ROUTE", 0, 0, 580, 37, 22, Amber);
-        for (int i = 0; i < 3; i++)
+        var strip = Rect(panel, "Route", 798, 435, 580, 48);
+        for (int i = 0; i < portraits.Length; i++)
         {
-            Picture(strip, 198 * i, 51, 184, 104, portraits[i]);
-            Box(strip, 198 * i, 155, 184, 42, Ink);
-            Label(strip, $"0{i + 1}    {BountyRun.Target(i)}", 198 * i + 12, 155, 165, 42, 21, Ivory);
+            var stop = Box(strip, 196 * i, 0, 188, 48, Ink);
+            Picture(stop, 0, 2, 78, 44, portraits[i]);
+            Label(stop, BountyRun.Target(i), 88, 0, 94, 48, 18, Ivory);
         }
-        Label(strip, "Lose a contract and the run ends. Buy gear between stops.\nYour unspent credits are your final score.", 0, 211, 580, 65, 19, Ash, prose: true);
 
-        var counter = Rect(panel, "Outfitter", 798, 445, 580, 276);
-        shop = counter.gameObject;
-        Label(counter, "OUTFITTER   /   YOU ONLY", 0, 0, 285, 37, 21, Ivory);
-        Label(counter, "GEAR LASTS FOR THIS RUN", 285, 0, 295, 37, 17, Ash, true);
+        var counter = Rect(panel, "Outfitter", 798, 496, 580, 225);
+        Label(counter, "YOUR UPGRADES", 0, 0, 200, 39, 21, Amber);
+        shopHint = Label(counter, "", 200, 0, 380, 39, 17, Ash, true);
         for (int i = 0; i < items.Length; i++)
         {
-            var item = items[i] = Key(counter, "buy" + i, 0, 49 + 79 * i, 580, 70, Slate);
-            Label(item.transform, BountyRun.Gear(i), 20, 2, 385, 36, 22, Ivory);
-            Label(item.transform, BountyRun.Benefit(i), 20, 35, 416, 28, 19, Ash, prose: true);
-            costs[i] = Label(item.transform, "", 439, 0, 121, 70, 21, Amber, true);
+            var item = items[i] = Key(counter, "buy" + i, 0, 44 + 63 * i, 580, 55, Slate);
+            Label(item.transform, BountyRun.Gear(i), 18, 0, 149, 55, 20, Ivory);
+            Label(item.transform, BountyRun.Benefit(i), 172, 0, 272, 55, 18, Ash, prose: true);
+            costs[i] = Label(item.transform, "", 447, 0, 115, 55, 20, Amber, true);
         }
     }
 
@@ -180,7 +176,7 @@ internal sealed class BountyBoard : MenuDisplay
         stamp.text = $"{(run.Stage == 1 ? "WANTED" : run.Loadout.Easy ? "EASY" : "STANDARD")}     /     0{run.Stage}   OF   03";
         tip.text = run.Stage switch
         {
-            1 => "Jack learns your dodges. Vary your timing and direction.",
+            1 => "Lose a contract and the run ends. Unspent credits become your final score.",
             2 => "Sable crosses the deck before she fires. Track her visor as she moves.",
             _ => "The Warden guards early. Press Q to bait his shield, then shoot as it drops."
         };
@@ -190,14 +186,13 @@ internal sealed class BountyBoard : MenuDisplay
         gun.text = run.Gun;
         skill.text = run.QuickHands ? "QUICK HANDS" : "STIM INJECTOR";
         back.text = run.Stage == 1 ? "BACK TO LOADOUT" : "ABANDON RUN";
-        route.SetActive(run.Stage == 1);
-        shop.SetActive(run.Stage > 1);
+        shopHint.text = run.Stage == 1 ? "BUY AFTER BEATING JACK   /   THIS RUN ONLY" : "SPEND CR   /   THIS RUN ONLY";
         for (int i = 0; i < items.Length; i++)
         {
             bool owned = run.Owned(i);
             items[i].interactable = !owned && run.Credits >= BountyRun.Price(i);
             costs[i].text = owned ? "EQUIPPED" : $"{BountyRun.Price(i)} CR";
-            costs[i].color = items[i].interactable ? Amber : Ash;
+            costs[i].color = run.Stage == 1 || items[i].interactable ? Amber : Ash;
         }
         if (opening || EventSystem.current && !EventSystem.current.currentSelectedGameObject) fixedPay.Select();
     }
@@ -270,11 +265,15 @@ internal abstract class MenuDisplay : MonoBehaviour
     protected Texture2D[] portraits;
     protected GameObject overlay, menu;
 
-    protected void MakeOverlay(LoadoutScreen loadout, string display)
+    protected void UseFonts(Transform armory)
     {
-        var armory = loadout.transform.Find("Armory");
         face = armory.Find("Header/Game").GetComponent<TextMeshProUGUI>().font;
         body = armory.Find("Shared equipment/Skill effect").GetComponent<TextMeshProUGUI>().font;
+    }
+
+    protected EventSystem MakeOverlay(LoadoutScreen loadout, string display)
+    {
+        UseFonts(loadout.transform.Find("Armory"));
         overlay = new GameObject(display, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         overlay.SetActive(false);
         var canvas = overlay.GetComponent<Canvas>();
@@ -284,6 +283,10 @@ internal abstract class MenuDisplay : MonoBehaviour
         scale.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scale.referenceResolution = new Vector2(1440, 810);
         scale.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+        // The loadout and its input module are inactive on these screens.
+        var events = Instantiate(loadout.GetComponentInChildren<EventSystem>(true), overlay.transform, false);
+        events.firstSelectedGameObject = null;
+        return events;
     }
 
     protected RectTransform MakePage(LoadoutScreen loadout, Texture2D[] art, string display, string title,
@@ -292,10 +295,6 @@ internal abstract class MenuDisplay : MonoBehaviour
         portraits = art;
         MakeOverlay(loadout, display);
         var armory = loadout.transform.Find("Armory");
-        // The loadout and its input module are inactive on these screens.
-        var events = Instantiate(loadout.GetComponentInChildren<EventSystem>(true), overlay.transform, false);
-        events.firstSelectedGameObject = null;
-
         var backdrop = Layer(title, Ink);
         menu = backdrop.gameObject;
         var page = Center(backdrop);
@@ -312,6 +311,22 @@ internal abstract class MenuDisplay : MonoBehaviour
     }
 
     internal void Hide() => overlay.SetActive(false);
+
+    protected void ExitButtons(RectTransform parent, float x, float y, float width)
+    {
+        float w = (width - 12) / 2;
+        Label(Key(parent, "mainMenu", x, y, w, 64, Slate).transform, "MAIN MENU", 20, 0, w - 40, 64, 23, Ivory);
+        Label(Key(parent, "exitGame", x + w + 12, y, w, 64, Slate, Quit).transform, "EXIT GAME", 20, 0, w - 40, 64, 23, Ivory);
+
+        static void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+    }
 
     protected RectTransform Layer(string title, Color tint)
     {
@@ -391,9 +406,9 @@ internal abstract class MenuDisplay : MonoBehaviour
         return button;
     }
 
-    protected static void Arrow(Transform parent, float x, float y, Color tint)
+    protected static void Arrow(Transform parent, float x, float y, Color tint, bool left = false)
     {
-        Box(parent, x, y - 10, 4, 16, tint).localRotation = Quaternion.Euler(0, 0, 45);
-        Box(parent, x + 11, y + 1, 4, 16, tint).localRotation = Quaternion.Euler(0, 0, -45);
+        Box(parent, x, left ? y + 1 : y - 10, 4, 16, tint).localRotation = Quaternion.Euler(0, 0, 45);
+        Box(parent, x + 11, left ? y - 10 : y + 1, 4, 16, tint).localRotation = Quaternion.Euler(0, 0, -45);
     }
 }

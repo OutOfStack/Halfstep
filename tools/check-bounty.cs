@@ -108,15 +108,32 @@ try
     Click("weapon");
     Click("weapon");
     var run = duel.Run;
+    var dust = GameObject.Find("Sunlit dust").GetComponent<Renderer>();
+    var weather = new MaterialPropertyBlock();
     for (int stage = 1; stage <= 3; stage++)
     {
         if (run.Stage != stage || run.Page != RunPage.Board) throw new System.Exception($"Missing stop {stage}.");
+        Canvas.ForceUpdateCanvases();
+        for (int i = 0; i < 3; i++)
+        {
+            var item = GameObject.Find("buy" + i).GetComponent<Button>();
+            var labels = item.GetComponentsInChildren<TMPro.TMP_Text>();
+            var cost = run.Owned(i) ? "EQUIPPED" : $"{BountyRun.Price(i)} CR";
+            if (!labels.Select(t => t.text).SequenceEqual(new[] { BountyRun.Gear(i), BountyRun.Benefit(i), cost }) ||
+                labels.Any(t => t.preferredWidth > t.rectTransform.rect.width + 1) ||
+                item.IsInteractable() != (!run.Owned(i) && run.Credits >= BountyRun.Price(i)))
+                throw new System.Exception($"Incorrect upgrade preview or availability for {BountyRun.Gear(i)} at stop {stage}.");
+        }
         if (stage == 2) Click("buy0");
         if (stage == 3) Click("buy1");
         Click("fixedPay");
         SkipRide();
         if ((GameObject.Find("Rims") != null) != (stage == 1))
             throw new System.Exception("Daylight ledges visible at the wrong stop.");
+        dust.GetPropertyBlock(weather);
+        var air = weather.GetVector("_Weather");
+        if (air.y != (stage == 1 ? 1 : 0) || dust.enabled != (stage == 1 || air.z > 0))
+            throw new System.Exception("Canyon weather at the wrong stop.");
         if (GameObject.Find("Winding house exhaust").GetComponent<ParticleSystem>().isPlaying != (stage == 2))
             throw new System.Exception("Mine exhaust active at the wrong stop.");
         if (duel.Rules.Player.Kit != run.Kit || duel.Rules.Bot.Kit != Equipment.None || duel.Paused ||

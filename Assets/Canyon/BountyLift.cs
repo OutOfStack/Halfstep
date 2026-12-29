@@ -443,6 +443,7 @@ internal sealed class BountyLift : MonoBehaviour
         Mount(skyline, mineworks, new(0, Mine, 0), steel, oxide, brass, amber);
         Mount(skyline, foundry, new(0, -52, 0), steel, oxide, brass, furnace);
         Glow(skyline, "Winding house", new(-3.7f, Mine + 1.65f, 16.4f), 5, 23);
+        Glow(skyline, "Shift house", new(3.85f, Mine + 2.85f, 17.45f), 5, 18);
         Glow(skyline, "Boiler", new(4.12f, -50.3f, 17.1f), 5, 35);
         pour = Glow(skyline, "Molten copper", new(-3.35f, -50.78f, 16.75f), 5, 52);
         foreach (int side in new[] { -1, 1 })

@@ -7,7 +7,7 @@ public sealed partial class Duel
     [SerializeField, Min(1)] float listenTime = 4.5f;
     internal bool OnShift { get; private set; }
     internal bool StillAir => shift is { Time: >= LastShift.Brake } && (shift.Fired || shift.After < 1.2f);
-    bool startShift;
+    string shiftAction;
     LastShift shift;
     ShiftDisplay shiftDisplay;
     ShiftHand claw;
@@ -17,9 +17,10 @@ public sealed partial class Duel
 
     bool UpdateShift()
     {
-        if (startShift)
+        var action = shiftAction;
+        shiftAction = null;
+        if (action == "lastShift")
         {
-            startShift = false;
             if (!Choosing) return false;
             standalone = loadout.Choice;
             previousSable = loadout.Sable;
@@ -36,7 +37,7 @@ public sealed partial class Duel
             return true;
         }
         if (!OnShift) return false;
-        if (choose.WasPressedThisFrame())
+        if (choose.WasPressedThisFrame() || action == "mainMenu")
         {
             ExitShift();
             return true;
@@ -45,11 +46,11 @@ public sealed partial class Duel
         bool click = attack.WasPressedThisFrame();
         if (shift.Finished)
         {
-            if (click) Descend();
+            if (action == "retryDescent") Descend();
             else if (cancel.WasPressedThisFrame()) ExitShift();
             return true;
         }
-        if (cancel.WasPressedThisFrame() || (Paused && click))
+        if (cancel.WasPressedThisFrame())
         {
             Focus(Paused);
             shiftDisplay.Present(shift, Paused);

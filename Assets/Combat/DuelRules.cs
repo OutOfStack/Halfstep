@@ -103,7 +103,8 @@ public struct Command
 }
 
 // One lead-and-follow cycle per step. Reversing travel retraces the current stride.
-public readonly record struct FootPose(float Spread, float LeftLift, float RightLift)
+public readonly record struct FootPose(float Spread, float LeftLift, float RightLift,
+    Vector2 LeftBoot = default, Vector2 RightBoot = default)
 {
     public static FootPose At(float travel, float weight)
     {
@@ -112,8 +113,23 @@ public readonly record struct FootPose(float Spread, float LeftLift, float Right
         float edge = Math.Min(phase, 1 - phase);
         // Plant the supporting foot for the outer fifths, rounding the changeover.
         float bend = Math.Max(0, edge - .2f);
-        float spread = edge - bend * bend / .6f;
-        return new(spread * weight, Lift(1 - phase) * weight, Lift(phase) * weight);
+        float spread = (edge - bend * bend / .6f) * weight;
+        float left = Lift(1 - phase), right = Lift(phase);
+        // Share the settling motion between both boots where the support foot changes.
+        float bias = Math.Min(1, 4 * (.5f - edge));
+        bias *= bias * (3 - 2 * bias);
+        return new(spread, left * weight, right * weight, Boot(phase < .5f), Boot(phase >= .5f));
+
+        // Visual offsets only. Keep the sole fixed through the rounded crossover.
+        // On a stop, land the free foot first, then pick up the trailing boot.
+        Vector2 Boot(bool planted)
+        {
+            float reach = Math.Clamp(2 * weight - (planted ? 0 : 1), 0, 1);
+            float lift = Math.Abs(left - right);
+            float pickup = 4 * reach * (1 - reach) * edge * bias;
+            float extension = weight + (reach - weight) * bias;
+            return new(edge * extension - spread, pickup - (planted ? 0 : lift * (weight - reach)));
+        }
 
         static float Lift(float t)
         {
@@ -125,7 +141,8 @@ public readonly record struct FootPose(float Spread, float LeftLift, float Right
     }
 
     public static FootPose Lerp(FootPose a, FootPose b, float t) =>
-        new(float.Lerp(a.Spread, b.Spread, t), float.Lerp(a.LeftLift, b.LeftLift, t), float.Lerp(a.RightLift, b.RightLift, t));
+        new(float.Lerp(a.Spread, b.Spread, t), float.Lerp(a.LeftLift, b.LeftLift, t), float.Lerp(a.RightLift, b.RightLift, t),
+            Vector2.Lerp(a.LeftBoot, b.LeftBoot, t), Vector2.Lerp(a.RightBoot, b.RightBoot, t));
 }
 
 public sealed class Fighter
