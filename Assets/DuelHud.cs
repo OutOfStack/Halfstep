@@ -361,7 +361,7 @@ public sealed class DuelHud : MonoBehaviour
         if (healthChanged)
         {
             var run = duel.Run;
-            station.text = run?.Station ?? "REDROCK STATION";
+            station.text = duel.OnShift ? "THE LAST SHIFT" : run?.Station ?? "REDROCK STATION";
             contract.gameObject.SetActive(run != null || duel.Online);
             contractPlate.SetActive(run != null || duel.Online);
             if (run != null)
@@ -369,7 +369,7 @@ public sealed class DuelHud : MonoBehaviour
             menuHint.text = duel.Online ? "[ESC]   LEAVE" : run == null ? "[L]   LOADOUT" : "[L]   LEAVE RUN";
             playerStatus.text = $"YOU     {hp}";
             botStatus.text = $"{enemy}     {RivalName}";
-            score.text = $"<color=#{ColorUtility.ToHtmlStringRGB(Ivory)}><size=27>{rules.PlayerWins}</size></color>      FIRST TO {rules.WinsRequired}      " +
+            score.text = duel.OnShift ? "THE LAST SHIFT" : $"<color=#{ColorUtility.ToHtmlStringRGB(Ivory)}><size=27>{rules.PlayerWins}</size></color>      FIRST TO {rules.WinsRequired}      " +
                 $"<color=#{ColorUtility.ToHtmlStringRGB(Amber)}><size=27>{rules.BotWins}</size></color>";
             playerHealth.sizeDelta = new Vector2(260f * hp / duel.tuning.hp, 8);
             botHealth.sizeDelta = new Vector2(260f * enemy / duel.tuning.hp, 8);
@@ -453,7 +453,7 @@ public sealed class DuelHud : MonoBehaviour
             warning.text = "RIVAL HEALING";
             warning.color = botStatus.color;
         }
-        else if (!overlay && rules.Countdown > 0 && Mathf.Max(rules.PlayerWins, rules.BotWins) == rules.WinsRequired - 1)
+        else if (!duel.OnShift && !overlay && rules.Countdown > 0 && Mathf.Max(rules.PlayerWins, rules.BotWins) == rules.WinsRequired - 1)
         {
             warning.text = rules.PlayerWins == rules.BotWins ? "DECIDING ROUND" : "MATCH POINT";
             warning.color = rules.BotWins > rules.PlayerWins ? botStatus.color : playerStatus.color;
@@ -479,7 +479,7 @@ public sealed class DuelHud : MonoBehaviour
                 string result = hp > 0 ? "WON" : "LOST";
                 notice.text = hp == enemy ? "DRAW" : rules.MatchFinished ? $"MATCH {result}" : $"ROUND {result}";
                 elapsed.text = $"{(rules.MatchFinished ? duel.MatchTime : duel.RoundTime):0.0} s";
-                resume.text = rules.MatchFinished ? duel.Run == null ? "CLICK TO REMATCH" : "CLICK TO CONTINUE"
+                resume.text = duel.OnShift ? "CLICK TO DESCEND" : rules.MatchFinished ? duel.Run == null ? "CLICK TO REMATCH" : "CLICK TO CONTINUE"
                     : hp == enemy ? "CLICK TO REPLAY ROUND" : "CLICK FOR NEXT ROUND";
                 sheet.sizeDelta = new Vector2(sheet.sizeDelta.x, 168);
             }
@@ -505,7 +505,8 @@ public sealed class DuelHud : MonoBehaviour
             string accent = ColorUtility.ToHtmlStringRGB(Amber);
             controls.text = $"<color=#{accent}>CONTROLS</color>\n[A/D]   {move}\n[S]   DUCK\n[LMB]   FIRE\n[Q]   FEINT\n[E]   USE SKILL"
                 + (shields ? "\n[RMB]   GUARD" : "");
-            if (duel.Run is { } run)
+            if (duel.OnShift) modes.text = $"<color=#{accent}>THE LAST SHIFT</color>\nONE ROUND\nTHEN DESCEND";
+            else if (duel.Run is { } run)
             {
                 modes.text = $"<color=#{accent}>BOUNTY RUN</color>\n{(run.HighRisk ? "HIGH STAKES" : "FIXED PAY")}   /   {run.Payout} CR\nBANK   {run.Credits} CR";
                 for (int i = 0; i < 3; i++)

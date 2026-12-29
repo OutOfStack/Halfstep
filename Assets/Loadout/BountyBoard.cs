@@ -270,10 +270,8 @@ internal abstract class MenuDisplay : MonoBehaviour
     protected Texture2D[] portraits;
     protected GameObject overlay, menu;
 
-    protected RectTransform MakePage(LoadoutScreen loadout, Texture2D[] art, string display, string title,
-        out TextMeshProUGUI heading)
+    protected void MakeOverlay(LoadoutScreen loadout, string display)
     {
-        portraits = art;
         var armory = loadout.transform.Find("Armory");
         face = armory.Find("Header/Game").GetComponent<TextMeshProUGUI>().font;
         body = armory.Find("Shared equipment/Skill effect").GetComponent<TextMeshProUGUI>().font;
@@ -286,6 +284,14 @@ internal abstract class MenuDisplay : MonoBehaviour
         scale.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scale.referenceResolution = new Vector2(1440, 810);
         scale.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+    }
+
+    protected RectTransform MakePage(LoadoutScreen loadout, Texture2D[] art, string display, string title,
+        out TextMeshProUGUI heading)
+    {
+        portraits = art;
+        MakeOverlay(loadout, display);
+        var armory = loadout.transform.Find("Armory");
         // The loadout and its input module are inactive on these screens.
         var events = Instantiate(loadout.GetComponentInChildren<EventSystem>(true), overlay.transform, false);
         events.firstSelectedGameObject = null;

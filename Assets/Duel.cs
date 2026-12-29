@@ -197,6 +197,14 @@ public sealed partial class Duel : MonoBehaviour
         OpenLoadout();
         InitHighNoon();
         loadout.gameObject.AddComponent<GraphicsMenu>().Init(view, station);
+        shiftDisplay = gameObject.AddComponent<ShiftDisplay>();
+        shiftDisplay.Init(loadout, () => startShift = true);
+    }
+
+    void OnDestroy()
+    {
+        link?.Dispose();
+        claw?.Dispose();
     }
 
     GameObject LitShape(PrimitiveType type, string name, Transform parent = null, float size = 1)
@@ -217,7 +225,7 @@ public sealed partial class Duel : MonoBehaviour
         input = default;
         Cursor.lockState = active ? CursorLockMode.Locked : CursorLockMode.None;
         Cursor.visible = !active;
-        if (active) AimCamera();
+        if (active && shift == null) AimCamera();
     }
 
     // P20: the bot's read of free movement lasts across rematches, like a person learning an opponent.
@@ -354,7 +362,7 @@ public sealed partial class Duel : MonoBehaviour
 
     void Update()
     {
-        if (UpdateHighNoon() || UpdateBounties()) return;
+        if (UpdateHighNoon() || UpdateBounties() || UpdateShift()) return;
         if (Choosing)
         {
             if (loadout.Confirmed)
@@ -391,7 +399,7 @@ public sealed partial class Duel : MonoBehaviour
         bool switchShield = toggleShield.WasPressedThisFrame();
         bool switchWeapon = toggleWeapon.WasPressedThisFrame();
         bool switchSkill = toggleSkill.WasPressedThisFrame();
-        if (!Online && Run == null && (switchSteps || switchShield || switchWeapon || switchSkill))
+        if (!Online && Run == null && !OnShift && (switchSteps || switchShield || switchWeapon || switchSkill))
         {
             if (switchSteps)
                 tuning.footwork = tuning.footwork switch
@@ -424,6 +432,7 @@ public sealed partial class Duel : MonoBehaviour
             if (!click) return;
             if (Online) NoonContinue();
             else if (Run != null) AdvanceBounty();
+            else if (OnShift) Descend();
             else if (Rules.MatchFinished) Restart();
             else NextRound();
             return;
@@ -568,7 +577,7 @@ public sealed partial class Duel : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (Paused || Rules.Finished) return;
+        if (Paused || Rules.Finished || shift != null) return;
         float dt = Time.fixedDeltaTime;
         if (Online)
         {

@@ -13,6 +13,9 @@ internal sealed class BountyLift : MonoBehaviour
     [SerializeField] AudioClip wind, smelter, drum, brake;
     AudioSource master, air, mill, hoist;
     Light pour;
+    readonly Light[] shaftLights = new Light[4];
+    static readonly Color LampColor = new(1, .41f, .12f);
+    static readonly Color GlowColor = new(1.65f, .79f, .32f);
     readonly List<Mesh> batches = new();
     // Only the scenery beyond the rear rail moves. The fighters, deck and aiming camera never ride a transform.
     Transform scenery, cage, skyline, cliffs, rims;
@@ -47,7 +50,7 @@ internal sealed class BountyLift : MonoBehaviour
         cliffHome = cliffs.localPosition;
         day = horizon.sharedMaterial;
         sky = new Material(day);
-        amber = new Material(day) { mainTexture = null, color = new Color(1.65f, .79f, .32f) };
+        amber = new Material(day) { mainTexture = null, color = GlowColor };
         furnace = new Material(smelting);
         ambient = RenderSettings.ambientSkyColor;
         horizonLight = RenderSettings.ambientEquatorColor;
@@ -160,6 +163,34 @@ internal sealed class BountyLift : MonoBehaviour
         if (heat <= .2f && !embers.isStopped) Quench();
     }
 
+    internal Material Iron => oxide;
+
+    internal void DimShaft(float amount)
+    {
+        amber.color = GlowColor * (1 - .965f * amount);
+        foreach (var light in shaftLights)
+            light.color = Color.Lerp(LampColor, new(.09f, .26f, .38f), amount);
+    }
+
+    internal void Stall()
+    {
+        air.Stop();
+        mill.Stop();
+        hoist.Stop();
+        hoist.clip = brake;
+        hoist.volume = .48f;
+        if (!master.mute) hoist.Play();
+    }
+
+    internal void Release()
+    {
+        if (master.mute) return;
+        air.Play();
+        mill.Play();
+        hoist.clip = drum;
+        hoist.Play();
+    }
+
     AudioSource Track(AudioClip clip)
     {
         var track = scenery.gameObject.AddComponent<AudioSource>();
@@ -254,6 +285,7 @@ internal sealed class BountyLift : MonoBehaviour
     {
         if (!scenery || !scenery.gameObject.activeSelf) return;
         Grade(0);
+        DimShaft(0);
         horizon.sharedMaterial = day;
         horizon.transform.localPosition = skyHome;
         cliffs.localPosition = cliffHome;
@@ -373,7 +405,7 @@ internal sealed class BountyLift : MonoBehaviour
                 for (int j = -2; j <= 2; j++)
                     Add(side * 1.56f + j * .51f, y + 1.51f, 11.82f, .045f, .47f, .08f);
             }
-            Glow(cage, "Shaft lamp", new(litSide * 1.56f, y + 1.51f, 10.6f), 8, 48);
+            shaftLights[i + 2] = Glow(cage, "Shaft lamp", new(litSide * 1.56f, y + 1.51f, 10.6f), 8, 48);
         }
 
         for (int i = -2; i <= 2; i++)
@@ -446,7 +478,7 @@ internal sealed class BountyLift : MonoBehaviour
         light.transform.localPosition = position;
         light.type = LightType.Point;
         light.range = range;
-        light.color = new(1, .41f, .12f);
+        light.color = LampColor;
         light.intensity = intensity;
         return light;
     }

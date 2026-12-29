@@ -109,10 +109,13 @@ public sealed class RedrockStation : MonoBehaviour
             return;
         }
         if (!dust.isPlaying) dust.Play();
-        clock += Time.deltaTime;
-        foreach (var rotor in rotors)
-            rotor.Rotate(0, 0, Time.deltaTime * (rotor.position.x < 0 ? 22 : 32));
-        foreach (var flag in pennants) Wave(flag);
+        if (!duel.StillAir)
+        {
+            clock += Time.deltaTime;
+            foreach (var rotor in rotors)
+                rotor.Rotate(0, 0, Time.deltaTime * (rotor.position.x < 0 ? 22 : 32));
+            foreach (var flag in pennants) Wave(flag);
+        }
         if (!closeup) return;
 
         // A separate lens keeps the gameplay camera, first-person rig and aim untouched.

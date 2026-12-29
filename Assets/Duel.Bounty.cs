@@ -189,6 +189,11 @@ public sealed partial class Duel
             loadout.gameObject.SetActive(true);
             return;
         }
+        ReturnFromLift();
+    }
+
+    void ReturnFromLift()
+    {
         lift.ResetLift();
         player.ShowHands(true);
         bot.gameObject.SetActive(true);
