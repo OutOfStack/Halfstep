@@ -47,6 +47,12 @@ Preparation, integration and review took about 18 minutes with parallel Blender 
 
 In a short muted Editor check at 1355×538, the original scene averaged 118 FPS and the new lift averaged 117 FPS over three seconds each. The countdown ran from three lights to zero. The rival was visible at both movement limits in 16:9 camera renders. Next, watch a new player at normal speed. Can they tell when the round starts, when the rival commits to a shot and what the shield covers?
 
+### The Last Shift
+
+The [pit hand](../Assets/Canyon/ShiftHand.cs) is an original runtime mesh with a wrist restraint, tendons and five hooked nails. Two blend keys curl the fingers around the first lamp in the signal array, the last to go dark. It uses the existing oxide material with three surface tints. The mesh and one shadowed inspection light are created on the first descent and reused on retries. The [scene](../Assets/Duel.Shift.cs) keeps the machinery and pennants still while the lift is stalled. The moving light, dimmed shaft and Jack's warning carry the scene without a dialogue prompt.
+
+The wind and hoist cut out at the brake. A synthesized metal strain uses its own noise source to leave bot randomness alone. The Windows Editor review used muted captures of both outcomes. Check the mix with headphones and compare the last lamp against the unlit grilles on Metal. No third-party assets were added for this encounter.
+
 ## Hit reactions
 
 The rival's mask snaps back, the jacket twists, each arm recoils independently and the struck knee buckles. First-person hits move the hands while the camera stays steady. [DuelEffects](../Assets/DuelEffects.cs) pools muzzle lights, smoke, directional sparks and cyan shield ripples. Each gun has its own recoil and return. The slide moves ahead of the wrist as the gun settles.

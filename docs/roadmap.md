@@ -4,7 +4,7 @@ Start here for priorities, future features and deferred experiments. The [game b
 
 ## Resume here
 
-**Visual overhaul — playable in the Windows Editor.** The current branch covers the three existing fighters, weapons and lift stops. Review the [rendering and motion decisions](art-and-assets.md#motion-and-lighting-review) before changing the art direction.
+**The Last Shift — playable experiment in the Windows Editor.** `feat/the-last-shift` builds on `feat/lift-visual-overhaul`. In SampleScene, press **Play → The Last Shift**. Win or lose, click to descend after the opening round. Watch a first-time player before explaining the encounter.
 
 **Current state.** [PR #11](https://github.com/OutOfStack/Halfstep/pull/11) merged difficulty, clearer menus and desktop packaging. The [v0.1.0 playtest](https://github.com/OutOfStack/Halfstep/releases/tag/v0.1.0) has Windows and Apple silicon downloads. The character and mine changes on `feat/lift-visual-overhaul` are newer than those builds. Check the current branch and working tree before editing.
 
@@ -12,7 +12,7 @@ Start here for priorities, future features and deferred experiments. The [game b
 
 **Latest pass.** The [graphics presets](art-and-assets.md#graphics-presets) include optional Surface Cache GI, verified on an RTX 5080 in the Windows Editor. Look for Jack's leather bandolier and enamel insignia, the shoulder kick followed by scarf movement, rotating hoists, chimney smoke, shadowed sunlight and reflections on the guns. The [mine and foundry](art-and-assets.md#nightfall-mine-and-the-foundry) have distinct machinery, lighting and sound.
 
-**Next assignment.** Check [this revision on the MacBook](#macbook-visual-check) and listen to the lift mix. The next creative experiment is [The Last Shift](#the-last-shift). Get approval for its encounter rules before changing gameplay. Keep ordinary duels and High Noon available.
+**Next assignment.** Check [this revision on the MacBook](#macbook-visual-check) and listen to the lift mix. Test whether Jack's gesture works without prompting. Keep the experiment optional pending that verdict. [Internet invitations](#high-noon-over-the-internet) are next in the queue.
 
 **Parallel project.** The Last Courtesy lives in the separate sibling folder `../unnamed_game`. Open it as its own Codex project and start with its `AGENTS.md` and `README.md`. Its Unreal Engine experiments and three creative agents belong there. Only [The Last Shift](#the-last-shift) is a Halfstep experiment. Defer a free-roaming shooter campaign and public matchmaking. Reassess the scope after the lift encounter and a remote friend playtest.
 
@@ -24,7 +24,7 @@ Update this section after each playable pass with what changed, how to see it, e
 | --- | --- | --- |
 | 1 · Playable | [Difficulty and clear menus](#difficulty-and-clear-menus) | A more forgiving route through all three bots and clear rules before pressing Play. |
 | 2 · Playable | [Visual overhaul](#visual-overhaul) | Three distinct stops, new character motion, a clearer loadout and readable weapon feedback. |
-| 3 · Experiment | [The Last Shift](#the-last-shift) | A familiar countdown breaks down. Read the rival to find out why. |
+| 3 · Playable experiment | [The Last Shift](#the-last-shift) | A familiar countdown breaks down. Read the rival to find out why. |
 | 4 | [High Noon over the internet](#high-noon-over-the-internet) | Invite a friend on another network with just a room code. |
 | Later | [Outlaws](#outlaws) | Branching bounties, new opponents, a new arena and visible rewards. |
 | Later | [The Workshop](#the-workshop) | Customize a fighter and bring that look into multiplayer. |
@@ -67,11 +67,13 @@ Use the [concept](halfstep-concept.png) for direction. The [gameplay image](duel
 
 ### The Last Shift
 
-Try a standalone variation of the lift introduction after the first visual pass. Keep the usual duel and High Noon available unchanged. The question is whether watching a rival can tell a story as clearly as it telegraphs a shot.
+Select **The Last Shift** in the loadout header. This standalone scene uses Jack and the Sidewinder with the selected difficulty, skill and shield setting. It awards no credits and changes no Bounty Run or High Noon rules.
 
-1. Establish one normal three-lamp draw. On the next descent, the wind dies and the brake catches between floors.
-2. Two lamps go out as usual. A huge hand closes around the third. Jack holsters his gun and signals for silence. Something behind him shifts its weight.
-3. Give the player control. In the proposed experiment, holding fire lets the thing pass. A shot draws its attention to the shooter. Prototype both reactions with shadows, sound and a single hand before building an entire creature.
+1. Play one ordinary round with all three draw lamps in view. Click **Descend** from either result. The brake catches between floors.
+2. Two lamps go out. Jack lowers his gun and signals for silence. A hand closes around the last light.
+3. When the sight returns, look around and decide whether to fire. A fresh click draws the creature. Waiting 4.5 seconds lets it pass. **Esc** pauses and resumes. Click after either outcome to replay just the descent or press **L** to leave.
+
+[The muted scene check](../tools/check-last-shift.cs) exercises the opening draw, interrupted countdown, pause, both endings, retry and return. [Art notes](art-and-assets.md#the-last-shift) cover the staging and sound. Human interpretation and the audible mix are still open.
 
 **Playtest.** Without a text prompt, do players notice Jack's warning, hesitate and understand what responded to their shot? Compare with the ordinary draw. If the scene works, try a mimic that copies feints half a beat late or a blind bell keeper that follows gunfire. Defer a larger campaign until one encounter earns another.
 

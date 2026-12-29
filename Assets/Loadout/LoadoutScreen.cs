@@ -21,6 +21,17 @@ public sealed class LoadoutScreen : MonoBehaviour
     internal bool Cancelled { get; private set; }
     internal System.Action<bool> ShowDifficulty { get; set; }
 
+    internal void PlaceMatchFormat()
+    {
+        format.rectTransform.SetParent(start.transform, false);
+        format.rectTransform.sizeDelta = new(144, 68);
+        format.rectTransform.anchoredPosition = new(344, -34);
+        format.color = start.GetComponentInChildren<TMP_Text>().color;
+        format.fontSize = 19;
+        format.raycastTarget = false;
+        start.transform.Find("Action").GetComponent<TMP_Text>().rectTransform.anchoredPosition = new(162, -34);
+    }
+
     void Awake()
     {
         for (int i = 0; i < weapons.Length; i++)
@@ -94,7 +105,7 @@ public sealed class LoadoutScreen : MonoBehaviour
         guard.text = t.shields ? "ON" : "OFF";
         guard.color = shieldSwitch.color = t.shields ? category.color : skillHelp.color;
         shieldSwitch.rectTransform.anchoredPosition = new Vector2(t.shields ? 13 : -13, 0);
-        format.text = $"OFFLINE DUEL     /     FIRST TO {Mathf.Max(1, t.roundsToWin)}";
+        format.text = $"FIRST TO {Mathf.Max(1, t.roundsToWin)}";
         skillHelp.text = t.QuickHands
             ? $"[E]  Double recovery or reload speed for up to {t.quickHandsTime:0.##} s."
             : $"[E]  Heal up to {t.stimHealth} HP over {t.stimTime:0.##} s while exposed.";

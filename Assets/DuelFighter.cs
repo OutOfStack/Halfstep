@@ -519,6 +519,30 @@ public sealed class DuelFighter : MonoBehaviour
         FitSleeve(guardSleeve, offElbow);
     }
 
+    // The Last Shift layers this over the neutral pose while combat is suspended.
+    internal void Warn(float alarm, float silence, float cower)
+    {
+        float glance = alarm * (1 - silence) * (1 - cower);
+        if (cower > 0) PoseBody(0, cower, 0, 0, 0, .28f);
+        spine.localRotation *= Quaternion.Euler(22 * cower, 28 * glance, 13 * cower);
+        helmet.localRotation = Quaternion.Euler(-33 * glance + 17 * cower, 74 * glance, -7 * silence) * helmet.localRotation;
+
+        // Draw the elbow back and tuck the muzzle down against the outside of the hip.
+        shoulder.localRotation = Quaternion.Slerp(shoulder.localRotation, Quaternion.Euler(27, 0, 3), alarm);
+        elbow.localRotation = Quaternion.Slerp(elbow.localRotation, Quaternion.Euler(-41, 0, 0), alarm);
+        pistol.localRotation = Quaternion.Slerp(pistol.localRotation, Quaternion.Euler(94, 0, -10), alarm);
+        FitSleeve(gunSleeve, elbow);
+
+        // Lift the relaxed fingers to the mask, then shield the eye from the rush.
+        var raised = Quaternion.Euler(-46, 0, 21);
+        var hush = Quaternion.Euler(-170, 0, 15) * Quaternion.Euler(0, -55, 0);
+        guard.localRotation = Quaternion.Slerp(guardRest, raised, silence);
+        offElbow.localRotation = Quaternion.Slerp(elbowRest, Quaternion.Inverse(raised) * hush, silence);
+        guard.localRotation *= Quaternion.Euler(-24 * cower, 0, -12 * cower);
+        if (cower > 0) SetGrip(guardHand, .62f * cower);
+        FitSleeve(guardSleeve, offElbow);
+    }
+
     public void Pose(float lean, float duck, float raise, float recoil, float leanDistance, float duckDistance,
         FootPose feet = default, float poseTime = 0)
     {

@@ -35,12 +35,6 @@ internal sealed class HighNoonLobby : MenuDisplay
         var entry = Key(header, "noon", 802, 1, 214, 52, Slate);
         Label(entry.transform, "HIGH NOON", 20, 0, 157, 52, 23, Ivory);
         Arrow(entry.transform, 185, 26, Amber);
-        var format = header.Find("Match").GetComponent<TextMeshProUGUI>();
-        format.rectTransform.sizeDelta = new Vector2(284, 54);
-        format.rectTransform.anchoredPosition = new Vector2(1174, -27);
-        format.enableAutoSizing = true;
-        format.fontSizeMin = 16;
-        format.fontSizeMax = 18;
 
         MakeSetup(page);
         MakeRoom(page);

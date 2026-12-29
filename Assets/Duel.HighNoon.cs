@@ -35,8 +35,6 @@ public sealed partial class Duel
         lobby.Choose = action => noonAction = action;
     }
 
-    void OnDestroy() => link?.Dispose();
-
     bool UpdateHighNoon()
     {
         var action = noonAction;

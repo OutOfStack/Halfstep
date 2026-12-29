@@ -102,6 +102,25 @@ public sealed class DuelAudio : MonoBehaviour
 
     public void QuickHands(bool player) => Play(quick, player ? .48f : .32f);
 
+    AudioClip strain;
+
+    internal void Strain(float volume)
+    {
+        if (!strain)
+        {
+            var noise = new System.Random(251);
+            float rasp = 0;
+            strain = Clip("Shaft strain", 1.46f, t =>
+            {
+                rasp += .064f * (noise.NextSingle() * 2 - 1 - rasp);
+                float pressure = MathF.Sin(t * MathF.PI / 1.46f);
+                float buckle = MathF.Sin(2 * MathF.PI * t * (62 - 14 * t) + 1.3f * MathF.Sin(43 * t));
+                return pressure * (rasp * 1.45f + .44f * buckle) + .62f * Ring(98, t, 7) + Ring(133, t - .23f, 6);
+            });
+        }
+        Play(strain, volume);
+    }
+
     public void Fire(bool player, Part hit, Weapon gun)
     {
         Play(gun switch { Weapon.Revolver => longspur, Weapon.Shotgun => rattler, _ => shot }, player ? .68f : .48f);
