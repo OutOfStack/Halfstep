@@ -85,6 +85,7 @@ public sealed partial class Duel : MonoBehaviour
     DuelFighter jack, sable;
     public DuelRules Rules { get; private set; }
     public bool Paused { get; private set; }
+    internal bool SceneryPaused => Paused && !Rules.Finished && !InTransit;
     public bool Choosing => loadout && loadout.gameObject.activeSelf;
     public float RoundTime => Rules.RoundTime;
     public float MatchTime { get; private set; }
@@ -195,6 +196,7 @@ public sealed partial class Duel : MonoBehaviour
         InitBounties();
         OpenLoadout();
         InitHighNoon();
+        loadout.gameObject.AddComponent<GraphicsMenu>().Init(view, station);
     }
 
     GameObject LitShape(PrimitiveType type, string name, Transform parent = null, float size = 1)

@@ -74,9 +74,12 @@ for part in parts:
     for face, label in zip(mesh.polygons, slots):
         face.material_index = ordered.index(label)
     print(part.name, ordered, flush=True)
+rig = scene.objects['Coat rig']
+rig.matrix_world = Matrix.Identity(4)
+rig.select_set(True)
 bpy.context.view_layer.objects.active = parts[0]
 bpy.ops.export_scene.fbx(
     filepath=str(folder / 'Sable.fbx'), use_selection=True, bake_space_transform=True,
     axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_UNITS', bake_anim=False,
-    add_leaf_bones=False, mesh_smooth_type='OFF', use_tspace=False, use_triangles=True)
+    add_leaf_bones=False, mesh_smooth_type='OFF', use_tspace=False, use_triangles=True, use_mesh_modifiers=False)
 
