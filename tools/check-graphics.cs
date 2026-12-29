@@ -32,6 +32,9 @@ try
             throw new System.Exception("Preset skipped or label clipped.");
         seen[index] = true;
         var renderer = pipeline.GetRenderer(index == 3 ? 1 : 0);
+        if (count == 4 && pipeline.rendererDataList[1].rendererFeatures
+            .Single(f => f.name == "Surface Cache Global Illumination").isActive != (index == 3))
+            throw new System.Exception("Surface Cache must only track changes on Ray GI.");
         dust.GetPropertyBlock(weather);
         var air = weather.GetVector("_Weather");
         if (!dust.enabled || !dust.sharedMaterial.GetTexture("_Turbulence") ||

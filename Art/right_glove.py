@@ -1,8 +1,12 @@
 """Run in Blender's Python from the repo root. Regenerates only the shared right-hand FBX and maps."""
 from pathlib import Path
+import sys
 
 import bpy
 import bmesh
+
+sys.path.insert(0, str(Path.cwd() / 'Art'))
+from bake_mesh import exclude_atlas_trim
 
 art = Path.cwd() / 'Art'
 output = Path.cwd() / 'Assets/Sidewinder'
@@ -18,13 +22,7 @@ assert not any(k.value for k in keys)
 # The seams and hardware reuse small swatches. Keep them out of the texture bake.
 full = glove.data
 glove.data = full.copy()
-trim = glove.vertex_groups['Atlas trim'].index
-mesh = bmesh.new()
-mesh.from_mesh(glove.data)
-weights = mesh.verts.layers.deform.active
-bmesh.ops.delete(mesh, geom=[v for v in mesh.verts if trim in v[weights]], context='VERTS')
-mesh.to_mesh(glove.data)
-mesh.free()
+exclude_atlas_trim(glove)
 
 # Bake the ambient occlusion and wear in the base color without lighting the glove.
 for kind, label in [('EMIT', 'Color'), ('NORMAL', 'Normal')]:

@@ -1,7 +1,11 @@
 """Run in Blender from the repository root to regenerate the Warden variant's shared maps and joint-local FBX."""
 from pathlib import Path
+import sys
 import bpy
 from mathutils import Matrix
+
+sys.path.insert(0, str(Path.cwd() / 'Art'))
+from bake_mesh import exclude_atlas_trim
 
 root = Path.cwd()
 folder = root / 'Assets/Fighter'
@@ -21,6 +25,8 @@ scene.render.bake.margin_type = 'EXTEND'
 bpy.ops.object.duplicate()
 bpy.ops.object.join()
 atlas = bpy.context.object
+# Extra fasteners and relief reuse existing atlas swatches. Exclude them from the bake.
+exclude_atlas_trim(atlas)
 assert len(atlas.data.uv_layers) == 1
 for part in parts:
     part.hide_render = True

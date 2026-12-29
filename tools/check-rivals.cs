@@ -38,6 +38,7 @@ try
         duel.Bot.Pose(0, 0, 0, 0, duel.leanDistance, duel.duckDistance);
         var boots = duel.Bot.GetComponentsInChildren<Renderer>().Where(r => r.name == "Boot shell")
             .OrderBy(r => r.transform.parent.localPosition.x).ToArray();
+        if (boots.Length != 2) throw new System.Exception("Expected two boots.");
         var root = duel.Bot.transform;
         var restFeet = boots.Select(r => r.transform.parent.localPosition.x).ToArray();
         var hem = sable ? null : coat.bones[3];
@@ -45,14 +46,13 @@ try
         {
             float travel = step / 32f;
             duel.Bot.Pose(0, 0, 0, 0, duel.leanDistance, duel.duckDistance, FootPose.At(travel, 1));
-            if (boots.Length != 2 || Mathf.Abs(boots.Min(r => r.bounds.min.y) - root.position.y) > .001f)
+            if (Mathf.Abs(boots.Min(r => r.bounds.min.y) - root.position.y) > .001f)
                 throw new System.Exception($"Expected a planted boot at stride sample {step}.");
-            if (sable) continue;
             int planted = travel < .5f ? 0 : 1;
             float x = root.InverseTransformPoint(boots[planted].transform.position).x;
             if (Mathf.Abs(x - restFeet[planted] + (travel - planted) * duel.leanDistance) > .001f)
                 throw new System.Exception($"Support boot slid at stride sample {step}.");
-            if (step == 16 && hem.localPosition.y < .01f)
+            if (hem && step == 16 && hem.localPosition.y < .01f)
                 throw new System.Exception("Jack's hem did not lift over the belt.");
         }
         foreach (var gun in System.Enum.GetValues<Weapon>())

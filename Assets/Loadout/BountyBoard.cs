@@ -270,7 +270,7 @@ internal abstract class MenuDisplay : MonoBehaviour
     protected Texture2D[] portraits;
     protected GameObject overlay, menu;
 
-    protected void MakeOverlay(LoadoutScreen loadout, string display)
+    protected EventSystem MakeOverlay(LoadoutScreen loadout, string display)
     {
         var armory = loadout.transform.Find("Armory");
         face = armory.Find("Header/Game").GetComponent<TextMeshProUGUI>().font;
@@ -284,6 +284,10 @@ internal abstract class MenuDisplay : MonoBehaviour
         scale.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scale.referenceResolution = new Vector2(1440, 810);
         scale.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+        // The loadout and its input module are inactive on these screens.
+        var events = Instantiate(loadout.GetComponentInChildren<EventSystem>(true), overlay.transform, false);
+        events.firstSelectedGameObject = null;
+        return events;
     }
 
     protected RectTransform MakePage(LoadoutScreen loadout, Texture2D[] art, string display, string title,
@@ -292,10 +296,6 @@ internal abstract class MenuDisplay : MonoBehaviour
         portraits = art;
         MakeOverlay(loadout, display);
         var armory = loadout.transform.Find("Armory");
-        // The loadout and its input module are inactive on these screens.
-        var events = Instantiate(loadout.GetComponentInChildren<EventSystem>(true), overlay.transform, false);
-        events.firstSelectedGameObject = null;
-
         var backdrop = Layer(title, Ink);
         menu = backdrop.gameObject;
         var page = Center(backdrop);
@@ -312,6 +312,22 @@ internal abstract class MenuDisplay : MonoBehaviour
     }
 
     internal void Hide() => overlay.SetActive(false);
+
+    protected void ExitButtons(RectTransform parent, float x, float y, float width)
+    {
+        float w = (width - 12) / 2;
+        Label(Key(parent, "mainMenu", x, y, w, 64, Slate).transform, "MAIN MENU", 20, 0, w - 40, 64, 23, Ivory);
+        Label(Key(parent, "exitGame", x + w + 12, y, w, 64, Slate, Quit).transform, "EXIT GAME", 20, 0, w - 40, 64, 23, Ivory);
+
+        static void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+    }
 
     protected RectTransform Layer(string title, Color tint)
     {

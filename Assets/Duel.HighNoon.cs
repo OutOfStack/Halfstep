@@ -49,9 +49,10 @@ public sealed partial class Duel
         }
 
         bool escape = cancel.WasPressedThisFrame() && !lobby.Editing;
+        if (action == "mainMenu" && link != null) CloseRoom(null);
         if (link == null)
         {
-            if (escape || action == "back")
+            if (escape || action is "back" or "mainMenu")
             {
                 privateRoom = false;
                 lobby.Hide();

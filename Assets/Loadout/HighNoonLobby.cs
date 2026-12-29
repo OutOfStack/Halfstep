@@ -152,14 +152,15 @@ internal sealed class HighNoonLobby : MenuDisplay
     {
         var layer = Layer("Leave High Noon", new Color32(9, 15, 20, 200));
         confirm = layer.gameObject;
-        var card = Box(Center(layer), 400, 250, 640, 310, Ink);
+        var card = Box(Center(layer), 400, 212, 640, 386, Ink);
         Box(card, 0, 0, 640, 4, Amber);
         Label(card, "HIGH NOON", 36, 22, 568, 40, 22, Amber);
         Label(card, "LEAVE DUEL?", 36, 62, 568, 80, 52, Ivory);
         Label(card, "The duel continues while you decide.", 36, 146, 568, 38, 20, Ash, prose: true);
         resume = Key(card, "resume", 36, 211, 278, 64, Amber);
         Label(resume.transform, "RESUME", 22, 0, 234, 64, 23, Ink);
-        Label(Key(card, "back", 326, 211, 278, 64, Slate).transform, "LEAVE DUEL", 22, 0, 234, 64, 23, Ivory);
+        Label(Key(card, "back", 326, 211, 278, 64, Slate).transform, "LEAVE TO ROOM SETUP", 22, 0, 234, 64, 23, Ivory);
+        ExitButtons(card, 36, 287, 568);
     }
 
     void SelectFighter(bool useSable)

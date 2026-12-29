@@ -8,7 +8,7 @@ public sealed class DuelEffects : MonoBehaviour
     // Effects must never advance the bot's seeded Unity random sequence.
     readonly System.Random random = new(743);
     readonly Light[] flashes = new Light[3];
-    ParticleSystem vapor, sparks, ripples;
+    ParticleSystem vapor, sparks, ripples, chips;
     Material material, hot, arc;
     Texture2D falloff, ring;
     float remaining;
@@ -185,6 +185,38 @@ public sealed class DuelEffects : MonoBehaviour
         }
     }
 
+    internal void Shatter(Vector3 point, Mesh chip, Material enamel)
+    {
+        if (!chips)
+        {
+            chips = Pool("Enamel shards", false);
+            var main = chips.main;
+            main.gravityModifier = 1;
+            main.startRotation3D = true;
+            main.startRotationY = new ParticleSystem.MinMaxCurve(-1f, 1f);
+            main.startRotationZ = new ParticleSystem.MinMaxCurve(-Mathf.PI, Mathf.PI);
+            var expand = chips.sizeOverLifetime;
+            expand.enabled = false;
+            var spin = chips.rotationOverLifetime;
+            spin.enabled = true;
+            spin.separateAxes = true;
+            spin.x = new ParticleSystem.MinMaxCurve(-14, 14);
+            spin.y = new ParticleSystem.MinMaxCurve(-9, 9);
+            spin.z = new ParticleSystem.MinMaxCurve(-8, 8);
+            var draw = chips.GetComponent<ParticleSystemRenderer>();
+            draw.renderMode = ParticleSystemRenderMode.Mesh;
+            draw.mesh = chip;
+            draw.sharedMaterial = enamel;
+        }
+        for (int i = 0; i < 21; i++)
+        {
+            var ray = new Vector3(Mathf.Cos(i * 2.4f), Mathf.Sin(i * 2.4f), -.57f);
+            Emit(chips, point, ray * Range(.42f, 1.65f), Range(.022f, .103f), Range(.33f, .62f), Color.white);
+            Emit(sparks, point, ray * Range(1, 3), .034f, .19f, new(255, 164, 54, 255));
+            if (i < 6) Emit(vapor, point, ray * .45f, .36f, .55f, new(212, 177, 127, 125));
+        }
+    }
+
     float Range(float min, float max) => Mathf.Lerp(min, max, random.NextSingle());
 
     void Emit(ParticleSystem pool, Vector3 point, Vector3 velocity, float size, float life, Color32 tint)
@@ -207,6 +239,7 @@ public sealed class DuelEffects : MonoBehaviour
         vapor.Simulate(dt, false, false, false);
         sparks.Simulate(dt, false, false, false);
         ripples.Simulate(dt, false, false, false);
+        if (chips) chips.Simulate(dt, false, false, false);
         for (int i = 0; i < flashes.Length; i++)
         {
             var light = flashes[i];
@@ -223,6 +256,7 @@ public sealed class DuelEffects : MonoBehaviour
         vapor.Clear();
         sparks.Clear();
         ripples.Clear();
+        if (chips) chips.Clear();
         foreach (var flash in flashes) flash.enabled = false;
     }
 

@@ -84,8 +84,10 @@ Press **L** to reopen the screen, including after a match. **Esc** or **Back to 
 | G | Toggle shields |
 | Hold right mouse | Raise the shield when enabled. Release to lower it. |
 | E | Use your equipped skill once per match |
-| Esc | Pause or resume |
-| Left click while paused | Resume |
+| Esc | Pause or resume. High Noon keeps playing while its leave menu is open. |
+| Main Menu | Return to the loadout. Bounty Run asks before abandoning progress. In High Noon this closes the room. |
+| Exit Game | Close Halfstep. In Unity this stops Play mode. |
+| Left click outside the pause buttons | Resume |
 | A / D after a round | Page through a long round log |
 | Left click after a round | Continue, replay a draw or start a rematch after the final score |
 

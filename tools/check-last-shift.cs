@@ -63,10 +63,14 @@ try
     advance(2, false);
     if (!Story().Fired || !Story().Finished || !duel.Paused) throw new Exception("Shot ending.");
     await Press();
+    if (!Story().Finished) throw new Exception("Clicking outside the choices restarted the descent.");
+    GameObject.Find("retryDescent").GetComponent<Button>().onClick.Invoke();
+    await Task.Delay(160);
     if (Story().Resolved || Lights() != 3) throw new Exception("Retry retained the last choice.");
     for (int i = 0; i < 160 && !Story().Finished; i++) advance(.1f, false);
     if (!Story().Finished || Story().Fired || Lights() != 0) throw new Exception("Silent ending.");
-    await Press(Key.L);
+    GameObject.Find("mainMenu").GetComponent<Button>().onClick.Invoke();
+    await Task.Delay(160);
     if (!duel.Choosing || Story() != null || GameObject.Find("The pit hand") || GameObject.Find("Bounty route") ||
         camera.fieldOfView != fov || duel.Rules.WinsRequired != 3)
         throw new Exception("Story state leaked into the loadout.");

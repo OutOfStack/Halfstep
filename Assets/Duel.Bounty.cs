@@ -67,10 +67,7 @@ public sealed partial class Duel
         if (Run.Page == RunPage.Fight)
         {
             if (!choose.WasPressedThisFrame()) return false;
-            Focus(false);
-            hud.SetVisible(false);
-            confirming = true;
-            board.ConfirmExit();
+            ConfirmExitRun();
             return true;
         }
         if (back)
@@ -176,6 +173,14 @@ public sealed partial class Duel
         }
         else if (Run.Page == RunPage.Result) board.Result(Run);
         else board.Show(Run);
+    }
+
+    void ConfirmExitRun()
+    {
+        Focus(false);
+        hud.SetVisible(false);
+        confirming = true;
+        board.ConfirmExit();
     }
 
     void ExitRun()

@@ -98,6 +98,8 @@ public sealed partial class Duel : MonoBehaviour
     InputAction choose;
     LoadoutScreen loadout;
     bool resumeAfterMenu, started, introduction;
+    PauseMenu pauseMenu;
+    string pauseAction;
     RedrockStation station;
     DuelEffects effects;
     internal bool Introducing => introduction && Rules.Countdown > RedrockStation.Reveal;
@@ -198,7 +200,11 @@ public sealed partial class Duel : MonoBehaviour
         InitHighNoon();
         loadout.gameObject.AddComponent<GraphicsMenu>().Init(view, station);
         shiftDisplay = gameObject.AddComponent<ShiftDisplay>();
-        shiftDisplay.Init(loadout, () => startShift = true);
+        shiftDisplay.Init(loadout);
+        shiftDisplay.Choose = action => shiftAction = action;
+        pauseMenu = gameObject.AddComponent<PauseMenu>();
+        pauseMenu.Init(loadout);
+        pauseMenu.Choose = action => pauseAction = action;
     }
 
     void OnDestroy()
@@ -220,6 +226,8 @@ public sealed partial class Duel : MonoBehaviour
 
     void Focus(bool active)
     {
+        if (pauseMenu) pauseMenu.Hide();
+        pauseAction = null;
         Paused = !active;
         if (!active) Rules.Player.CancelQueuedFire();
         input = default;
@@ -284,6 +292,7 @@ public sealed partial class Duel : MonoBehaviour
     {
         if (Choosing) CloseLoadout();
         started = true;
+        station.RepairDial();
         Rules.Reset();
         MatchTime = 0;
         playerDodge = repeats = edgeResponse = 0;
@@ -354,6 +363,7 @@ public sealed partial class Duel : MonoBehaviour
 
     void LateUpdate()
     {
+        pauseMenu.Show(Paused && !privateRoom && !Rules.Finished && (hud.enabled || shift is { Finished: false }));
         station.Present(this);
         // Keep the glint's projected size and muzzle alignment even behind a raised barrel.
         if (botFlash.activeSelf)
@@ -362,6 +372,15 @@ public sealed partial class Duel : MonoBehaviour
 
     void Update()
     {
+        // Consume the menu click even when press and release arrive in one frame.
+        if (pauseAction != null)
+        {
+            if (pauseAction == "resume") Focus(true);
+            else if (OnShift) ExitShift();
+            else if (Run != null) ConfirmExitRun();
+            else OpenLoadout();
+            return;
+        }
         if (UpdateHighNoon() || UpdateBounties() || UpdateShift()) return;
         if (Choosing)
         {
@@ -437,7 +456,7 @@ public sealed partial class Duel : MonoBehaviour
             else NextRound();
             return;
         }
-        if (!Online && (cancel.WasPressedThisFrame() || (Paused && click)))
+        if (!Online && cancel.WasPressedThisFrame())
         {
             Focus(Paused);
             return;
@@ -789,6 +808,7 @@ public sealed partial class Duel : MonoBehaviour
         }
         int i = local ? 0 : 1;
         var end = ray.GetPoint(result == Part.Miss ? 40 : nearest);
+        if (local && result == Part.Miss) station.StrikeDial(ray, effects, ref end);
         if (tuning.Gun == Weapon.Shotgun)
         {
             var line = index == 0 ? tracers[i] : spread[i, index - 1];

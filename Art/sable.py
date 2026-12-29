@@ -1,7 +1,11 @@
 """Run in Blender from the repository root to regenerate the Sable variant's shared maps and joint-local FBX."""
 from pathlib import Path
+import sys
 import bpy
 from mathutils import Matrix
+
+sys.path.insert(0, str(Path.cwd() / 'Art'))
+from bake_mesh import exclude_atlas_trim
 
 root = Path.cwd()
 folder = root / 'Assets/Fighter'
@@ -20,7 +24,9 @@ scene.cycles.use_denoising = False
 scene.render.bake.margin_type = 'EXTEND'
 bpy.ops.object.duplicate()
 bpy.ops.object.join()
+# Exclude the metalwork and stitching that borrow swatches from the atlas.
 atlas = bpy.context.object
+exclude_atlas_trim(atlas)
 assert len(atlas.data.uv_layers) == 1
 for part in parts:
     part.hide_render = True

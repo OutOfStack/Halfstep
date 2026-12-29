@@ -88,11 +88,12 @@ Shader "Halfstep/Lift Dust"
                         float3 p = camera + ray * ((z - camera.z) / ray.z);
                         float2 flow = float2(p.x - drift * (.8 + .08 * k), p.y + .08 * p.x) + z * float2(.46, .21);
                         half3 curl = Eddies(flow * float2(.041, .081));
-                        half detail = Eddies(flow * float2(.088, .27) + .075 * curl.rg + float2(0, drift * .012)).b;
                         float edge = p.x - _Weather.w + 3.1 * (curl.b - .5) + .25 * (z - 14);
                         edge -= _GustSpacing * floor(edge / _GustSpacing + .5);
                         half bank = exp2(-.076 * edge * edge);
                         half height = saturate((.95 + 2.4 * bank + 3 * (curl.g - .5) - p.y) * .78);
+                        if (height == 0) continue;
+                        half detail = Eddies(flow * float2(.088, .27) + .075 * curl.rg + float2(0, drift * .012)).b;
                         half density = smoothstep(.32, .76, .58 * curl.r + .42 * detail) * height;
                         half fade = saturate((surfaceZ - z) * .48);
                         half opacity = day * _Dust * fade * density * (.115 + .62 * bank);

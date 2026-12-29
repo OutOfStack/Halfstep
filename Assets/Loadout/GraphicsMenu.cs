@@ -11,12 +11,18 @@ internal sealed class GraphicsMenu : MenuDisplay
     enum Preset { Performance, Balanced, High, RayGI }
     RenderPipelineAsset original;
     UniversalRenderPipelineAsset pipeline;
+    ScriptableRendererFeature indirect;
+    bool wasActive;
 
     internal void Init(Camera view, RedrockStation station)
     {
         // Keep the project assets unchanged when testing presets in the Editor.
         original = QualitySettings.renderPipeline;
         pipeline = Instantiate(UniversalRenderPipeline.asset);
+        // The feature is shared with the original asset and may be absent on other platforms.
+        if (pipeline.rendererDataList.Length > 1)
+            indirect = pipeline.rendererDataList[1].rendererFeatures.Find(f => f && f.name == "Surface Cache Global Illumination");
+        wasActive = indirect && indirect.isActive;
         QualitySettings.renderPipeline = pipeline;
         int count = SystemInfo.supportsInlineRayTracing ? 4 : 3;
         int index = PlayerPrefs.GetInt(Preference, (int)Preset.Balanced);
@@ -55,7 +61,14 @@ internal sealed class GraphicsMenu : MenuDisplay
             pipeline.mainLightShadowmapResolution = resolution;
             station.SetShafts(index >= (int)Preset.High);
             // Renderer 1 is the opt-in Surface Cache renderer in PC_RPAsset.
-            int renderer = index == (int)Preset.RayGI ? 1 : -1;
+            bool rayGI = index == (int)Preset.RayGI;
+            int renderer = rayGI ? 1 : -1;
+            // An unused surface cache stops tracking scene changes after 64 unrendered frames.
+            if (indirect && indirect.isActive != rayGI)
+            {
+                indirect.SetActive(rayGI);
+                if (!indirect.isActive) indirect.Dispose();
+            }
             view.GetUniversalAdditionalCameraData().SetRenderer(renderer);
             station.GetComponentInChildren<Camera>(true).GetUniversalAdditionalCameraData().SetRenderer(renderer);
         }
@@ -63,6 +76,7 @@ internal sealed class GraphicsMenu : MenuDisplay
 
     void OnDestroy()
     {
+        if (indirect) indirect.SetActive(wasActive);
         if (pipeline && QualitySettings.renderPipeline == pipeline) QualitySettings.renderPipeline = original;
         Destroy(pipeline);
     }

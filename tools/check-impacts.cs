@@ -10,6 +10,8 @@ try
 {
     var duel = session.Duel;
     var view = duel.Player.Eye.GetComponentInChildren<Camera>();
+    var dial = GameObject.Find("Dial").GetComponent<Renderer>();
+    var trace = DuelSession.Method<System.Func<bool, System.Numerics.Vector3, Part>>(duel, "Trace");
     var fx = duel.GetComponent<DuelEffects>();
     var fire = DuelSession.Method<System.Action<Camera, bool, Weapon, Vector3, Vector3, Part>>(fx, "Fire");
     var advance = DuelSession.Method<System.Action<float>>(fx, "Advance");
@@ -46,6 +48,23 @@ try
         if (lights.Any(l => l.enabled) || bounce.enabled || pools.Any(p => p.particleCount > 0))
             throw new System.Exception("Reset left visible effects.");
     }
+    session.StartRound();
+    var aim = (dial.bounds.center - duel.Player.Eye.position).normalized;
+    var direction = new System.Numerics.Vector3(aim.x, aim.y, aim.z);
+    var state = Random.state;
+    if (trace(true, direction) != Part.Miss || dial.enabled || !Random.state.Equals(state))
+        throw new System.Exception("Breaking the dial affected the shot or the bot random sequence.");
+    var chips = fx.transform.Find("Enamel shards").GetComponent<ParticleSystem>();
+    int pieces = chips.particleCount;
+    trace(true, direction);
+    if (pieces == 0 || chips.particleCount != pieces)
+        throw new System.Exception("Expected a single burst of enamel.");
+    advance(0);
+    if (chips.particleCount != pieces) throw new System.Exception("Paused shards disappeared.");
+    advance(1);
+    if (dial.enabled || chips.particleCount != 0) throw new System.Exception("Debris or dial lifetime.");
+    duel.Restart();
+    if (!dial.enabled) throw new System.Exception("Rematch did not repair the gauge.");
 }
 finally
 {
