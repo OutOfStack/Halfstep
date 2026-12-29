@@ -113,6 +113,17 @@ try
     for (int stage = 1; stage <= 3; stage++)
     {
         if (run.Stage != stage || run.Page != RunPage.Board) throw new System.Exception($"Missing stop {stage}.");
+        Canvas.ForceUpdateCanvases();
+        for (int i = 0; i < 3; i++)
+        {
+            var item = GameObject.Find("buy" + i).GetComponent<Button>();
+            var labels = item.GetComponentsInChildren<TMPro.TMP_Text>();
+            var cost = run.Owned(i) ? "EQUIPPED" : $"{BountyRun.Price(i)} CR";
+            if (!labels.Select(t => t.text).SequenceEqual(new[] { BountyRun.Gear(i), BountyRun.Benefit(i), cost }) ||
+                labels.Any(t => t.preferredWidth > t.rectTransform.rect.width + 1) ||
+                item.IsInteractable() != (!run.Owned(i) && run.Credits >= BountyRun.Price(i)))
+                throw new System.Exception($"Incorrect upgrade preview or availability for {BountyRun.Gear(i)} at stop {stage}.");
+        }
         if (stage == 2) Click("buy0");
         if (stage == 3) Click("buy1");
         Click("fixedPay");

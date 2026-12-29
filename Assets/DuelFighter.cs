@@ -45,7 +45,7 @@ public sealed class DuelFighter : MonoBehaviour
     [SerializeField] float leanBrace = .038f, leanTurn = 7, headLevel = 9;
     [Header("Countdown stance")]
     [SerializeField] float settleTime = .7f;
-    [SerializeField] float footSpread = .213f, hipDrop = .052f, stepHeight = .035f;
+    [SerializeField] float footSpread = .213f, footStagger, hipDrop = .052f, stepHeight = .035f;
     [Header("Hit reactions")]
     [SerializeField, Min(.01f)] float flinchTime = .27f, fallTime = .62f;
     Part hit;
@@ -488,25 +488,29 @@ public sealed class DuelFighter : MonoBehaviour
     // Only used while the countdown blocks combat. Finish at the ordinary ready pose.
     internal void FaceOff(float secondsLeft, bool portrait = false)
     {
+        float Ease(float from, float to) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, secondsLeft));
         float remaining = settleTime > 0 ? Mathf.Clamp01(secondsLeft / settleTime) : 0;
         float t = Mathf.SmoothStep(0, 1, remaining);
         // Lift one boot at a time as the rival steps in from the wide stance.
         for (int i = 0; i < ankles.Length; i++)
         {
             float side = Mathf.Sign(feetAtRest[i].x);
-            float step = Mathf.SmoothStep(0, 1, remaining * 2 - i);
+            // Sable turns out of a staggered stance. The Warden plants one heavy step.
+            float step = Mathf.SmoothStep(0, 1, Warden ? (remaining - .15f) / .77f : remaining * 2 - (Sable ? 1 - i : i));
+            if (Warden && side < 0) step = 0;
             float lift = 4 * step * (1 - step) * stepHeight;
-            ankles[i].localPosition = feetAtRest[i] + new Vector3(side * footSpread * step, lift, 0);
+            ankles[i].localPosition = feetAtRest[i] + new Vector3(side * footSpread * step, lift, side * footStagger * step);
             ankles[i].localRotation = Quaternion.Euler(0, side * 11 * step, 0);
         }
         PoseBody(0, t, 0, 0, 0, hipDrop);
+        if (Sable) spine.localRotation *= Quaternion.Euler(0, -26 * t, 0);
         FitLegs(0, 0, 0);
-        eye.localRotation = Quaternion.Euler(4 * t, -6 * t, 2 * t);
+        eye.localRotation = Quaternion.Euler(4 * t, (Sable ? 19 : -6) * t, 2 * t);
         if (portrait && IsJack)
         {
             // Open the shutter as the chin lifts, then focus on the challenger.
-            float open = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(2.48f, 2.12f, secondsLeft));
-            float focus = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(2.02f, 1.65f, secondsLeft));
+            float open = Ease(2.48f, 2.12f);
+            float focus = Ease(2.02f, 1.65f);
             iris ??= new MaterialPropertyBlock();
             iris.SetFloat("_Aperture", .1f + .59f * open - .23f * focus);
             optics.SetPropertyBlock(iris);
@@ -519,11 +523,11 @@ public sealed class DuelFighter : MonoBehaviour
         if (portrait)
         {
             // Lift the mask toward the challenger without moving the eye or hit zones.
-            float glance = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.7f, 2.67f, secondsLeft));
+            float glance = Ease(1.7f, 2.67f);
             helmet.localRotation = (Warden ? Quaternion.Euler(22 * glance, 0, 0)
                 : Sable ? Quaternion.Euler(14 * glance, -18 * glance, 5 * glance)
                 : Quaternion.Euler(11 * glance, 17 * glance, -6 * glance)) * helmetRest;
-            float draw = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(2.48f, 1.28f, secondsLeft));
+            float draw = Ease(2.48f, 1.28f);
             float brace = 4 * draw * (1 - draw);
             jacket.localRotation *= Quaternion.Euler(0, (Sable ? -12 : 7) * brace, Warden ? 0 : -3 * brace);
             if (scarf) scarf.localPosition += new Vector3(Sable ? .047f : -.02f, .026f, .017f) * brace;
@@ -533,13 +537,26 @@ public sealed class DuelFighter : MonoBehaviour
         guard.localRotation = Quaternion.Slerp(guardRest, raised, t);
         offElbow.localRotation = Quaternion.Slerp(elbowRest, Quaternion.Inverse(raised) * across, t);
         shoulder.localRotation = Quaternion.Slerp(shoulder.localRotation, Quaternion.Euler(-4, 0, IsJack ? 21 : 15), t);
-        if (portrait && Warden)
-        {
-            float lockIn = Mathf.InverseLerp(2.4f, 1.45f, secondsLeft);
-            shoulder.localRotation *= Quaternion.Euler(0, 0, 36 * lockIn * (1 - lockIn));
-        }
         elbow.localRotation = Quaternion.Slerp(elbow.localRotation, Quaternion.Euler(-8, 0, 0), t);
         pistol.localRotation = Quaternion.Slerp(pistol.localRotation, IsJack ? Quaternion.Euler(77, 0, -75) : Quaternion.Euler(91, 0, -54), t);
+        if (Sable)
+        {
+            // Touch the brim as the camera pulls back, then flick the wrist away.
+            float tip = Ease(1.48f, 1.04f) * Ease(.36f, .8f);
+            var reach = Quaternion.Euler(-101, 0, 1);
+            guard.localRotation = Quaternion.Slerp(guard.localRotation, reach, tip);
+            offElbow.localRotation = Quaternion.Slerp(offElbow.localRotation,
+                Quaternion.Inverse(reach) * Quaternion.Euler(-193, 0, 19), tip);
+            shoulder.localRotation *= Quaternion.Euler(16 * t, 0, 2 * t);
+        }
+        else if (Warden)
+        {
+            // Keep the weapon upright until the boot lands, then lower it to ready.
+            float high = Mathf.SmoothStep(0, 1, remaining * 2.8f);
+            shoulder.localRotation = Quaternion.Slerp(shoulder.localRotation, Quaternion.Euler(-32, 0, 39), high);
+            elbow.localRotation = Quaternion.Slerp(elbow.localRotation, Quaternion.Euler(-120, 0, 0), high);
+            pistol.localRotation = Quaternion.Slerp(pistol.localRotation, Quaternion.Euler(62, 0, -22), high);
+        }
         FitSleeve(gunSleeve, elbow);
         FitSleeve(guardSleeve, offElbow);
     }
@@ -588,15 +605,18 @@ public sealed class DuelFighter : MonoBehaviour
             var offset = side < 0 ? feet.LeftBoot : feet.RightBoot;
             var unroll = Quaternion.Inverse(roll);
             float swing = Mathf.Max(0, lift - overlap + offset.Y);
-            var travel = new Vector3(side * leanDistance * offset.X, bootLift * (swing - lift), 0);
+            // Change the free boot's arc only. The planted sole and ankle hit zone stay on the shared stride.
+            float stride = swing * (Sable ? 1.38f : Warden ? .72f : 1);
+            var travel = new Vector3(side * leanDistance * offset.X, bootLift * (stride - lift),
+                (Sable ? -.075f : Warden ? .035f : 0) * swing);
             float toe = side * ((Sable ? 7 : Warden ? 14 : 11) + 5 * swing);
-            boot.SetLocalPositionAndRotation(unroll * travel, unroll * Quaternion.Euler(9 * swing, toe, -side * 5 * swing));
+            boot.SetLocalPositionAndRotation(unroll * travel, unroll * Quaternion.Euler(9 * stride, toe, -side * 5 * stride));
         }
         float support = feet.LeftLift - feet.RightLift;
         if (fall > 0 && !firstPerson)
         {
-            lean = Mathf.Lerp(lean, -.48f * hitSide, fall);
-            duck = Mathf.Lerp(duck, 1, fall);
+            lean = Mathf.Lerp(lean, (Warden ? 0 : Sable ? -.79f : -.48f) * hitSide, fall);
+            duck = Mathf.Lerp(duck, 1, Warden ? fall * fall : fall);
             raise *= 1 - fall;
         }
         PoseBody(lean, duck, raise, recoil, leanDistance, duckDistance);
@@ -741,6 +761,8 @@ public sealed class DuelFighter : MonoBehaviour
         hips.localPosition = new Vector3(weightShift, .90f - duck * duckDistance - weightShift * weightShift - .17f * slump, -.43f * slump);
         float tilt = Mathf.Asin(Mathf.Clamp((slip - weightShift) / eye.localPosition.y, -1, 1)) * Mathf.Rad2Deg;
         spine.localRotation = Quaternion.Euler(32 * slump * slump, -12 * hitSide * slump, -tilt);
+        if (slump > 0 && Sable)
+            spine.localRotation *= Quaternion.Euler(-15 * slump, -39 * hitSide * slump, 23 * hitSide * slump);
         // Arms hang plumb instead of tilting with the torso, so the trailing arm
         // leaves the line the head and chest just left (P07).
         var plumb = Quaternion.Euler(0, 0, tilt);
@@ -762,6 +784,17 @@ public sealed class DuelFighter : MonoBehaviour
 
         shoulder.localRotation = plumb * Quaternion.Euler(-96 * raise - 4 * recoil, 0, 8 - 13 * raise + 18 * slump);
         elbow.localRotation = Quaternion.Euler(-28 * (1 - raise) - 7 * recoil, 0, 0);
+        if (slump > 0)
+        {
+            // Sable spins away. The Warden braces both arms as the knees give out.
+            float sweep = 4 * slump * (1 - slump);
+            var arm = Sable ? Quaternion.Euler(-29 + 10 * hitSide, 0, 32 + 58 * sweep)
+                : Quaternion.Euler(-23, 0, Warden ? 9 : 26);
+            shoulder.localRotation = Quaternion.Slerp(shoulder.localRotation, Quaternion.Inverse(spine.localRotation) * arm, slump);
+            if (Sable || Warden)
+                guard.localRotation = Quaternion.Slerp(guard.localRotation, Sable
+                    ? Quaternion.Euler(-22, 0, -19 - 68 * sweep) : Quaternion.Euler(-45, 0, -9), slump);
+        }
         // The slide returns first. The wrist follows through and settles within the same kick window.
         float slideBack = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.54f, .88f, recoil));
         float rebound = Mathf.Sin(2 * Mathf.PI * recoil);

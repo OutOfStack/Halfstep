@@ -160,7 +160,7 @@ The [Gunslinger source](../Art/Gunslinger.blend) adds volume through the thighs,
 
 ### Graphics presets
 
-The [loadout button](../Assets/Loadout/GraphicsMenu.cs) cycles the local `Halfstep.Graphics` preference. Both the portrait and aiming cameras change together. Start with Balanced. Compare High and Ray GI on the same shot to isolate the change in indirect lighting.
+The [Graphics panel](../Assets/Loadout/GraphicsMenu.cs) lists windowed and borderless fullscreen modes, resolution and quality. **Native** marks the display's desktop dimensions. **Apply** previews display changes in desktop builds. **Keep Changes** saves the applied size and mode locally. **Revert**, **Esc** or waiting 12 seconds restores the previous display. Explicit screen launch options bypass the saved display choice for that launch. In the Editor, use the Game view for resolution. The quality setting applies to both the portrait and aiming cameras. Compare High and Ray GI on the same shot to isolate the change in indirect lighting.
 
 | Preset | 3D render scale | Main shadow map | Light scattering | Indirect light |
 | --- | ---: | ---: | --- | --- |

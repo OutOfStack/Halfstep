@@ -49,7 +49,7 @@ First to three rounds wins a match. First to two matches claims the contract. A 
 | Sable | 150 | 300 | 75 |
 | The Warden | 250 | 500 | 125 |
 
-Change the shared weapon (**R**) or skill (**T**) on each board. Shields are always on for both fighters during a run. Equipment purchases affect only the player and last through the remaining contracts.
+Change the shared weapon (**R**) or skill (**T**) on each board. Shields are always on for both fighters during a run. **Your Upgrades** shows all three effects and prices before you take Jack's contract. Beat Jack to earn credits (CR) and buy gear between stops. Purchases affect only you and last for the rest of the run.
 
 | Upgrade | Credits | Effect |
 | --- | ---: | --- |

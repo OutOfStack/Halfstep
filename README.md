@@ -22,7 +22,7 @@ For the portable ZIP, extract the whole folder and run `Halfstep.exe`. To build 
 
 **Unity Editor** — Open the repository in Unity `7000.0.0b2`, open [SampleScene](Assets/Scenes/SampleScene.unity) and press **Play**.
 
-On the current branch, click **Graphics** beside the Halfstep logo to cycle through Fast, Balanced and High. **Ray GI** adds hardware ray-traced indirect lighting on supported devices. Balanced is the default. This [visual update](docs/art-and-assets.md#graphics-presets) is newer than v0.1.0.
+Click **Graphics** beside the Halfstep logo to choose **Windowed** or **Fullscreen**, resolution and quality. Select **Apply**, then **Keep Changes** within 12 seconds to save a new display mode. **Esc** cancels. Balanced is the default quality. [Ray GI](docs/art-and-assets.md#graphics-presets) adds ray-traced indirect lighting on supported devices. The v0.1.0 prerelease predates these settings.
 
 Choose **High Noon** to play with a friend. On the same network leave the relay address blank. One player clicks **Host a Room** and shares the six-character code. The other enters it and clicks **Join**. The host sets the weapon, skill and shields for both players before readying up. Over the internet both players need the same [relay address](tools/HighNoonRelay/README.md).
 

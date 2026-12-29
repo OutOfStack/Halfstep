@@ -97,6 +97,7 @@ public sealed partial class Duel : MonoBehaviour
     DuelHud hud;
     InputAction choose;
     LoadoutScreen loadout;
+    GraphicsMenu graphics;
     bool resumeAfterMenu, started, introduction;
     PauseMenu pauseMenu;
     string pauseAction;
@@ -198,7 +199,8 @@ public sealed partial class Duel : MonoBehaviour
         InitBounties();
         OpenLoadout();
         InitHighNoon();
-        loadout.gameObject.AddComponent<GraphicsMenu>().Init(view, station);
+        graphics = loadout.gameObject.AddComponent<GraphicsMenu>();
+        graphics.Init(view, station);
         shiftDisplay = gameObject.AddComponent<ShiftDisplay>();
         shiftDisplay.Init(loadout);
         shiftDisplay.Choose = action => shiftAction = action;
@@ -381,6 +383,7 @@ public sealed partial class Duel : MonoBehaviour
             else OpenLoadout();
             return;
         }
+        if (Choosing && graphics.HandleMenu(cancel.WasPressedThisFrame())) return;
         if (UpdateHighNoon() || UpdateBounties() || UpdateShift()) return;
         if (Choosing)
         {
