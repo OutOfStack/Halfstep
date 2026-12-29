@@ -22,12 +22,24 @@ The low **Directional Light** casts diagonal shadows across the lift. The lights
 
 ### Daylight ledges
 
-[Rims.blend](../Art/Rims.blend) packs twelve overlapping boulders and eight shrubs into [one mesh](../Assets/Canyon/Rims.fbx) with two material slots. Keep the origin at the station center. At 43,008 triangles, the FBX and four PNGs total 6.77 MiB before Unity import. The Blender source adds another 15.28 MiB to the checkout. The aiming lane stays open. The ledges move with Badlands and disappear behind the shaft before Nightfall. Moving them with the faster industrial buildings exposed their undersides.
+[Rims.blend](../Art/Rims.blend) packs twelve scanned boulders, eight shrubs and 232 connected pieces of fractured bedding and scree into [one mesh](../Assets/Canyon/Rims.fbx). Keep the Sunstone and Dry brush slots in order. The original 43,008 triangles rose to 85,268 in the dense trial. Simplifying the small stones and reshaping the outer banks brought the final mesh to 64,634. The ledges move with Badlands and disappear behind the shaft before Nightfall. Moving them with the faster industrial buildings exposed their undersides.
 
 Both Poly Haven imports are the 1K FBX editions with diffuse and OpenGL normal maps downloaded 2026-12-29. [CC0 1.0](https://polyhaven.com/license) permits commercial use without attribution. No paid assets were used.
 
 - **Sunstone** uses [Namaqualand Boulder 03](https://polyhaven.com/a/namaqualand_boulder_03), photographed by Dario Barresi and modeled by Jenelle van Heerden. The reduced closed rock held up better from below than [Rock Face 02](https://polyhaven.com/a/rock_face_02).
 - **Dry brush** uses [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush), modeled by James Ray Cock and photographed by Jenelle van Heerden. Keep variants C, D and E rooted below the surface. The two-sided cutout uses 0.35 alpha clipping and mipmap coverage preservation to retain distant leaves.
+
+[Escarpment.blend](../Art/Escarpment.blend) adds 60,038 triangles in two depth bands. Keep the origin at the station center, Ochre first and Veil second. Parent the [mesh](../Assets/Canyon/Escarpment.fbx) to Rims so the skyline clears with the ledges. The first silhouette hid the wind pump on a wide screen and put dark rock behind Jack's mask at opposite strafe limits. Keep the high outer shelves low and the central notch open.
+
+The new walls use Poly Haven's [Cliff Side](https://polyhaven.com/a/cliff_side), photographed by James Ray Cock and Dario Barresi and processed by Jenelle van Heerden. The 2K JPG edition was downloaded 2026-12-29 under [CC0 1.0](https://polyhaven.com/license), with no attribution required. The displacement map shaped the rock in Blender. Only the diffuse and OpenGL normal maps ship. Both import at 1024 px. The lighter distant material simulates haze without changing the combat camera or global fog.
+
+### Redrock deck
+
+[Sill.blend](../Art/Sill.blend) contains the rear threshold, recessed drain covers, tie-down sockets and grit. Export Sill and Scuff separately at the origin with the station's FBX settings. Sill uses Channel, Steel, Brass, Cable and Silt in order. Scuff follows the 33 plate tops with an original [wear map](../Assets/Canyon/Scuff.png) for seam dust, scratches and a weathered ivory line at each end. The first pass obscured the tread. Keep the lighter coverage and transparent material over the existing metal. Both meshes stay on Station throughout the ride and add no colliders.
+
+**Windows Editor review, 2026-12-29.** The environment pass adds 90,097 triangles at Redrock, including 8,433 on the shared deck. Source FBXs and texture files grew by 12.5 MiB and editable Blender files by 2.3 MiB. The three additional textures went from about 32 MiB to 8.1 MiB in the Editor profiler after resizing and BC7 compression. Scuffed paint and eroded edges still read in the matched views.
+
+Compared 121 frames of the descent, both movement limits, ducking, the introduction and victory on the Windows Editor. All four graphics presets rendered correctly on repeat. One early Ray GI capture showed a cyan deck which did not recur on two more passes. Recheck cold startup on standalone Windows and inspect the wear layer on Metal. At 1355 × 538 the lift averaged 9.2 ms across 361 frames and combat averaged 9.41 ms across 180 frames with capture off. All 175 EditMode tests and 11 muted Play mode checks passed, including a 24-round run. Pause and resume also passed on the live ride.
 
 ### Nightfall Mine and the Foundry
 
@@ -67,7 +79,7 @@ Check the new equipment at normal speed. Can players distinguish a feint from a 
 
 ### Character workflow
 
-These steps support the [visual overhaul](roadmap.md#visual-overhaul).
+These steps support the [cinematic art pass](roadmap.md#cinematic-art-pass).
 
 1. Make front, side, back and three-quarter reference views of the same gunslinger. Check proportions, shoulder asymmetry, the tilt of the mask and where the coat and trousers fold under tension.
 2. Compare one higher-detail character against the current Blender model. Try a reference-based mesh from Meshy, Tripo or Hunyuan3D if approved. Alternatives include combining artist-made clothing with our mechanical parts or commissioning a character sculpt. Check licensing, cost and whether source art may be uploaded before choosing a service. No new tools or services are required for the current pass.
@@ -120,24 +132,60 @@ Deadeye lost 1,700 triangles, the gun glove gained 1,440 and the jacket kept its
 
 The muted Windows Editor check covered the countdown, draw, block, sidestep and round finish. At 1355×538 the opening averaged 9.61 ms across 197 frames and the duel averaged 9.41 ms across 219 frames. These are short whole-frame samples. They don't isolate the GPU cost of the new shader. Recheck it under Metal on the MacBook.
 
+### Rust Jack sculpt
+
+The [Deadeye source](../Art/Deadeye.blend) replaces the old chin plug with a curved five-louver grille, double rim and fasteners. The [Duster source](../Art/Duster.blend) has a fuller shooting shoulder, tapered leather sleeves, creases above both cuffs and a stitched fold across the scarf. The raised edge follows the existing coat weights. Regenerate Jack's [portrait](../Assets/Loadout/Poster1.png) after a silhouette change.
+
+Keep the first face of each material in the following order when exporting. Blender's mesh reduction changed this order during the trial, making leather trim take the bronze finish in Unity.
+
+| Mesh | Material order |
+| --- | --- |
+| Jacket | Blackened, Nickel, Hide, Bronze, Welt, Kerchief, Oxblood |
+| GunArm | Welt, Hide |
+| GuardArm | Hide, Nickel, Welt, Blackened, Porcelain |
+
+The four imported meshes went from 97,337 to 144,557 triangles in the dense trial. Simplifying just the cloth brought them to 112,365. The two FBXs grew by about 619 KiB together. This pass kept the original textures and material slots. No new external assets were needed.
+
+Matched 30 fps captures show the biggest difference in the opening close-up. The grille is small at six metres. At 1355 × 538 in the Windows Editor, the opening averaged 9.12 ms before and 9.09 ms after. Combat averaged 9.35 and 9.38 ms across 180 frames each. These short uncaptured samples show similar frame times on this machine. All 175 EditMode tests and ten muted Play mode checks passed, including reload contact, reactions, the 24-round Bounty Run and both Last Shift outcomes. Standalone and Metal checks remain open.
+
+### Rust Jack footwork
+
+The [Gunslinger source](../Art/Gunslinger.blend) adds volume through the thighs, tension folds at the hips and cuffs, tapered shins, knee fasteners, raised laces and stitched boot panels. The new trim samples the existing atlas. Give it separate UV space before rebaking. The boot sole height and joint origins are unchanged. Gunslinger grew by 14,774 triangles in the file, or 19,542 on Jack with both shins and boots. Gunslinger and Duster together grew by about 588 KiB on disk.
+
+[FootPose](../Assets/Combat/DuelRules.cs) keeps the original spread and lift values for hit detection. Its boot offsets let Jack finish the full stride on screen. On a stop the free foot lands first and the other follows. Near the midpoint both boots share the adjustment so reversing or resuming a partial stride avoids a snap. [DuelFighter](../Assets/DuelFighter.cs) fits the visible legs between the moving belt and the soles, softens knee extension and lets the cropped jacket corners rise independently. The first crouch trial took the knees about 11 cm sideways from their combat joints. The revised fit brought that down to 4 cm in the same crouched stride.
+
+**Cloth trial.** A 100-frame Blender comparison used 1,120 vertices from the front scarf panel. In a 47 cm step the skinned tip moved 43 mm relative to the chest. Loose cloth moved 32 mm and stiff cloth only 4 mm. In a quick duck the loose version moved 65 mm against 33 mm skinned. Detailed chest collisions also snagged the panel. Keep the skinned scarf and separate hem control. These measurements cover a panel in Blender, not the cost of a Unity cloth solver.
+
+**Windows Editor review.** Compared 192 matched frames of sidesteps, a crouch, lean, rise and partial stop. All 16 recorded transforms including eyes, weapon, muzzle and colliders matched the baseline exactly. In [check-rivals](../tools/check-rivals.cs) the supporting boot stays within 1 mm of its planted position over 33 stride samples. Previously it slid up to 70.5 mm. All 175 EditMode tests and 11 muted Play mode checks passed. At 1355 × 538, combat averaged 9.41 ms across 180 frames versus 9.35 ms in the preceding pass. Standalone and Metal remain unmeasured.
+
 ### Graphics presets
 
 The [loadout button](../Assets/Loadout/GraphicsMenu.cs) cycles the local `Halfstep.Graphics` preference. Both the portrait and aiming cameras change together. Start with Balanced. Compare High and Ray GI on the same shot to isolate the change in indirect lighting.
 
 | Preset | 3D render scale | Main shadow map | Light scattering | Indirect light |
 | --- | ---: | ---: | --- | --- |
-| Fast | 80% | 1024 | Off | District ambient colors |
-| Balanced | 100% | 2048 | Off | District ambient colors |
-| High | 125% | 4096 | On | District ambient colors |
-| Ray GI | 125% | 4096 | On | Surface Cache GI |
+| Fast | 80% | 1024 | Four samples at Redrock | District ambient colors |
+| Balanced | 100% | 2048 | Four samples at Redrock | District ambient colors |
+| High | 125% | 4096 | Ten shadowed samples | District ambient colors |
+| Ray GI | 125% | 4096 | Ten shadowed samples | Surface Cache GI |
 
 The last option requires inline ray tracing support. An unavailable or invalid saved preset falls back to Balanced. Keep [PC_Renderer](../Assets/Settings/PC_Renderer.asset) at index 0 and [PC_RayGI](../Assets/Settings/PC_RayGI.asset) at index 1 in [PC_RPAsset](../Assets/Settings/PC_RPAsset.asset). Mirror future ambient occlusion changes in both. The settings menu changes a runtime copy of the pipeline asset. The UI renders at native resolution.
 
 [Unity's Surface Cache GI](https://docs.unity.com/en-us/engine/7000.0/manual/lighting-overview/direct-and-indirect-lighting/lightmapping/surface-cache-gi-introduction) traces diffuse bounce light. It requires raw mesh buffers and static batching off. Keep the 56 m volume and three cascades in the [scene profile](../Assets/Settings/SampleSceneProfile.asset). With two cascades at 22 m the back of the canyon went black. Dense leaves and moving lights remain useful stress cases. Watch for flicker on the transition from the portrait to the duel.
 
-All presets use a 128 px box-projected reflection probe. It updates one face at a time on startup, at each stop and on return to the standalone arena. Its near clip excludes the fighters at the ends of the deck. [Lift Dust](../Assets/Canyon/LiftDust.shader) samples the main light's shadow map at ten points up to the nearest opaque surface, with reduced density in the aiming lane. A density of 0.055 washed out the machinery on the sunlit side. We kept 0.025.
+All presets use a 128 px box-projected reflection probe. It updates one face at a time on startup, at each stop and on return to the standalone arena. Its near clip excludes the fighters at the ends of the deck.
 
 **Windows Editor measurements.** The RTX 5080 selected Unity's hardware backend. At 1355 × 538 the four warmed stationary views averaged 9.09–9.16 ms per frame over 1.5 s each. A first cold GI experiment averaged 26.05 ms over 1.2 s. A Ray GI ride averaged 9.1 ms over 363 frames. The small Editor window and frame pacing limit these comparisons. Check a cold standalone launch at target resolution before making performance claims. [check-graphics](../tools/check-graphics.cs) covers the menu cycle, camera selection, label width, scale, shadow resolution and probe. [MacBook review](roadmap.md#macbook-visual-check) remains open.
+
+### Redrock crosswind
+
+[Redrock Station](../Assets/Canyon/RedrockStation.cs) drives the dust, pennants and wind pumps from one clock. Gusts travel left to right at 1.65 m/s, spaced 25 m apart. The clock continues across rounds. The wind stops during pause and at the brake in The Last Shift. Canyon weather fades behind the shaft before Nightfall. Other stops retain their existing lighting.
+
+[Lift Dust](../Assets/Canyon/LiftDust.shader) uses the existing transparent pass. Five moving layers give the canyon dust depth behind the fighters. The shader traces the nearer air up to the first opaque surface, with less haze in the aiming lane. Fast and Balanced approximate sunlight. High and Ray GI sample the main light's shadows. Keep sunlight scattering at 0.025. The first dense gust hid the rock strata, so we broke up the edges and lowered the opacity.
+
+[Crosswind](../Assets/Canyon/Crosswind.png) is an original 512 × 512 linear texture with three independent channels of tileable, warped gradient noise. It adds 394 KiB on disk. Unity reported 513 KiB in memory on Windows with BC7 after removing unused mipmaps. The shader always samples level zero. Keep the Sunlit dust quad at 64 × 36 m. A smaller quad cut the haze off at both extremes of horizontal aim in a 32:9 view.
+
+**Windows Editor review.** At 1355 × 538, 150 warmed frames per preset averaged 9.55 → 9.38 ms on Fast, 9.37 → 9.37 on Balanced, 9.54 → 9.36 on High and 9.40 → 9.39 on Ray GI. Treat the differences as run-to-run variation. The muted ride averaged 9.2 ms across 361 frames. At 1280 × 720 we compared the same gust times, firing cue and ducked guard on all four presets and reviewed a 485-frame High duel. [Graphics](../tools/check-graphics.cs), [Bounty Run](../tools/check-bounty.cs) and [The Last Shift](../tools/check-last-shift.cs) check preset selection, daylight at each stop and still air at the brake. Cold standalone and Metal checks remain open.
 
 ### Second character and lift pass
 
@@ -147,7 +195,7 @@ Jack's [Duster](../Art/Duster.blend) gained deeper leather folds, a stitched str
 
 ### Motion and lighting review
 
-The [fighter](../Assets/DuelFighter.cs) binds Jack's coat and Sable's poncho to the existing chest, belt and a moving scarf tip. This gives the hem and braid some give while turning, ducking or taking a hit. It uses three weighted bones, with no cloth simulation. The Warden's plated cuirass stays rigid. Keep the FBX bones in Chest, Belt, Scarf order with identity rest transforms. In Jack's export copy clear the rig, mesh transforms and jacket parent inverse together. Include the armature and disable Apply Modifiers. [Sable's exporter](../Art/sable.py) handles her rig.
+The [fighter](../Assets/DuelFighter.cs) binds Jack's coat and Sable's poncho to the chest, belt and a moving scarf tip. The Warden's plated cuirass stays rigid. Keep the FBX bones in Chest, Belt, Scarf order with identity rest transforms. Append Hem as the fourth bone for Jack only. In Jack's export copy clear the rig, mesh transforms and jacket parent inverse together. Include the armature and disable Apply Modifiers. [Sable's exporter](../Art/sable.py) handles her rig.
 
 The shared gun cuff adds 1,408 triangles and reuses the two 2048² maps after rebaking. The three updated character FBXs grew by about 379 KiB over the preceding mask pass. The revolver and shotgun roll back into the palm within the existing recoil interval. During a sidestep the lower boot stays planted through the overlapping lift arcs. This correction, the sleeve fit and the weight shift affect visible meshes only.
 
@@ -165,17 +213,25 @@ All 173 EditMode tests passed. Muted Play mode covered a 24-round run, replay, r
 
 The [Sidewinder source](../Art/Sidewinder.blend) contains the original combined frame and glove, a separate slide, and the shield, injector and dose. The two fighters share the shield and injector models. The green [serum](../Assets/Sidewinder/Serum.mat) distinguishes healing from the amber firing cue. In pistol matches the rival carries the sidearm from the gunslinger file.
 
-All three first-person guns share [RightGlove](../Art/RightGlove.blend). Run [right_glove.py](../Art/right_glove.py) with Blender from the repository root to bake the two 2048² maps and export [RightGlove.fbx](../Assets/Sidewinder/RightGlove.fbx). The script uses the original Longspur gauntlet to separate the old glove from the pistol frame. Keep `BareFrame` and its glove child under the pistol's `Frame` toggle. The revolver and shotgun each use the same glove mesh on `Gauntlet`. Check [weapon switches and wrist motion](../tools/check-arms.cs) and [reloads](../tools/check-reload.cs) in muted Play mode.
-
 For [Unity export](../Assets/Sidewinder), clear object transforms in a copy and keep the five mesh names. Export with the same FBX settings as the rival. The meshes share a 4096² color map and 2048² normal map. The `Signal` slot uses the same lit material as the countdown. Tune slide travel and guard clearance on the duelist prefab.
 
 The forearm shield uses [FoldingGuard.fbx](../Assets/Sidewinder/FoldingGuard.fbx). To rebuild it, run [folding_guard.py](../Art/folding_guard.py) with Blender's Python from the repository root. It reads the original Guard in Sidewinder.blend, cuts nine panels and exports two shape keys in order, `Sides` and `Ends`. Keep that order and the existing material assignments. The `DuelFighter` component on the duelist prefab controls the forearm mount and the folded position in first person.
 
-The first-person [left glove](../Art/LeftGlove.blend) closes as the wrist turns. The base mesh is a fist. Keep the shape keys in order, `Relaxed` then `HalfCurl`. The latter lets the fingertips arc around the palm when raising or lowering the shield. The cuff shares the pistol arm's textures.
+### First-person hands
 
-To re-export, bake the color and normal maps for `Left leather` at 1024² with both weights at zero. In a copy, replace its material slots with `Left Glove`, join `Left cuff` and `Saddle and knuckle guards` into it and export the combined mesh as `LeftGlove` with the pistol's FBX settings. Leave Apply Modifiers off to preserve the shape keys.
+The three guns share one skinned [right glove](../Art/RightGlove.blend) under `First person`, beside the switchable pistol `Frame`. The Sidewinder and Rattler have the same handle profile. The Longspur curves back roughly 7–10 mm under the lower fingers. Its grip uses a separate shape on the same hand. Keep the shapes in order, `Longspur`, `Squeeze`, `Wrist`. The last two follow raise and recoil. Only the glove deforms. The gun and muzzle keep their original motion.
+
+Run [right_glove.py](../Art/right_glove.py) with Blender's Python from the repository root to bake the two 2048² maps and export [RightGlove.fbx](../Assets/Sidewinder/RightGlove.fbx). The script still needs the original gauntlet in Longspur.blend to isolate `BareFrame`. The sewn edges and new cuff hardware reuse texture swatches. Keep those vertices in `Atlas trim` so the script excludes them from the bake.
+
+The [left glove](../Art/LeftGlove.blend) closes as the wrist turns. The base mesh is a fist. Keep the shape keys in order, `Relaxed` then `HalfCurl`. The ring and little fingers curl farther at rest. The palm folds and stitching move with the fingers. The cuff shares the pistol arm's textures.
+
+To re-export, reuse the existing maps. If repainting, bake `Left leather` at 1024² with both weights at zero on a copy with the `Atlas trim` vertices removed. Export from the full mesh. In a copy, replace its material slots with `Left Glove`, join `Left cuff` and `Saddle and knuckle guards` into it and export the combined mesh as `LeftGlove` with the pistol's FBX settings. Leave Apply Modifiers off to preserve the shape keys.
 
 The glove and folded panels share the left wrist. Rotate the glove child to adjust the grip independently of the shield. Adjust `foldedView` and `foldedScale` for the resting view. The shield returns to full size when raised. Check both views with [check-guard.cs](../tools/check-guard.cs).
+
+**Windows Editor review.** Compared 27 matched poses at 1600 × 900 and inspected a 30 fps sequence of draws, recoil, guard, injection and both reloads. The right glove grew from 59,284 to 65,272 triangles and the left from 60,464 to 66,756. Both FBXs together grew by 2 MiB. No new textures, material slots or third-party assets. The previous 1355 × 538 Editor combat sample averaged 9.38 ms and this pass averaged 9.35 ms over 180 frames with capture off. Recheck standalone and Metal performance before release.
+
+All 175 EditMode tests and 11 muted Play mode checks passed. [Weapon switches](../tools/check-arms.cs) verify that the grip resets on return to the pistol. Across 101 [reload poses](../tools/check-reload.cs) per gun the largest player/rival hit-zone difference was 0.001 mm.
 
 ### Loadout screen
 

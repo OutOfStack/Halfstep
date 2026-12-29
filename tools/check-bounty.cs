@@ -108,6 +108,8 @@ try
     Click("weapon");
     Click("weapon");
     var run = duel.Run;
+    var dust = GameObject.Find("Sunlit dust").GetComponent<Renderer>();
+    var weather = new MaterialPropertyBlock();
     for (int stage = 1; stage <= 3; stage++)
     {
         if (run.Stage != stage || run.Page != RunPage.Board) throw new System.Exception($"Missing stop {stage}.");
@@ -117,6 +119,10 @@ try
         SkipRide();
         if ((GameObject.Find("Rims") != null) != (stage == 1))
             throw new System.Exception("Daylight ledges visible at the wrong stop.");
+        dust.GetPropertyBlock(weather);
+        var air = weather.GetVector("_Weather");
+        if (air.y != (stage == 1 ? 1 : 0) || dust.enabled != (stage == 1 || air.z > 0))
+            throw new System.Exception("Canyon weather at the wrong stop.");
         if (GameObject.Find("Winding house exhaust").GetComponent<ParticleSystem>().isPlaying != (stage == 2))
             throw new System.Exception("Mine exhaust active at the wrong stop.");
         if (duel.Rules.Player.Kit != run.Kit || duel.Rules.Bot.Kit != Equipment.None || duel.Paused ||

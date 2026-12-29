@@ -4,15 +4,15 @@ Start here for priorities, future features and deferred experiments. The [game b
 
 ## Resume here
 
-**The Last Shift — playable experiment in the Windows Editor.** `feat/the-last-shift` builds on `feat/lift-visual-overhaul`. In SampleScene, press **Play → The Last Shift**. Win or lose, click to descend after the opening round. Watch a first-time player before explaining the encounter.
+**Cinematic art pass — in progress.** `feat/cinematic-art-pass` builds on `feat/the-last-shift`, which builds on `feat/lift-visual-overhaul`. Start with [Rust Jack at Redrock](#cinematic-art-pass). Use **Start Duel** for his opening close-up and **The Last Shift** for the warning under the shaft lights.
 
 **Current state.** [PR #11](https://github.com/OutOfStack/Halfstep/pull/11) merged difficulty, clearer menus and desktop packaging. The [v0.1.0 playtest](https://github.com/OutOfStack/Halfstep/releases/tag/v0.1.0) has Windows and Apple silicon downloads. The character and mine changes on `feat/lift-visual-overhaul` are newer than those builds. Check the current branch and working tree before editing.
 
 **Try it.** In SampleScene, press **Play** and click **Graphics** on the loadout. Compare **High** with **Ray GI** on a device with inline ray tracing. Choose **Bounty Run → Easy → Fixed Pay**. Watch the cable drums on the way down and the sunlight through the frame. Beat Rust Jack to reach Sable's winding house at dusk, then Sable to reach the Warden's copper works. Win the run to ride back to the summit.
 
-**Latest pass.** The [graphics presets](art-and-assets.md#graphics-presets) include optional Surface Cache GI, verified on an RTX 5080 in the Windows Editor. Look for Jack's leather bandolier and enamel insignia, the shoulder kick followed by scarf movement, rotating hoists, chimney smoke, shadowed sunlight and reflections on the guns. The [mine and foundry](art-and-assets.md#nightfall-mine-and-the-foundry) have distinct machinery, lighting and sound.
+**Latest pass.** [Redrock's crosswind](art-and-assets.md#redrock-crosswind) is playable on all four graphics presets. In a fresh **Start Duel**, watch the left pennant lift first. Sunlit dust crosses behind Jack about six seconds in, then clears the right cliff. High and Ray GI also catch the hoist's shadows in the air.
 
-**Next assignment.** Check [this revision on the MacBook](#macbook-visual-check) and listen to the lift mix. Test whether Jack's gesture works without prompting. Keep the experiment optional pending that verdict. [Internet invitations](#high-noon-over-the-internet) are next in the queue.
+**Next assignment.** Continue the [cinematic art pass](#cinematic-art-pass) with the opening, finish and one cosmetic scenery break. Keep camera moves outside live aiming. Check the first Ray GI frame on a cold launch. The [MacBook check](#macbook-visual-check), audible mix and first-time player read of Jack's gesture are still open. Keep the encounter optional. [Internet invitations](#high-noon-over-the-internet) follow the art milestone.
 
 **Parallel project.** The Last Courtesy lives in the separate sibling folder `../unnamed_game`. Open it as its own Codex project and start with its `AGENTS.md` and `README.md`. Its Unreal Engine experiments and three creative agents belong there. Only [The Last Shift](#the-last-shift) is a Halfstep experiment. Defer a free-roaming shooter campaign and public matchmaking. Reassess the scope after the lift encounter and a remote friend playtest.
 
@@ -25,7 +25,8 @@ Update this section after each playable pass with what changed, how to see it, e
 | 1 · Playable | [Difficulty and clear menus](#difficulty-and-clear-menus) | A more forgiving route through all three bots and clear rules before pressing Play. |
 | 2 · Playable | [Visual overhaul](#visual-overhaul) | Three distinct stops, new character motion, a clearer loadout and readable weapon feedback. |
 | 3 · Playable experiment | [The Last Shift](#the-last-shift) | A familiar countdown breaks down. Read the rival to find out why. |
-| 4 | [High Noon over the internet](#high-noon-over-the-internet) | Invite a friend on another network with just a room code. |
+| 4 · In progress | [Cinematic art pass](#cinematic-art-pass) | More lifelike characters, tactile surfaces, moving weather and cinematic finishes. |
+| 5 | [High Noon over the internet](#high-noon-over-the-internet) | Invite a friend on another network with just a room code. |
 | Later | [Outlaws](#outlaws) | Branching bounties, new opponents, a new arena and visible rewards. |
 | Later | [The Workshop](#the-workshop) | Customize a fighter and bring that look into multiplayer. |
 | Later | [Arsenal](#arsenal) | New weapons, skills and breakable armor. |
@@ -62,6 +63,7 @@ Use the [concept](halfstep-concept.png) for direction. The [gameplay image](duel
 
 - [ ] Use a [Mac build of the same revision](development.md#prepare-the-app-on-the-mac). The v0.1.0 download predates these assets. Check the loadout portraits, High Noon fields and round log at Retina scale and in a smaller window.
 - [ ] Cycle **Graphics** and restart to check the local preference. Compare Fast, Balanced and High on the same ride. Check Ray GI only if offered. Watch the side posts and floor as the light changes, especially on the first cold launch and after switching cameras.
+- [ ] Start a duel at Redrock. As the gust passes, duck and check that dust stays behind Jack's face, shield and firing cue. Pause mid-gust, then resume. Look for a hard edge or grain crawling along the posts at Retina resolution.
 - [ ] Play **Bounty Run → Easy → Fixed Pay**. On Metal, check Jack's eye and pennants while ducking, the poncho fringe under Sable's hat, the Warden's visor and the molten stream. Watch for missing shaders, flashing leaves and gaps during a skip or return trip.
 - [ ] Fire, guard, reload, pause, switch apps and resume. Check pointer capture and compare frame pacing at a recorded resolution. Listen for wind, cable, brake and smelter levels against the draw cue. Follow the [two-machine playtest](development.md#macbook-playtest) before release.
 
@@ -76,6 +78,26 @@ Select **The Last Shift** in the loadout header. This standalone scene uses Jack
 [The muted scene check](../tools/check-last-shift.cs) exercises the opening draw, interrupted countdown, pause, both endings, retry and return. [Art notes](art-and-assets.md#the-last-shift) cover the staging and sound. Human interpretation and the audible mix are still open.
 
 **Playtest.** Without a text prompt, do players notice Jack's warning, hesitate and understand what responded to their shot? Compare with the ordinary draw. If the scene works, try a mimic that copies feints half a beat late or a blind bell keeper that follows gunfire. Defer a larger campaign until one encounter earns another.
+
+### Cinematic art pass
+
+Aim for high-end indie or AA quality. Use the [concept](halfstep-concept.png) and the [character workflow](art-and-assets.md#character-workflow) to set the standard. Prove one complete scene with Rust Jack on the Redrock lift before extending the work to Sable, the Warden and their stops.
+
+**Playable now.** Jack's [mask, scarf and sleeves](art-and-assets.md#rust-jack-sculpt) have a new close-up pass. Watch the chin grille and raised scarf edge as he looks up. His updated portrait also appears on the bounty board.
+
+The [first-person hands and wrist armor](art-and-assets.md#first-person-hands) are in all three loadouts. Try the Longspur first. Watch the lower fingers close around the curved grip, the wrist flex on firing and the off hand seat a new cylinder after six shots. Use the stim for a close view of both cuffs.
+
+Jack's [lower body and coat](art-and-assets.md#rust-jack-footwork) now follow the supporting boot through sidesteps, stops and crouches. Watch his belt drop as he widens his stance and the jacket corners lift over it. The scarf remains skinned after a cloth trial. Sable and the Warden retain their previous movement.
+
+The [Redrock environment](art-and-assets.md#daylight-ledges) now has eroded sandstone shelves, a wider gap between the distant cliffs and a weathered steel deck. Duck for the painted mark under Jack's boots. Watch the deck drains, rock layers and wind pump during the first descent. The deck travels through all three stops.
+
+1. **Character sculpt and materials.** Refine anatomy, silhouette, tailored clothing, mechanical joints and the first-person arms. Compare the mask and fabric in the opening close-up, then check whether the changes still read at six metres.
+2. **Animation and contact.** Improve skeletal weight transfer, foot planting, grip and reload contacts. Test cloth simulation against the existing skinned coat in a sidestep, crouch and sudden stop. Keep the more convincing result that preserves responsiveness.
+3. **Environment and terrain.** Compare film-quality scans and custom meshes for the deck, foreground rocks and canyon walls. Check scale, repetition, contact shadows and transitions from the moving lift. Record provenance, licensing and memory cost.
+4. **Weather and atmosphere.** [Playable and measured on Windows](art-and-assets.md#redrock-crosswind). The gust moves the pennants and wind pumps, fades in the shaft and stops with the lift brake. The lamps, firing glint and guard remained visible in captures on all four presets.
+5. **Camera and destruction.** Stage a stronger opening and finish. Test one localized break with fragments, dust and lasting damage to scenery. Keep cuts skippable and camera movement outside live aiming. Destruction is cosmetic.
+
+**Review each pass** with matched captures in motion, frame times at a recorded resolution and a muted regression run. Check the first-person view and the other player's view. Preserve hit zones, aim, timings and shared rules. Verify the non-ray-traced path on Windows and Metal before release.
 
 ### High Noon over the internet
 

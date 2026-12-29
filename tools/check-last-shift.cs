@@ -47,6 +47,8 @@ try
     advance(LastShift.Brake + 1.1f, false);
     if (Lights() != 2) throw new Exception("First lamp.");
     await Press();
+    if (!GameObject.Find("Canyon dust").GetComponent<ParticleSystem>().isPaused)
+        throw new Exception("Dust still moving after the brake.");
     advance(2.6f, false);
     tick();
     if (Lights() != 1 || Story().Resolved || duel.Rules.Countdown != duel.tuning.countdown)

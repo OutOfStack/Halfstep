@@ -22,10 +22,17 @@ Material:
   m_LockedProperties:
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _Turbulence:
+        m_Texture: {fileID: 2800000, guid: 378a5692dc367584c851c6e8a6740d0d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Density: 0.025
-    m_Colors: []
+    - _Dust: 0.52
+    - _Wind: 1.65
+    m_Colors:
+    - _Weather: {r: 0, g: 1, b: 1, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

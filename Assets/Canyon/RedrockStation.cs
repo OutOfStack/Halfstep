@@ -11,21 +11,40 @@ public sealed class RedrockStation : MonoBehaviour
     [SerializeField] Transform[] rotors;
     [SerializeField] Transform[] drums;
     [SerializeField] ReflectionProbe deck;
-    [SerializeField] GameObject shafts;
+    [SerializeField] Renderer volume;
     [SerializeField] MeshFilter[] pennants;
     [SerializeField] ParticleSystem dust;
 
     // One cloth strip per hoist, with its top edge fixed to the cleats.
     const int Rows = 24;
     readonly Vector3[] cloth = new Vector3[(Rows + 1) * 2];
-    float clock;
+    static readonly int Weather = Shader.PropertyToID("_Weather");
+    MaterialPropertyBlock air;
+    bool shaftsEnabled;
+    float clock, windSpeed, gustSpacing, front, daylight = 1;
 
     void Start() => CaptureDeck(1);
 
-    internal void SetShafts(bool visible) => shafts.SetActive(visible);
+    internal void SetShafts(bool visible)
+    {
+        shaftsEnabled = visible;
+        UpdateWeather();
+    }
+
+    void UpdateWeather()
+    {
+        // Anchor the front to the lift clock so pausing or stalling the hoist stops the wind.
+        float drift = clock * windSpeed;
+        front = drift - 9.9f;
+        air.SetVector(Weather, new(drift, daylight, shaftsEnabled ? 1 : 0, front));
+        volume.SetPropertyBlock(air);
+        volume.enabled = shaftsEnabled || daylight > 0;
+    }
 
     internal void Wind(float depth)
     {
+        daylight = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.2f, .48f, depth));
+        UpdateWeather();
         var spin = Quaternion.Euler(720 * depth, 0, 0);
         foreach (var drum in drums) drum.localRotation = spin;
     }
@@ -43,6 +62,9 @@ public sealed class RedrockStation : MonoBehaviour
 
     void Awake()
     {
+        air = new MaterialPropertyBlock();
+        windSpeed = volume.sharedMaterial.GetFloat("_Wind");
+        gustSpacing = volume.sharedMaterial.GetFloat("_GustSpacing");
         var uv = new Vector2[cloth.Length];
         var triangles = new int[Rows * 6];
         for (int i = 0; i <= Rows; i++)
@@ -71,15 +93,24 @@ public sealed class RedrockStation : MonoBehaviour
             if (flag) Destroy(flag.sharedMesh);
     }
 
+    float Gust(float x)
+    {
+        float half = gustSpacing * .5f;
+        float distance = Mathf.Repeat(front - x + half, gustSpacing) - half;
+        return daylight * Mathf.SmoothStep(1, 0, Mathf.Abs(distance) / 5);
+    }
+
     void Wave(MeshFilter flag)
     {
+        float mount = flag.transform.position.x;
+        float gust = Gust(mount);
         for (int i = 0; i <= Rows; i++)
         {
             float t = (float)i / Rows;
-            float a = clock * 3.2f - 8 * t + flag.transform.position.x;
-            float x = t * t * (.11f + .07f * Mathf.Sin(a * .54f));
-            float z = t * (.09f * Mathf.Sin(a) - .18f);
-            float y = -1.26f * t + t * t * (.08f + .048f * Mathf.Cos(a));
+            float a = clock * 3.2f - 8 * t + mount;
+            float x = t * t * (.11f + .07f * Mathf.Sin(a * .54f) + .32f * gust);
+            float z = t * (.09f * Mathf.Sin(a) - .18f + gust * .065f * Mathf.Sin(2 * a));
+            float y = -1.26f * t + t * t * (.08f + .048f * Mathf.Cos(a) + .1f * gust);
             cloth[i * 2] = new(x - .36f, y, z);
             cloth[i * 2 + 1] = new(x + .36f, y - .035f * t, z + .08f * t * Mathf.Cos(a));
         }
@@ -103,19 +134,20 @@ public sealed class RedrockStation : MonoBehaviour
             portrait.gameObject.SetActive(closeup);
             duel.view.enabled = !closeup;
         }
-        if (duel.Choosing || duel.SceneryPaused)
+        if (duel.Choosing || duel.SceneryPaused || duel.StillAir)
         {
             if (dust.isPlaying) dust.Pause();
             return;
         }
         if (!dust.isPlaying) dust.Play();
-        if (!duel.StillAir)
+        clock += Time.deltaTime;
+        UpdateWeather();
+        foreach (var rotor in rotors)
         {
-            clock += Time.deltaTime;
-            foreach (var rotor in rotors)
-                rotor.Rotate(0, 0, Time.deltaTime * (rotor.position.x < 0 ? 22 : 32));
-            foreach (var flag in pennants) Wave(flag);
+            float x = rotor.position.x;
+            rotor.Rotate(0, 0, Time.deltaTime * (x < 0 ? 22 : 32) * (1 + .5f * Gust(x)));
         }
+        foreach (var flag in pennants) Wave(flag);
         if (!closeup) return;
 
         // A separate lens keeps the gameplay camera, first-person rig and aim untouched.

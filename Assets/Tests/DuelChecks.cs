@@ -969,6 +969,10 @@ public class DuelChecks(bool asPlayer)
         var lift = Shooter.Feet.RightLift;
         duel.Tick(.05f, default, default, null);
         Assert.That(Shooter.Feet.RightLift, Is.EqualTo(lift * .5f).Within(.0001f));
+        var feet = Shooter.Feet;
+        Assert.That(feet.Spread + feet.LeftBoot.X, Is.EqualTo(.25f).Within(.0001f));
+        Assert.That(feet.Spread + feet.RightBoot.X, Is.Zero.Within(.0001f));
+        Assert.That(feet.RightLift + feet.RightBoot.Y, Is.Zero.Within(.0001f));
         duel.Tick(.05f, default, default, null);
         Assert.That(Shooter.Feet, Is.EqualTo(default(FootPose)));
         Assert.That(Shooter.Step, Is.EqualTo(.25f));
@@ -976,6 +980,24 @@ public class DuelChecks(bool asPlayer)
         Assert.That(Shooter.Feet.LeftLift, Is.Positive);
         duel.Reset();
         Assert.That(Shooter.Feet, Is.EqualTo(default(FootPose)));
+    }
+
+    [TestCase(1f)]
+    [TestCase(-1f)]
+    public void ResumingMidStrideDoesNotSwapBootsInOneTick(float direction)
+    {
+        StartRound(Footwork.Strafe);
+        Step(new Command { Move = .96f * direction });
+        Step(new Command { Move = .96f * direction });
+        duel.Tick(.06f, default, default, null);
+        var before = Shooter.Feet;
+        var move = new Command { Move = direction };
+        duel.Tick(.02f, asPlayer ? move : default, asPlayer ? default : move, null);
+        var after = Shooter.Feet;
+        Assert.That(Shooter.Step, Is.EqualTo(.52f * direction).Within(.0001f));
+        // From 40% to 60% stride weight, each boot gains about a tenth of a step.
+        Assert.That(after.Spread + after.LeftBoot.X - before.Spread - before.LeftBoot.X, Is.EqualTo(.1f).Within(.02f));
+        Assert.That(after.Spread + after.RightBoot.X - before.Spread - before.RightBoot.X, Is.EqualTo(.1f).Within(.02f));
     }
 
     [Test]

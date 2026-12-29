@@ -14,7 +14,8 @@ var label = button.GetComponentInChildren<TMPro.TMP_Text>();
 var station = Object.FindAnyObjectByType<RedrockStation>();
 var main = duel.Player.Eye.GetComponentInChildren<Camera>().GetUniversalAdditionalCameraData();
 var portrait = station.GetComponentInChildren<Camera>(true).GetUniversalAdditionalCameraData();
-var shafts = station.transform.Find("Sunlit dust").gameObject;
+var dust = station.transform.Find("Sunlit dust").GetComponent<Renderer>();
+var weather = new MaterialPropertyBlock();
 const string key = "Halfstep.Graphics";
 int original = PlayerPrefs.GetInt(key, -1);
 int count = SystemInfo.supportsInlineRayTracing ? 4 : 3;
@@ -31,8 +32,13 @@ try
             throw new System.Exception("Preset skipped or label clipped.");
         seen[index] = true;
         var renderer = pipeline.GetRenderer(index == 3 ? 1 : 0);
+        dust.GetPropertyBlock(weather);
+        var air = weather.GetVector("_Weather");
+        if (!dust.enabled || !dust.sharedMaterial.GetTexture("_Turbulence") ||
+            air.y != 1 || air.z != (index >= 2 ? 1 : 0))
+            throw new System.Exception($"Inconsistent Redrock dust on preset {index}.");
         if (main.scriptableRenderer != renderer || portrait.scriptableRenderer != renderer ||
-            shafts.activeSelf != (index >= 2) || pipeline.renderScale != new[] { .8f, 1, 1.25f, 1.25f }[index] ||
+            pipeline.renderScale != new[] { .8f, 1, 1.25f, 1.25f }[index] ||
             pipeline.mainLightShadowmapResolution != new[] { 1024, 2048, 4096, 4096 }[index])
             throw new System.Exception($"Inconsistent graphics preset {index}.");
         if (index == 3 && renderer == pipeline.GetRenderer(0))
