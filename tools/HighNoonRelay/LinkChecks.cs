@@ -1,9 +1,15 @@
+using System.Net;
+using System.Net.WebSockets;
+using System.Text;
 using Halfstep;
+using static Halfstep.HighNoonLink;
 
 static class LinkChecks
 {
-    internal static async Task RunAsync(string relay, int delayMs)
+    internal static async Task RunAsync(string relay, int delayMs, bool loopbackProxy)
     {
+        using var http = new HttpClient { BaseAddress = new Uri(relay.Replace("ws://", "http://")), Timeout = TimeSpan.FromSeconds(5) };
+        for (int i = 0; i < 30; i++) await CheckProbeAsync(http);
         using var badCode = new HighNoonLink(false, "X", relay);
         if (badCode.Error == null) throw new InvalidOperationException("Invalid invite accepted.");
         using var badAddress = new HighNoonLink(true, "", "https://example.invalid/");
@@ -11,42 +17,9 @@ static class LinkChecks
         using var early = new HighNoonLink(true, "", relay);
         early.Send([1]);
         if (early.Error == null) throw new InvalidOperationException("Send without a rival accepted.");
-        using var missing = new HighNoonLink(false, "ABCDEF", relay);
-        await UntilAsync(() => missing.Error != null, "Unknown room");
-        foreach (string address in new[] { "", relay })
-        {
-            using var host = new HighNoonLink(true, "", address);
-            await UntilAsync(() => host.Listening, "Host", host);
-            using var guest = new HighNoonLink(false, host.Code.ToLowerInvariant(), address);
-            await UntilAsync(() => host.Connected && guest.Connected, "Pair", host, guest);
-            if (address != "")
-            {
-                using var extra = new HighNoonLink(false, host.Code, address);
-                await UntilAsync(() => extra.Error != null, "Third player");
-            }
-            for (int i = 0; i < 80; i++)
-            {
-                host.Send([(byte)i]);
-                guest.Send([(byte)(255 - i)]);
-            }
-            var large = new byte[16384];
-            Random.Shared.NextBytes(large);
-            host.Send(large);
-            await UntilAsync(() => host.PingMs >= 0 && guest.PingMs >= 0, "Round trip", host, guest);
-            if (address != "" && host.PingMs < 2 * delayMs - 5)
-                throw new InvalidOperationException($"Expected at least {2 * delayMs} ms RTT, got {host.PingMs}.");
-            for (int i = 0; i < 80; i++)
-            {
-                await ExpectAsync(host, [(byte)(255 - i)]);
-                await ExpectAsync(guest, [(byte)i]);
-            }
-            await ExpectAsync(guest, large);
-            guest.Dispose();
-            if (guest.Connected) throw new InvalidOperationException("Leaving player still connected.");
-            await UntilAsync(() => !host.Connected && host.Error != null, "Leave");
-            if (host.Error != "Your rival left the room.") throw new InvalidOperationException(host.Error);
-            Console.WriteLine($"PASS {address switch { "" => "LAN", _ => "relay" }}: {host.PingMs} ms RTT, ordered duplex frames, maximum packet and leave");
-        }
+        await RejectAsync(relay, "ABCDEF", "Room not found or expired.");
+        await CheckPairAsync("", delayMs);
+        await CheckPairAsync(relay, delayMs);
         using var waiting = new HighNoonLink(true, "", relay);
         await UntilAsync(() => waiting.Listening, "Host", waiting);
         using var dropped = new HighNoonLink(false, waiting.Code, relay);
@@ -56,6 +29,143 @@ static class LinkChecks
         await UntilAsync(() => !waiting.Connected && waiting.Error != null, "Disconnect");
         if (waiting.Error != "Connection to your rival lost.") throw new InvalidOperationException(waiting.Error);
         Console.WriteLine("PASS Oversized packet rejected and abrupt disconnect distinguished from leave");
+
+        await CheckInvitesAsync(relay);
+        await CheckFloodAsync(relay, 5, MaxFrame - 1);
+        await CheckFloodAsync(relay, 150, 1);
+        // Last because these attempts consume the loopback IP's remaining permits.
+        for (int i = 0; i < 30; i++)
+        {
+            using var link = new HighNoonLink(false, "ABCDEF", relay);
+            await UntilAsync(() => link.Error != null, "Guess limit");
+            if (link.Error.StartsWith("Relay busy.", StringComparison.Ordinal))
+            {
+                Console.WriteLine("PASS Relay limits repeated join attempts");
+                await CheckProbeAsync(http);
+                await CheckForwardingAsync(http, loopbackProxy);
+                return;
+            }
+        }
+        throw new InvalidOperationException("Relay accepted too many join attempts.");
+    }
+
+    internal static async Task CheckPairAsync(string address, int delayMs = 0)
+    {
+        using var host = new HighNoonLink(true, "", address);
+        await UntilAsync(() => host.Listening, "Host", host);
+        using var guest = new HighNoonLink(false, host.Code.ToLowerInvariant(), address);
+        await UntilAsync(() => host.Connected && guest.Connected, "Pair", host, guest);
+        if (address != "") await RejectAsync(address, host.Code, "Room full.");
+        for (int i = 0; i < 80; i++)
+        {
+            host.Send([(byte)i]);
+            guest.Send([(byte)(255 - i)]);
+        }
+        var large = new byte[16384];
+        Random.Shared.NextBytes(large);
+        host.Send(large);
+        await UntilAsync(() => host.PingMs >= 0 && guest.PingMs >= 0, "Round trip", host, guest);
+        if (address != "" && host.PingMs < 2 * delayMs - 5)
+            throw new InvalidOperationException($"Expected at least {2 * delayMs} ms RTT, got {host.PingMs}.");
+        for (int i = 0; i < 80; i++)
+        {
+            await ExpectAsync(host, [(byte)(255 - i)]);
+            await ExpectAsync(guest, [(byte)i]);
+        }
+        await ExpectAsync(guest, large);
+        guest.Dispose();
+        if (guest.Connected) throw new InvalidOperationException("Leaving player still connected.");
+        await UntilAsync(() => !host.Connected && host.Error != null, "Leave");
+        if (host.Error != "Your rival left the room.") throw new InvalidOperationException(host.Error);
+        Console.WriteLine($"PASS {address switch { "" => "LAN", _ => "relay" }}: {host.PingMs} ms RTT, ordered duplex frames, maximum packet and leave");
+    }
+
+    static async Task CheckProbeAsync(HttpClient http)
+    {
+        using var response = await http.GetAsync("/healthz");
+        if (response.StatusCode != HttpStatusCode.OK || (await response.Content.ReadAsByteArrayAsync()).Length != 0)
+            throw new InvalidDataException("Expected an empty, unthrottled health check.");
+    }
+
+    static async Task CheckForwardingAsync(HttpClient http, bool trusted)
+    {
+        // The socket's own quota is exhausted. Only a trusted proxy can access a fresh client budget.
+        async Task<HttpStatusCode> RequestAsync(string forwarded)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+            request.Headers.Add("X-Forwarded-For", forwarded);
+            using var response = await http.SendAsync(request);
+            return response.StatusCode;
+        }
+
+        int admitted = 0;
+        for (int i = 1; i <= 30; i++)
+        {
+            var status = await RequestAsync($"198.51.100.{i}, 192.0.2.1");
+            if (status == HttpStatusCode.TooManyRequests) break;
+            if (status != HttpStatusCode.BadRequest) throw new InvalidDataException("Unexpected HTTP response.");
+            admitted++;
+        }
+        if (trusted ? admitted != 24 || await RequestAsync("192.0.2.2") != HttpStatusCode.BadRequest : admitted > 1)
+            throw new InvalidDataException($"Incorrect proxy trust or client budget ({admitted} requests admitted).");
+        Console.WriteLine($"PASS Health probes bypass quotas and forwarded addresses respect proxy trust (loopback={trusted})");
+    }
+
+    static async Task RejectAsync(string relay, string code, string expected)
+    {
+        using var link = new HighNoonLink(false, code, relay);
+        await UntilAsync(() => link.Error != null, expected);
+        if (!link.Error.StartsWith(expected, StringComparison.Ordinal)) throw new InvalidDataException(link.Error);
+    }
+
+    static async Task CheckInvitesAsync(string relay)
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        using var host = new HighNoonLink(true, "", relay);
+        await UntilAsync(() => host.Listening, "Waiting host", host);
+        using var duplicate = new ClientWebSocket();
+        await duplicate.ConnectAsync(new Uri(relay), deadline.Token);
+        byte[] greeting = [CreateRoom, .. Encoding.ASCII.GetBytes(host.Code)];
+        await SendFrameAsync(duplicate, greeting, deadline.Token);
+        var status = new byte[1];
+        await ReceiveFrameAsync(duplicate, status, deadline.Token);
+        if (status[0] != CodeInUse) throw new InvalidDataException("Duplicate code accepted.");
+        await UntilAsync(() => host.Error != null, "Room expiry");
+        if (!host.Error.StartsWith("Room expired.", StringComparison.Ordinal)) throw new InvalidDataException(host.Error);
+        await RejectAsync(relay, host.Code, "Room not found or expired.");
+
+        foreach (bool close in new[] { true, false })
+        {
+            using var cancelled = new ClientWebSocket();
+            await cancelled.ConnectAsync(new Uri(relay), deadline.Token);
+            await SendFrameAsync(cancelled, greeting, deadline.Token);
+            await ReceiveFrameAsync(cancelled, status, deadline.Token);
+            if (status[0] != Waiting) throw new InvalidDataException("Stale invite retained.");
+            if (close) await cancelled.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", deadline.Token);
+            else await SendFrameAsync(cancelled, ReadOnlyMemory<byte>.Empty, deadline.Token);
+            try
+            {
+                await ReceiveFrameAsync(cancelled, status, deadline.Token);
+                throw new InvalidDataException("Abandoned invite survived until expiry.");
+            }
+            catch (Exception ex) when (ex is WebSocketException or EndOfStreamException) { }
+            await RejectAsync(relay, host.Code, "Room not found or expired.");
+        }
+        Console.WriteLine("PASS Distinct room errors, expiry, code reuse, host cancellation and empty frame rejection");
+    }
+
+    static async Task CheckFloodAsync(string relay, int count, int size)
+    {
+        using var host = new HighNoonLink(true, "", relay);
+        await UntilAsync(() => host.Listening, "Limit host", host);
+        using var guest = new HighNoonLink(false, host.Code, relay);
+        await UntilAsync(() => host.Connected && guest.Connected, "Limit pair", host, guest);
+        var bytes = new byte[size];
+        for (int i = 0; i < count; i++) guest.Send(bytes);
+        await UntilAsync(() => host.Error != null && guest.Error != null, "Traffic limit");
+        if (host.Error != "Connection to your rival lost." || guest.Error != host.Error)
+            throw new InvalidDataException($"Traffic limit: {host.Error} / {guest.Error}");
+        Console.WriteLine($"PASS Relay closes both peers on {count} × {size} byte burst");
     }
 
     static async Task ExpectAsync(HighNoonLink link, byte[] payload)

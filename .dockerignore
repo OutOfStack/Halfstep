@@ -1,0 +1,13 @@
+**
+!Directory.Build.props
+!global.json
+!Assets/
+Assets/*
+!Assets/HighNoonLink.cs
+!tools/
+tools/*
+!tools/HighNoonRelay/
+tools/HighNoonRelay/*
+!tools/HighNoonRelay/*.cs
+!tools/HighNoonRelay/*.csproj
+!tools/HighNoonRelay/Dockerfile

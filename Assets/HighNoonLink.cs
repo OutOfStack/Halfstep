@@ -22,12 +22,16 @@ public sealed class HighNoonLink : IDisposable
     internal const int MaxFrame = 16385;
     const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     internal const byte CreateRoom = 10, Join = 11, Waiting = 12, Paired = 13;
+    internal const byte Unavailable = 0, Busy = 14, Expired = 15, CodeInUse = 16, Unsupported = 17, Full = 18;
+    const string BusyMessage = "Relay busy. Try again shortly or use LAN.";
+    const string ExpiredMessage = "Room expired. Create a new room and share its code.";
     const byte Data = 0, Ping = 1, Pong = 2, Leave = 3;
     readonly CancellationTokenSource stop = new();
     readonly Channel<byte[]> outgoing = Channel.CreateBounded<byte[]>(256);
     readonly Channel<byte[]> incoming = Channel.CreateBounded<byte[]>(256);
     volatile bool connected, listening, closing;
     volatile int pingMs = -1;
+    volatile float jitterMs;
     string error;
 
     public bool IsHost { get; }
@@ -35,6 +39,7 @@ public sealed class HighNoonLink : IDisposable
     public bool Connected => connected && !closing;
     public bool Listening => listening && !closing;
     public int PingMs => pingMs;
+    public int JitterMs => (int)MathF.Round(jitterMs);
     public string Error => Volatile.Read(ref error);
 
     public HighNoonLink(bool host, string code, string relay)
@@ -77,7 +82,7 @@ public sealed class HighNoonLink : IDisposable
 
     void Enqueue(Channel<byte[]> queue, byte[] bytes)
     {
-        if (!queue.Writer.TryWrite(bytes)) Fail("Connection too slow. Rejoin the room.");
+        if (!queue.Writer.TryWrite(bytes)) Fail("Connection too slow. Create a new room to reconnect.");
     }
 
     void Fail(string message)
@@ -107,6 +112,7 @@ public sealed class HighNoonLink : IDisposable
             timeout.CancelAfter(TimeSpan.FromSeconds(10));
             using WebSocket socket = relay != null ? await ConnectRelayAsync(relay, timeout) :
                 IsHost ? await HostLanAsync(stop.Token) : await JoinLanAsync(timeout.Token);
+            listening = false;
             connected = true;
             using var session = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
             var read = ReadAsync(socket, session.Token);
@@ -126,7 +132,8 @@ public sealed class HighNoonLink : IDisposable
                     SocketException { SocketErrorCode: SocketError.AccessDenied } => "Allow local network access and try again.",
                     SocketException { SocketErrorCode: SocketError.AddressAlreadyInUse } => "A room is already open on this device.",
                     _ when connected => "Connection to your rival lost.",
-                    _ when relay != null => "Cannot reach relay. Check the address and try again.",
+                    OperationCanceledException when listening && relay != null => ExpiredMessage,
+                    _ when relay != null => "Relay unavailable. Check the address, retry or use LAN.",
                     _ => "Room not found. Check the code, Wi-Fi and local network access."
                 };
                 Interlocked.CompareExchange(ref error, reason, null);
@@ -160,10 +167,11 @@ public sealed class HighNoonLink : IDisposable
     async Task ReadAsync(WebSocket socket, CancellationToken token)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        // Require a round trip. Incoming traffic alone can hide a blocked outbound connection.
+        deadline.CancelAfter(TimeSpan.FromSeconds(8));
         byte[] buffer = new byte[MaxFrame];
         while (true)
         {
-            deadline.CancelAfter(TimeSpan.FromSeconds(8));
             int size = await ReceiveFrameAsync(socket, buffer, deadline.Token);
             switch (buffer[0])
             {
@@ -176,7 +184,10 @@ public sealed class HighNoonLink : IDisposable
                     break;
                 case Pong when size == 9:
                     long sent = BinaryPrimitives.ReadInt64LittleEndian(buffer.AsSpan(1));
-                    pingMs = (int)Math.Clamp(Stopwatch.GetElapsedTime(sent).TotalMilliseconds, 0, 9999);
+                    int sample = (int)Math.Clamp(Stopwatch.GetElapsedTime(sent).TotalMilliseconds, 0, 9999);
+                    if (pingMs >= 0) jitterMs += (Math.Abs(sample - pingMs) - jitterMs) * .25f;
+                    pingMs = sample;
+                    deadline.CancelAfter(TimeSpan.FromSeconds(8));
                     break;
                 case Leave when size == 1:
                     throw new InvalidDataException("Your rival left the room.");
@@ -195,11 +206,12 @@ public sealed class HighNoonLink : IDisposable
         while (size < buffer.Length)
         {
             var result = await socket.ReceiveAsync(buffer[size..], token);
-            if (result.MessageType != WebSocketMessageType.Binary) break;
+            if (result.MessageType == WebSocketMessageType.Close) throw new EndOfStreamException();
+            if (result.MessageType != WebSocketMessageType.Binary || result.Count == 0) break;
             size += result.Count;
-            if (result.EndOfMessage && size > 0) return size;
+            if (result.EndOfMessage) return size;
         }
-        throw new InvalidDataException("The room closed or the game versions differ.");
+        throw new InvalidDataException("Invalid High Noon message. Check both game versions.");
     }
 
     byte[] Greeting() => [IsHost ? CreateRoom : Join, .. Encoding.ASCII.GetBytes(Code)];
@@ -209,20 +221,25 @@ public sealed class HighNoonLink : IDisposable
         var socket = new ClientWebSocket();
         try
         {
+            socket.Options.CollectHttpResponseDetails = true;
             await socket.ConnectAsync(url, timeout.Token);
             await SendFrameAsync(socket, Greeting(), timeout.Token);
             if (IsHost)
             {
                 await ExpectAsync(socket, Waiting, timeout.Token);
                 listening = true;
-                timeout.CancelAfter(Timeout.Infinite);
+                // Allow the relay to report expiry first, but bound the wait if it goes silent.
+                timeout.CancelAfter(TimeSpan.FromMinutes(10) + TimeSpan.FromSeconds(5));
             }
             await ExpectAsync(socket, Paired, timeout.Token);
             return socket;
         }
-        catch
+        catch (Exception ex)
         {
+            var status = socket.HttpStatusCode;
             socket.Dispose();
+            if (status is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
+                throw new InvalidDataException(BusyMessage, ex);
             throw;
         }
     }
@@ -231,7 +248,16 @@ public sealed class HighNoonLink : IDisposable
     {
         byte[] status = new byte[1];
         await ReceiveFrameAsync(socket, status, token);
-        if (status[0] != expected) throw new InvalidDataException("Room unavailable. Check your code or create a new room.");
+        if (status[0] == expected) return;
+        throw new InvalidDataException(status[0] switch
+        {
+            Unavailable => "Room not found or expired. Check the code or ask for a new one.",
+            Busy => BusyMessage,
+            Expired => ExpiredMessage,
+            CodeInUse => "Room code in use. Host again for a new code.",
+            Full => "Room full. Ask the host for a new room.",
+            _ => "Incompatible relay. Check the address and game version."
+        });
     }
 
     // Only a tag is broadcast. Verify the complete room code on the TCP connection.
@@ -331,7 +357,7 @@ public sealed class HighNoonLink : IDisposable
             retry.CancelAfter(500);
             UdpReceiveResult reply;
             try { reply = await ReceiveDatagramAsync(udp, retry.Token); }
-            catch (OperationCanceledException) { continue; }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested) { continue; }
             if (reply.Buffer.Length != probe.Length + 2 || !reply.Buffer.AsSpan(0, probe.Length).SequenceEqual(probe)) continue;
             int port = BinaryPrimitives.ReadUInt16BigEndian(reply.Buffer.AsSpan(probe.Length));
             var client = new TcpClient { NoDelay = true };
