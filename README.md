@@ -6,9 +6,8 @@ Halfstep is a first-person dueling game. Face a friend in a private match, chall
 
 ## Current build
 
-- **[High Noon](docs/game-brief.md#high-noon)** — Play a private first-to-three duel over LAN or a shared WebSocket relay. Pick your fighter, agree on equipment and keep score across rematches.
+- **[High Noon](docs/game-brief.md#high-noon)** — Invite a friend to a private online duel with a six-character room code. Win three rounds to take the match and keep score across rematches.
 - **[Bounty Run](docs/game-brief.md#bounty-run)** — Three contracts, a traveling lift, an outfitter and a final showdown with the Warden. Completed runs have a local high score.
-- **The Last Shift** — A short standalone scene with two endings. Play one pistol round with Rust Jack, then click to descend. Watch the lamps. At the end, choose **Main Menu** or **Retry Descent**.
 - **Gameplay decisions** — The [proposal log](docs/proposals.md#status) records settled rules and active playtests.
 - **Redrock Station** — Choose Rust Jack for a duel against a countershooter or Sable for an aggressive opening. Both rivals have their own introduction and victory pose. See the [showcase checklist](docs/roadmap.md).
 
@@ -24,7 +23,9 @@ For the portable ZIP, extract the whole folder and run `Halfstep.exe`. To build 
 
 Click **Graphics** beside the Halfstep logo to choose **Windowed** or **Fullscreen**, resolution and quality. Select **Apply**, then **Keep Changes** within 12 seconds to save a new display mode. **Esc** cancels. Balanced is the default quality. [Ray GI](docs/art-and-assets.md#graphics-presets) adds ray-traced indirect lighting on supported devices. The v0.1.0 prerelease predates these settings.
 
-Choose **High Noon** to play with a friend. On the same network leave the relay address blank. One player clicks **Host a Room** and shares the six-character code. The other enters it and clicks **Join**. The host sets the weapon, skill and shields for both players before readying up. Over the internet both players need the same [relay address](tools/HighNoonRelay/README.md).
+Open **High Noon** on two matching builds with internet access. One player selects **Host a Room** and shares the code privately. The other enters it and selects **Join**. The host sets the weapon, skill and shields for both players. Review the shared rules, then both ready up.
+
+The [0.2.0 prerelease](https://github.com/OutOfStack/Halfstep/releases/tag/0.2.0) predates automatic connection. If both players use 0.2.0, enter `wss://hs-relay.outofstack.dev` on both machines first.
 
 Choose **Easy** or **Standard** for bots, then **Bounty Run** for the campaign or **Start Duel** for a single match. Easy gives you more openings. Standard keeps the original difficulty.
 

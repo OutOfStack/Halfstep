@@ -8,7 +8,7 @@ internal sealed class HighNoonLobby : MenuDisplay
 {
     static readonly Color Mint = new Color32(123, 236, 208, 255);
     GameObject setup, room, confirm;
-    TMP_InputField callsign, invite, endpoint;
+    TMP_InputField callsign, invite;
     TextMeshProUGUI heading, message, back, roomCode, copied, series, settings, readyText;
     Button jack, sable, create, join, ready, resume;
     RawImage portrait;
@@ -23,10 +23,9 @@ internal sealed class HighNoonLobby : MenuDisplay
     (int Wins, int Losses) displayedSeries;
 
     internal string PlayerName => string.IsNullOrWhiteSpace(callsign.text) ? "Gunslinger" : callsign.text.Trim();
-    internal string Relay => endpoint.text.Trim();
     internal string Code => invite.text.ToUpperInvariant();
     internal bool Sable { get; private set; }
-    internal bool Editing => callsign.isFocused || invite.isFocused || endpoint.isFocused;
+    internal bool Editing => callsign.isFocused || invite.isFocused;
 
     internal void Init(LoadoutScreen loadout, Texture2D[] posters)
     {
@@ -63,22 +62,26 @@ internal sealed class HighNoonLobby : MenuDisplay
         callsign.onValidateInput = (_, _, c) => char.IsAsciiLetterOrDigit(c) || c is ' ' or '-' or '_' ? c : '\0';
 
         Label(panel, "PRIVATE DUEL", 798, 117, 580, 68, 44, Ivory);
-        Label(panel, "The host sets the weapon, skill and shields for both fighters.", 798, 181, 580, 32, 20, Ash, prose: true);
-        create = Key(panel, "create", 798, 232, 580, 78, Amber);
+        Label(panel, "Create a room and share the code with a friend.", 798, 189, 580, 32, 20, Ash, prose: true);
+        create = Key(panel, "create", 798, 248, 580, 78, Amber);
         Label(create.transform, "HOST A ROOM", 22, 0, 460, 78, 28, Ink);
         Arrow(create.transform, 546, 39, Ink);
-        Label(panel, "OR ENTER A ROOM CODE", 798, 339, 580, 40, 19, Amber);
-        invite = Field(panel, "invite", "6 characters", 798, 384, 340, 6);
+        Label(panel, "OR ENTER A ROOM CODE", 798, 379, 580, 40, 19, Amber);
+        invite = Field(panel, "invite", "6 characters", 798, 429, 340, 6);
         invite.onValidateInput = (_, _, c) => char.IsAsciiLetterOrDigit(c) ? char.ToUpperInvariant(c) : '\0';
-        join = Key(panel, "join", 1150, 384, 228, 64, Slate);
+        join = Key(panel, "join", 1150, 429, 228, 64, Slate);
         Label(join.transform, "JOIN", 22, 0, 145, 64, 23, Ivory);
         Arrow(join.transform, 196, 32, Amber);
-        invite.onValueChanged.AddListener(code => join.interactable = code.Length == 6);
-        Box(panel, 798, 489, 580, 2, Slate);
-        Label(panel, "RELAY ADDRESS", 798, 516, 380, 40, 19, Amber);
-        Label(panel, "OPTIONAL", 1178, 516, 200, 40, 17, Ash, true);
-        endpoint = Field(panel, "relay", "Local network", 798, 561, 580, 256);
-        Label(panel, "On the same network? Leave this blank.\nFor online play, both players use the same relay URL.", 798, 637, 580, 78, 19, Ash, prose: true);
+        invite.onValueChanged.AddListener(_ =>
+        {
+            var code = Code;
+            join.interactable = HighNoonLink.ValidCode(code);
+            message.text = code.Length == 6 && !join.interactable ? "Room codes never contain I, O, 0 or 1." : "";
+        });
+        invite.onSubmit.AddListener(_ => { if (join.interactable) Choose("join"); });
+        Box(panel, 798, 564, 580, 2, Slate);
+        Label(panel, "SHARED RULES", 798, 598, 580, 40, 19, Amber);
+        Label(panel, "The host picks the weapon, skill and shields for both\nfighters. Review the rules before you ready up.", 798, 642, 580, 74, 20, Ash, prose: true);
     }
 
     TMP_InputField Field(Transform panel, string title, string hint, int x, int y, int width, int limit)
@@ -188,14 +191,13 @@ internal sealed class HighNoonLobby : MenuDisplay
         overlay.SetActive(true);
     }
 
-    internal void Open(bool sable, string relay = null, string message = null)
+    internal void Open(bool sable, string message = null)
     {
         SelectFighter(sable);
-        if (relay != null) endpoint.text = relay;
-        callsign.interactable = invite.interactable = endpoint.interactable = true;
+        callsign.interactable = invite.interactable = true;
         jack.interactable = this.sable.interactable = create.interactable = true;
-        join.interactable = Code.Length == 6;
-        heading.text = "PRIVATE   /   FIRST TO 3";
+        join.interactable = HighNoonLink.ValidCode(Code);
+        heading.text = "ONLINE   /   FIRST TO 3";
         this.message.text = message ?? "";
         back.text = "BACK TO LOADOUT";
         Display(setup);
@@ -204,7 +206,7 @@ internal sealed class HighNoonLobby : MenuDisplay
 
     internal void Wait(string status)
     {
-        callsign.interactable = invite.interactable = endpoint.interactable = false;
+        callsign.interactable = invite.interactable = false;
         jack.interactable = sable.interactable = create.interactable = join.interactable = false;
         message.text = status;
         back.text = "CANCEL";
@@ -226,8 +228,7 @@ internal sealed class HighNoonLobby : MenuDisplay
         if (opening || ping != displayedPing)
         {
             displayedPing = ping;
-            string mode = Relay.Length == 0 ? "LAN" : "ONLINE";
-            heading.text = ping < 0 ? mode : $"{mode}    /    {ping} MS";
+            heading.text = ping < 0 ? "ONLINE" : $"ONLINE    /    {ping} MS";
         }
         roomCode.text = code;
         copied.text = Time.unscaledTime < copiedUntil ? "COPIED" : "COPY CODE";

@@ -201,9 +201,12 @@ public sealed partial class Duel : MonoBehaviour
         InitHighNoon();
         graphics = loadout.gameObject.AddComponent<GraphicsMenu>();
         graphics.Init(view, station);
-        shiftDisplay = gameObject.AddComponent<ShiftDisplay>();
-        shiftDisplay.Init(loadout);
-        shiftDisplay.Choose = action => shiftAction = action;
+        if (Debug.isDebugBuild)
+        {
+            shiftDisplay = gameObject.AddComponent<ShiftDisplay>();
+            shiftDisplay.Init(loadout);
+            shiftDisplay.Choose = action => shiftAction = action;
+        }
         pauseMenu = gameObject.AddComponent<PauseMenu>();
         pauseMenu.Init(loadout);
         pauseMenu.Choose = action => pauseAction = action;
@@ -410,7 +413,7 @@ public sealed partial class Duel : MonoBehaviour
         }
         float dt = Paused && !Rules.Finished ? 0 : Time.deltaTime;
         bool reacting = player.AdvanceReaction(dt) | bot.AdvanceReaction(dt);
-        if (smoothPoses) PoseBetweenTicks();
+        if (smoothPoses || Online) PoseBetweenTicks();
         else if (reacting || Rules.Finished) Pose();
         if (Rules.Countdown > 0) bot.FaceOff(Rules.Countdown, Introducing);
         effects.Advance(dt);
@@ -676,7 +679,7 @@ public sealed partial class Duel : MonoBehaviour
         Present(b, false, ref botRaise, ref botKick, botFlash);
         Pose();
         Snapshot();
-        if (p.Entered(Phase.Commit)) PlayerAimAtLock = AimPoint(playerEyeAtTick, p.Direction, center.z + spacing);
+        if (!Online && p.Entered(Phase.Commit)) PlayerAimAtLock = AimPoint(playerEyeAtTick, p.Direction, center.z + spacing);
         if (Rules.Finished)
         {
             if (p.HP != b.HP) sound.End(p.HP > 0);
@@ -693,27 +696,47 @@ public sealed partial class Duel : MonoBehaviour
         sound.Lamp(count == 0);
     }
 
-    void Present(Fighter fighter, bool local, ref float raise, ref float kick, GameObject flash)
+    void WeaponCues(Fighter fighter, bool local, float before)
     {
-        bool locked = fighter.Phase == Phase.Commit;
         if (fighter.Entered(Phase.Commit)) sound.Commit(local);
         if (fighter.Activated) sound.QuickHands(local);
         if (fighter.Phase == Phase.Reload)
         {
-            float before = (local ? currentPose.Player : currentPose.Bot).Reload;
             float now = fighter.ReloadProgress(tuning);
             if (before < DuelFighter.Eject && now >= DuelFighter.Eject) sound.Reload(local, false);
             if (before < DuelFighter.Seat && now >= DuelFighter.Seat) sound.Reload(local, true);
         }
+    }
+
+    void Discharge(bool local, Vector3 muzzle, Vector3 forward)
+    {
+        sound.Fire(local, tuning.Gun);
+        effects.Fire(local, tuning.Gun, muzzle, forward);
+    }
+
+    (float Raise, float Kick, bool Flash) WeaponPose(Phase phase, bool fired, float raise, float kick, float dt)
+    {
+        kick = fired ? 1 : Mathf.MoveTowards(kick, 0, dt * 5);
+        raise = Mathf.MoveTowards(raise, phase is Phase.Raise or Phase.Commit ? 1 : 0, dt / tuning.raiseTime);
+        return (raise, kick, phase == Phase.Commit || kick > .75f);
+    }
+
+    void Present(Fighter fighter, bool local, ref float raise, ref float kick, GameObject flash)
+    {
+        bool predictedWeapon = local && Online;
+        if (!predictedWeapon) WeaponCues(fighter, local, (local ? currentPose.Player : currentPose.Bot).Reload);
         if (fighter.Fired)
         {
-            sound.Fire(local, fighter.Hit, tuning.Gun);
             int i = local ? 0 : 1;
+            var muzzle = (local ? player : bot).muzzle.position;
+            var forward = (shotEnd[i] - muzzle).normalized;
+            if (!predictedWeapon) Discharge(local, muzzle, forward);
+            sound.Impact(fighter.Hit);
             hud.Result(local, fighter.Hit, shotDodged[i], fighter.PelletsHit);
-            tracers[i].SetPosition(0, (local ? player : bot).muzzle.position);
+            tracers[i].SetPosition(0, muzzle);
             if (tuning.Gun != Weapon.Shotgun) tracers[i].SetPosition(1, shotEnd[i]);
             tracers[i].enabled = true;
-            effects.Fire(view, local, tuning.Gun, tracers[i].GetPosition(0), shotEnd[i], fighter.Hit);
+            effects.Impact(view, local, tuning.Gun, forward, shotEnd[i], fighter.Hit);
             if (fighter.Hit != Part.Miss)
             {
                 var target = local ? bot : player;
@@ -721,10 +744,8 @@ public sealed partial class Duel : MonoBehaviour
             }
             tracerUntil[i] = Time.time + tracerTime;
         }
-        float dt = Time.fixedDeltaTime;
-        kick = fighter.Fired ? 1 : Mathf.MoveTowards(kick, 0, dt * 5);
-        raise = Mathf.MoveTowards(raise, locked || fighter.Phase == Phase.Raise ? 1 : 0, dt / tuning.raiseTime);
-        flash.SetActive(locked || kick > .75f);
+        (raise, kick, bool visible) = WeaponPose(fighter.Phase, fighter.Fired, raise, kick, Time.fixedDeltaTime);
+        if (!predictedWeapon) flash.SetActive(visible);
     }
 
     // Keep idle motion continuous through the countdown and frozen during a pause.
@@ -781,7 +802,7 @@ public sealed partial class Duel : MonoBehaviour
     void PoseBetweenTicks()
     {
         float t = Mathf.Clamp01((Time.time - snapTime) / Time.fixedDeltaTime);
-        if (Online && !Rules.Finished && predicted != null)
+        if (Online && predicted != null)
             Show(player, FighterPose.Lerp(previousLocal, currentLocal, Mathf.Clamp01((Time.time - localSnapTime) / Time.fixedDeltaTime)));
         else Show(player, FighterPose.Lerp(previousPose.Player, currentPose.Player, t));
         Show(bot, FighterPose.Lerp(previousPose.Bot, currentPose.Bot, t));

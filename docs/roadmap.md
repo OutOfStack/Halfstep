@@ -4,13 +4,13 @@ Start here for priorities, future features and deferred experiments. The [game b
 
 ## Resume here
 
-**Final art milestone is playable on Windows.** The lift overhaul and The Last Shift merged into `main`. [PR #15](https://github.com/OutOfStack/Halfstep/pull/15) contains the cinematic pass. The [v0.1.0 playtest](https://github.com/OutOfStack/Halfstep/releases/tag/v0.1.0) predates these changes. Use a fresh build for the [MacBook visual check](#macbook-visual-check).
+**High Noon now needs only a room code.** Current builds connect to the [Netcup relay](../deploy/k8s/README.md) automatically. Both players need internet access and matching builds. [0.2.0](https://github.com/OutOfStack/Halfstep/releases/tag/0.2.0) predates this flow and cannot duel with protocol 2 clients.
 
-**Try it.** In SampleScene, press **Play → Start Duel**. Watch Jack's draw hand and eye. Once the lamps change, shoot the round gauge below the left pennant. The face breaks for the rest of the match. Rematch to repair it. Choose **Bounty Run → Easy → Fixed Pay** for Sable at the winding house and the Warden at the copper works. Lose a round to see the rival's salute.
+**Try it.** Open **High Noon** on both machines. Select **Host a Room** and share the six-character code privately. The guest enters the code and selects **Join**. Check the host's shared rules, then both select **Ready Up**.
 
-**Visual freeze.** The [cinematic art pass](#cinematic-art-pass) closes the planned overhaul. Keep further art work to defects, readability, platform compatibility and assets needed for approved content. Windows checks passed. Check Metal on the MacBook and first launch on a cold graphics cache. The audible mix and interpretation of Jack's warning in the optional Last Shift encounter still need human review.
+**Visual freeze.** The [cinematic art pass](#cinematic-art-pass) closes the planned overhaul. Keep further art work to defects, readability, platform compatibility and assets needed for approved content. Windows checks passed. Check Metal on the MacBook and first launch on a cold graphics cache. The audio mix still needs human review.
 
-**Next assignment.** [High Noon over the internet](#high-noon-over-the-internet). Put the existing relay on a VPS and let friends on separate networks join by room code alone. Preserve LAN play. Test with Windows and Mac, then decide whether a small content update is worthwhile.
+**Next assignment.** Run the [MacBook playtest](development.md#macbook-playtest) on separate networks. Use the matching `0.2.2` builds in `Builds/Phase6/0.2.2/` on the Windows PC. The earlier `0.2.1` pair predates the fixes for late ready cancellations, one-way stalls and shot feedback after a stim. Mac launch, rendering and a real remote duel still need verification.
 
 **Parallel project.** The Last Courtesy lives in the separate sibling folder `../unnamed_game`. Open it as its own Codex project and start with its `AGENTS.md` and `README.md`. Its Unreal Engine experiments and three creative agents belong there. Only [The Last Shift](#the-last-shift) is a Halfstep experiment. Defer a free-roaming shooter campaign and public matchmaking. Reassess the scope after the lift encounter and a remote friend playtest.
 
@@ -22,9 +22,9 @@ Update this section after each playable pass with what changed, how to see it, e
 | --- | --- | --- |
 | 1 · Playable | [Difficulty and clear menus](#difficulty-and-clear-menus) | A more forgiving route through all three bots and clear rules before pressing Play. |
 | 2 · Playable | [Visual overhaul](#visual-overhaul) | Three distinct stops, new character motion, a clearer loadout and readable weapon feedback. |
-| 3 · Playable experiment | [The Last Shift](#the-last-shift) | A familiar countdown breaks down. Read the rival to find out why. |
+| 3 · Parked | [The Last Shift](#the-last-shift) | Editor and development builds only. Revisit when the encounter has a clear purpose. |
 | 4 · Playable on Windows | [Final art milestone](#cinematic-art-pass) | Cinematic openings and finishes, one breakable prop and a consistent finish across all three rivals and stops. |
-| 5 | [High Noon over the internet](#high-noon-over-the-internet) | Invite a friend on another network with just a room code. |
+| 5 · Phases 1–5 complete | [High Noon Online](#high-noon-over-the-internet) | Invite a friend on another network with just a room code. |
 | 6 · Optional | Small content update | Consider one weapon, up to two opponents and one arena after testing with remote friends. |
 | 7 | [Release and maintenance](#release-and-maintenance) | Check installs, controls, performance and cross-platform play. Fix defects and focus new development on The Last Courtesy. |
 
@@ -65,7 +65,9 @@ Compare the [concept](halfstep-concept.png) with [Rust Jack at Redrock Station](
 
 ### The Last Shift
 
-Select **The Last Shift** in the loadout header. This standalone scene uses Jack and the Sidewinder with the selected difficulty, skill and shield setting. It awards no credits and changes no Bounty Run or High Noon rules.
+**Parked.** Standard builds hide this experiment. Keep it out of the public menu until players can understand why the descent matters and what their choice changes.
+
+In the Unity Editor or a development build, select **The Last Shift** in the loadout header. This standalone scene uses Jack and the Sidewinder with the selected difficulty, skill and shield setting. It awards no credits and changes no Bounty Run or High Noon rules.
 
 1. Play one ordinary round with all three draw lamps in view. Click **Descend** from either result. The brake catches between floors.
 2. Two lamps go out. Jack lowers his gun and signals for silence. A hand closes around the last light.
@@ -87,9 +89,21 @@ The [concept](halfstep-concept.png) and Jack on the Redrock lift set the visual 
 
 ### High Noon over the internet
 
-The [existing relay](../tools/HighNoonRelay/README.md) already supports remote friends when both enter the same WebSocket URL. Host it on a VPS and supply the secure relay address in the game. Keep **Host a Room** and **Join**. The host shares a six-character code and the friend enters it. Keep LAN available and put custom relay settings behind an advanced option.
+Two friends use outbound WebSocket connections to a single [.NET relay](../tools/HighNoonRelay/README.md). The relay pairs a six-character invitation with one guest in memory. Both clients simulate the duel at 50 Hz and the host resolves shots. A disconnect ends the room. Keep accounts, public matchmaking, chat, host migration and ranked play out of this milestone.
 
-Keep the current host-decided rules and short-lived invitations. Limit connection attempts and bandwidth at the relay. Handle expired codes, unavailable service and disconnects clearly. Test Windows and Mac on different networks, swap hosts and rematch without either player entering a URL. No public queue, stranger matching or public chat is planned.
+| Phase | Deliverable | Status |
+| --- | --- | --- |
+| 1 · Network tests | [Replay the same inputs](../Assets/Tests/HighNoonChecks.cs) with either shooter, all three weapons, 40–200 ms round trips, jitter and repeated interruptions. Compare timings, stalls, health and results. | Done |
+| 2 · Responsiveness | Predict local movement, aim cues, recoil, muzzle flash and gunshot sound. Confirm hits, damage and victory on the host. Smooth the rival's movement on catch-up and flag slow or stalled connections. | Done |
+| 3 · Relay reliability | Limit attempts, connections and traffic. Clean up abandoned invitations. Reject incompatible rules before play and distinguish departure, timeout, full rooms and service errors. | Done |
+| 4 · Hosting | [Deploy the tested relay digest](../deploy/k8s/README.md#continuous-deployment) from GHCR to Netcup MicroK8s on relay changes to `main`. Run one pod behind Traefik, cert-manager and a Calico policy. Verify health, trusted forwarding and WSS on port 443. | Done |
+| 5 · Invitations | Connect online automatically. Remove LAN and the address field. Show who controls the shared rules before readying up. | Done |
+| 6 · Remote test | Put Windows and Mac on different networks. Use only a code, swap hosts, compare close dodges and trades, disconnect and rematch. Check Metal and Retina UI. | Builds ready |
+| 7 · Release | Ship the verified Windows and Apple silicon packages together after the remote test. | Planned |
+
+**Local evidence.** Across 36 seeded runs, local movement and shot timing matched offline play with zero refused submissions. A 240 ms interruption still delayed the confirmed simulation by up to 280 ms. Muted Unity checks against a scripted peer through a local relay covered both roles at 222–227 ms RTT. The guest recovered after a 450 ms pause in delivery, showed three recoil events for three shots and agreed with the host on the winner. Check real network conditions in phase 6 before drawing conclusions about fairness.
+
+**Hosted checks.** Pairs of current clients and pairs using the 0.2.0 transport passed separate public WSS tests from one Windows PC. Tests covered full rooms, ordered traffic in both directions, a 16 KiB packet and clean departure. The [image checks](https://github.com/OutOfStack/Halfstep/actions/runs/52831350873) exercised trusted and untrusted forwarding. Verify independent IP limits and play a full match on separate networks in phase 6.
 
 ### Release and maintenance
 
@@ -127,9 +141,9 @@ Consider invite-only tournaments if groups want organized play.
 
 ## Playable — High Noon
 
-Choose **High Noon** on the loadout for a private first-to-three duel on the Redrock lift. On the same network, leave **Relay Address** blank. One player creates the room and the other enters the code. [How to play](game-brief.md#high-noon).
+Choose **High Noon** on the loadout for a private online first-to-three duel on the Redrock lift. [How to play](game-brief.md#high-noon).
 
-- [x] Create or join a six-character room on the same network or through a [self-hosted relay](../tools/HighNoonRelay/README.md).
+- [x] Host or join by code through the [online relay](../tools/HighNoonRelay/README.md). The muted [Unity smoke test](../tools/check-high-noon.cs) exercised both roles on one PC, verified shared rules and readiness resets, rejected mismatched builds, and confirmed one shot and a clean leave.
 - [x] Choose a callsign and fighter. The host sets the shared gun, skill and shield rules. Both players ready up.
 - [x] Resolve shots on the host. Show connection quality, handle departures and offer a rematch with a running series score.
 - [x] Build the Windows player and compare separate clients over LAN and a delayed relay. See the [High Noon playtest](proposals.md#p37--high-noon).

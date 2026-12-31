@@ -1,0 +1,95 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: high-noon
+  namespace: halfstep
+spec:
+  podSelector:
+    matchLabels:
+      app: high-noon
+  policyTypes: [Ingress, Egress]
+  # Only Traefik may supply client addresses. Replies use existing connections.
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 8080
+          protocol: TCP
+  egress: []
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: high-noon
+  namespace: halfstep
+spec:
+  type: ClusterIP
+  selector:
+    app: high-noon
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: high-noon
+  namespace: halfstep
+spec:
+  # Invitations live in one process. A rolling update could split a pair across pods.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: high-noon
+  template:
+    metadata:
+      labels:
+        app: high-noon
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: relay
+          image: RELAY_IMAGE
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          env:
+            - name: HIGHNOON_TRUSTED_PROXY_CIDR
+              value: 10.1.0.0/16
+            - name: DOTNET_EnableDiagnostics
+              value: "0"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi

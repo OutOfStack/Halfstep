@@ -9,15 +9,19 @@ namespace Halfstep;
 public sealed partial class Duel
 {
     const byte Hello = 3, Gear = 4, Ready = 5, Begin = 6, Continue = 7;
-    const byte Protocol = 1;
+    // Bump when packet layout or combat semantics change. Compare tuning separately at join.
+    const byte Protocol = 2;
+    const float ConnectionTimeout = 10;
     HighNoonLobby lobby;
     HighNoonLink link;
     HighNoonRound onlineRound;
     Tuning sharedGear;
     string noonAction, opponent;
-    bool privateRoom, sentHello, hasGear, peerSable, ready, peerReady, peerNext, leaving;
+    bool privateRoom, hasGear, peerSable, ready, acceptedOffer, peerReady, peerNext, leaving;
     int roundId, seriesWins, seriesLosses;
     byte offer;
+    byte[] roomRules;
+    bool SentHello => roomRules != null || opponent != null;
     float startAt, lastFrame, continueAt;
     Fighter predicted;
     FighterPose previousLocal, currentLocal;
@@ -25,6 +29,9 @@ public sealed partial class Duel
 
     internal bool Online => onlineRound != null;
     internal int NoonPing => link?.PingMs ?? -1;
+    internal string ConnectionWarning => !Online || Rules.Finished ? null :
+        Time.unscaledTime - lastFrame > .35f ? "WAITING FOR RIVAL" :
+        link.JitterMs >= 40 ? "UNSTABLE" : NoonPing >= 160 ? "HIGH PING" : null;
     internal bool WaitingForPeer { get; private set; }
     internal Fighter LocalView => predicted ?? Rules.Player;
 
@@ -44,7 +51,7 @@ public sealed partial class Duel
             if (action != "noon" || !Choosing) return false;
             privateRoom = true;
             loadout.gameObject.SetActive(false);
-            lobby.Open(loadout.Sable, Environment.GetEnvironmentVariable("HALFSTEP_RELAY") ?? "");
+            lobby.Open(loadout.Sable);
             return true;
         }
 
@@ -64,7 +71,7 @@ public sealed partial class Duel
                 sharedGear.Easy = false;
                 sharedGear.footwork = Footwork.Strafe;
                 sharedGear.roundsToWin = 3;
-                link = new HighNoonLink(action == "create", lobby.Code, lobby.Relay);
+                link = new HighNoonLink(action == "create", lobby.Code);
                 hasGear = link.IsHost;
                 lobby.Wait(link.IsHost ? "Opening private room..." : "Finding your rival...");
             }
@@ -83,14 +90,19 @@ public sealed partial class Duel
         }
         try
         {
-            if (!sentHello && link.Connected)
+            if (!SentHello && link.Connected)
             {
-                sentHello = true;
-                link.Send([Hello, Protocol, (byte)(lobby.Sable ? 1 : 0), .. Encoding.ASCII.GetBytes(lobby.PlayerName)]);
+                lastFrame = Time.unscaledTime;
+                var name = Encoding.ASCII.GetBytes(lobby.PlayerName);
+                // Host-selectable equipment travels in Gear. Compare the underlying rules before readying up.
+                var defaults = sharedGear.Preview();
+                defaults.shields = true;
+                roomRules = Encoding.UTF8.GetBytes(FormattableString.Invariant($"{Time.fixedDeltaTime:R}/{JsonUtility.ToJson(defaults)}"));
+                link.Send([Hello, Protocol, (byte)(lobby.Sable ? 1 : 0), (byte)name.Length, .. name, .. roomRules]);
                 if (link.IsHost) SendGear();
             }
             // Once both players continue, leave the next round's packets queued until it starts.
-            while (!(WaitingForPeer && peerNext) && link.TryReceive(out var packet))
+            while (SentHello && !(WaitingForPeer && peerNext) && link.TryReceive(out var packet))
             {
                 ReadRoom(packet);
                 // A click belongs to the rules displayed before this frame's network updates.
@@ -110,6 +122,11 @@ public sealed partial class Duel
         if (!Online)
         {
             // Hello and the first Gear can arrive on separate frames. Revision zero is valid.
+            if (SentHello && (opponent == null || !hasGear) && Time.unscaledTime - lastFrame > ConnectionTimeout)
+            {
+                CloseRoom("Room setup timed out. Create a new room and try again.");
+                return true;
+            }
             if (!hasGear) return true;
             if (link.IsHost && !ready && action is "weapon" or "skill" or "shield")
             {
@@ -118,11 +135,12 @@ public sealed partial class Duel
                 if (action == "shield") sharedGear.shields = !sharedGear.shields;
                 peerReady = false;
                 offer++;
-                if (sentHello) SendGear();
+                if (SentHello) SendGear();
             }
             if (action == "ready" && opponent != null)
             {
                 ready = !ready;
+                if (ready) acceptedOffer = true;
                 link.Send([Ready, offer, (byte)(ready ? 1 : 0)]);
             }
             if (link.IsHost && peerReady && ready)
@@ -136,7 +154,7 @@ public sealed partial class Duel
             return true;
         }
 
-        if (!Rules.Finished && Time.unscaledTime - lastFrame > 10)
+        if (!Rules.Finished && Time.unscaledTime - lastFrame > ConnectionTimeout)
         {
             CloseRoom("Rival stopped responding. Create a new room to reconnect.");
             return true;
@@ -181,12 +199,14 @@ public sealed partial class Duel
     {
         switch (packet)
         {
-            case [Hello, Protocol, <= 1, ..] when opponent == null && packet.Length is >= 4 and <= 15:
+            case [Hello, Protocol, <= 1, var length, ..] when opponent == null && length is >= 1 and <= 12 &&
+                packet.Length == 4 + length + roomRules.Length && packet.AsSpan(4 + length).SequenceEqual(roomRules):
                 peerSable = packet[2] == 1;
-                opponent = Encoding.ASCII.GetString(packet, 3, packet.Length - 3).Trim();
+                opponent = Encoding.ASCII.GetString(packet, 4, length).Trim();
                 if (opponent.Length == 0) throw new InvalidDataException();
                 foreach (char c in opponent)
                     if (!char.IsAsciiLetterOrDigit(c) && c is not (' ' or '-' or '_')) throw new InvalidDataException();
+                roomRules = null;
                 break;
             case [Gear, var revision, <= 3, <= 1, <= 1] when !Online && !link.IsHost && opponent != null:
                 hasGear = true;
@@ -196,12 +216,13 @@ public sealed partial class Duel
                 sharedGear.Gun = sharedGear.RotateWeapons ? Weapon.Pistol : (Weapon)packet[2];
                 sharedGear.QuickHands = packet[3] == 1;
                 sharedGear.shields = packet[4] == 1;
-                ready = peerReady = false;
+                ready = acceptedOffer = peerReady = false;
                 break;
             case [Ready, var revision, <= 1] when opponent != null && hasGear:
                 if (!Online && revision == offer) peerReady = packet[2] == 1;
                 break;
-            case [Begin, var revision] when !Online && !link.IsHost && opponent != null && offer == revision && peerReady:
+            // Begin can cross a cancellation. Honor the host's start only for rules we readied for.
+            case [Begin, var revision] when !Online && !link.IsHost && opponent != null && offer == revision && acceptedOffer && peerReady:
                 StartPrivateRound(true);
                 break;
             case [Continue] when Online:
@@ -218,7 +239,7 @@ public sealed partial class Duel
     void StartPrivateRound(bool newMatch)
     {
         lobby.Hide();
-        ready = peerReady = WaitingForPeer = peerNext = leaving = false;
+        ready = acceptedOffer = peerReady = WaitingForPeer = peerNext = leaving = false;
         predicted = null;
         if (newMatch)
         {
@@ -256,7 +277,8 @@ public sealed partial class Duel
     {
         link.Dispose();
         link = null;
-        sentHello = ready = peerReady = leaving = WaitingForPeer = peerNext = false;
+        roomRules = null;
+        ready = acceptedOffer = peerReady = leaving = WaitingForPeer = peerNext = false;
         opponent = null;
         offer = 0;
         seriesWins = seriesLosses = roundId = 0;
@@ -279,12 +301,14 @@ public sealed partial class Duel
     void TickHighNoon(float dt)
     {
         if (Time.unscaledTime < startAt) return;
-        if (onlineRound.Submit(input, NoonPing))
+        bool submitted = onlineRound.Submit(input, NoonPing);
+        if (submitted)
         {
             input.Fire = input.Feint = input.UseSkill = false;
             input.Dodge = 0;
         }
-        // Limit catch-up to avoid playing an entire warning or recovery in one frame.
+        // Blend from the last visible pose across a two-tick catch-up, not from its hidden midpoint.
+        var rivalBefore = currentPose.Bot;
         for (int i = 0; i < 2; i++)
         {
             bool waiting = Rules.Countdown > 0;
@@ -310,13 +334,22 @@ public sealed partial class Duel
             if (p.Entered(Phase.Commit)) botAtLock = (b.Step, b.Lean, b.Feet);
             if (b.Entered(Phase.Commit)) playerAtLock = (p.Step, p.Lean, p.Feet);
             PresentTick(p, b);
+            if (i == 1) previousPose.Bot = rivalBefore;
             if (p.Fired || b.Fired) break;
         }
         predicted = onlineRound.View;
         previousLocal = currentLocal;
-        float target = predicted.Phase is Phase.Raise or Phase.Commit ? 1 : 0;
-        float raise = Mathf.MoveTowards(previousLocal.Raise, target, dt / tuning.raiseTime);
-        currentLocal = Capture(predicted, raise, playerKick);
+        bool fired = onlineRound.TakeLocalShot(predicted);
+        var (raise, kick, flash) = WeaponPose(predicted.Phase, fired, previousLocal.Raise, previousLocal.Kick, dt);
+        currentLocal = Capture(predicted, raise, kick);
         localSnapTime = Time.time;
+        if (submitted && !Rules.Finished) WeaponCues(predicted, true, previousLocal.Reload);
+        if (fired || (submitted && predicted.Entered(Phase.Commit)))
+        {
+            Show(player, currentLocal);
+            if (fired) Discharge(true, player.muzzle.position, predicted.Direction.ToUnity());
+            else PlayerAimAtLock = AimPoint(player.Eye.position, predicted.Direction, center.z + spacing);
+        }
+        playerFlash.SetActive(flash);
     }
 }

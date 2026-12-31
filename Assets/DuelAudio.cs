@@ -121,10 +121,10 @@ public sealed class DuelAudio : MonoBehaviour
         Play(strain, volume);
     }
 
-    public void Fire(bool player, Part hit, Weapon gun)
-    {
+    internal void Fire(bool player, Weapon gun) =>
         Play(gun switch { Weapon.Revolver => longspur, Weapon.Shotgun => rattler, _ => shot }, player ? .68f : .48f);
+
+    internal void Impact(Part hit) =>
         Play(hit switch { Part.Miss => ricochet, Part.Shield => block, _ => impact },
             hit == Part.Miss ? .21f : .31f);
-    }
 }

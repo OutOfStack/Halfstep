@@ -13,7 +13,8 @@ try
     var dial = GameObject.Find("Dial").GetComponent<Renderer>();
     var trace = DuelSession.Method<System.Func<bool, System.Numerics.Vector3, Part>>(duel, "Trace");
     var fx = duel.GetComponent<DuelEffects>();
-    var fire = DuelSession.Method<System.Action<Camera, bool, Weapon, Vector3, Vector3, Part>>(fx, "Fire");
+    var fire = DuelSession.Method<System.Action<bool, Weapon, Vector3, Vector3>>(fx, "Fire");
+    var impact = DuelSession.Method<System.Action<Camera, bool, Weapon, Vector3, Vector3, Part>>(fx, "Impact");
     var advance = DuelSession.Method<System.Action<float>>(fx, "Advance");
     var clear = DuelSession.Method<System.Action>(fx, "Clear");
     var rings = fx.transform.Find("Shield ripple").GetComponent<ParticleSystem>();
@@ -23,14 +24,19 @@ try
     if (lights.Length != 2 || pools.Length != 3) throw new System.Exception("Missing pooled muzzle light or impact effect.");
     var from = view.transform.position + view.transform.forward * .6f;
     var to = duel.Bot.Eye.position;
+    var forward = (to - from).normalized;
     foreach (var gun in System.Enum.GetValues<Weapon>())
     {
         clear();
         var before = Random.state;
-        fire(view, true, gun, from, to, Part.Torso);
+        fire(true, gun, from, forward);
+        if (lights.Count(l => l.enabled) != 1 || bounce.enabled || rings.particleCount != 0)
+            throw new System.Exception("Predicted fire must flash at the muzzle only.");
+        impact(view, true, gun, forward, to, Part.Torso);
         if (!bounce.enabled || bounce.color.r <= bounce.color.b) throw new System.Exception("Missing armor flash.");
         if (rings.particleCount != 0) throw new System.Exception("Body impacts triggered a shield ripple.");
-        fire(view, false, gun, to, from, Part.Shield);
+        fire(false, gun, to, -forward);
+        impact(view, false, gun, -forward, from, Part.Shield);
         advance(.02f);
         if (lights.Any(l => !l.enabled || l.intensity <= 0) || rings.particleCount != 2)
             throw new System.Exception($"Overlapping flashes or shield ripple missing on {gun}.");
@@ -42,7 +48,8 @@ try
         advance(.5f);
         if (pools.Any(p => p.particleCount > 0) || !Random.state.Equals(before))
             throw new System.Exception("Particles persisted or affected gameplay randomness.");
-        fire(view, true, gun, from, to, Part.Shield);
+        impact(view, true, gun, forward, to, Part.Shield);
+        if (lights.Any(l => l.enabled)) throw new System.Exception("Confirmation repeated the muzzle flash.");
         if (!bounce.enabled || bounce.color.b <= bounce.color.r) throw new System.Exception("Missing shield flash.");
         clear();
         if (lights.Any(l => l.enabled) || bounce.enabled || pools.Any(p => p.particleCount > 0))

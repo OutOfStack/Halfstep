@@ -1,0 +1,99 @@
+name: High Noon relay
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &inputs
+      - .github/workflows/relay.yml
+      - .dockerignore
+      - global.json
+      - Directory.Build.props
+      - Assets/HighNoonLink.cs
+      - tools/HighNoonRelay/**
+  push:
+    branches: [main]
+    paths: *inputs
+
+# Serialize the build and rollout together so a slower build cannot deploy last.
+concurrency:
+  group: high-noon-relay-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/outofstack/halfstep-relay:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build Linux relay
+        run: |
+          docker build --network=none --platform linux/amd64 -t "$IMAGE" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -f tools/HighNoonRelay/Dockerfile .
+      - name: Check packaged relay
+        run: |
+          for cidr in 10.1.0.0/16 127.0.0.1/32; do
+            docker run --rm --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+              -e DOTNET_EnableDiagnostics=0 -e HIGHNOON_TRUSTED_PROXY_CIDR="$cidr" \
+              "$IMAGE" --self-test --delay-ms 50
+          done
+      - name: Publish commit image
+        id: publish
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "$digest" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: image
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: netcup
+    permissions: {}
+    env:
+      IMAGE: ${{ needs.image.outputs.digest }}
+    steps:
+      - name: Verify the published image is publicly pullable
+        shell: bash
+        run: |
+          [[ "$IMAGE" =~ ^ghcr\.io/outofstack/halfstep-relay@sha256:[0-9a-f]{64}$ ]]
+          docker pull "$IMAGE"
+      - name: Update High Noon and test an online room
+        shell: bash
+        env:
+          RELAY_KUBECONFIG: ${{ secrets.RELAY_KUBECONFIG }}
+        run: |
+          : "${RELAY_KUBECONFIG:?Configure the netcup environment secret first}"
+          umask 077
+          export KUBECONFIG="$RUNNER_TEMP/relay.kubeconfig"
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          printf '%s' "$RELAY_KUBECONFIG" > "$KUBECONFIG"
+          unset RELAY_KUBECONFIG
+          k=(kubectl --context=microk8s-netcup --namespace=halfstep)
+          if [[ "$("${k[@]}" auth can-i get secrets || true)" != no ]]; then
+            echo "::error::Could not verify restricted relay access. Check MicroK8s RBAC."
+            exit 1
+          fi
+          "${k[@]}" set image deployment/high-noon "relay=$IMAGE"
+          "${k[@]}" rollout status deployment/high-noon --timeout=180s
+          [[ "$("${k[@]}" get deployment/high-noon -o jsonpath='{.spec.template.spec.containers[0].image}')" == "$IMAGE" ]]
+          docker run --rm "$IMAGE" --smoke-test wss://hs-relay.outofstack.dev
