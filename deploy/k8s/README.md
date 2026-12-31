@@ -13,10 +13,10 @@ The public endpoint is `wss://hs-relay.outofstack.dev`. Both players enter the a
 
 The [image workflow](../../.github/workflows/relay.yml) builds from the repository root, checks the packaged server and publishes a Linux AMD64 image to GHCR on pushes to the deployment branch or main. Pull requests only build and test. GitHub never receives a kubeconfig. The pinned image digest is printed in the workflow summary. Confirm the cluster can pull the package before updating.
 
-Run from the repo root in PowerShell 7.3+ with the .NET 10 SDK and kubectl. If the default dotnet is a runtime only, pass `-Dotnet 'C:\Program Files\dotnet\dotnet.exe'`. Use the full image name and digest from the workflow.
+Run from the repo root in PowerShell 7.3+ with the .NET 10 SDK and kubectl. If the default dotnet is a runtime only, pass `-Dotnet 'C:\Program Files\dotnet\dotnet.exe'`. The example pins the [first verified Netcup deployment](https://github.com/OutOfStack/Halfstep/actions/runs/52831350873). For updates, substitute the full image name and digest from the new workflow run.
 
 ```powershell
-$image = 'ghcr.io/outofstack/halfstep-relay@sha256:<digest>'
+$image = 'ghcr.io/outofstack/halfstep-relay@sha256:d3b8da7ab68aa3ad1da50f8bade08c5c0bae5fd80f87a9b3b9e35fe3e79b2fd5'
 ./deploy/k8s/deploy.ps1 -Image $image
 ./deploy/k8s/deploy.ps1 -Image $image -Apply
 ```
