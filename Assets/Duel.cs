@@ -201,9 +201,12 @@ public sealed partial class Duel : MonoBehaviour
         InitHighNoon();
         graphics = loadout.gameObject.AddComponent<GraphicsMenu>();
         graphics.Init(view, station);
-        shiftDisplay = gameObject.AddComponent<ShiftDisplay>();
-        shiftDisplay.Init(loadout);
-        shiftDisplay.Choose = action => shiftAction = action;
+        if (Debug.isDebugBuild)
+        {
+            shiftDisplay = gameObject.AddComponent<ShiftDisplay>();
+            shiftDisplay.Init(loadout);
+            shiftDisplay.Choose = action => shiftAction = action;
+        }
         pauseMenu = gameObject.AddComponent<PauseMenu>();
         pauseMenu.Init(loadout);
         pauseMenu.Choose = action => pauseAction = action;

@@ -8,7 +8,6 @@ Halfstep is a first-person dueling game. Face a friend in a private match, chall
 
 - **[High Noon](docs/game-brief.md#high-noon)** — Invite a friend to a private online duel with a six-character room code. Win three rounds to take the match and keep score across rematches.
 - **[Bounty Run](docs/game-brief.md#bounty-run)** — Three contracts, a traveling lift, an outfitter and a final showdown with the Warden. Completed runs have a local high score.
-- **The Last Shift** — A short standalone scene with two endings. Play one pistol round with Rust Jack, then click to descend. Watch the lamps. At the end, choose **Main Menu** or **Retry Descent**.
 - **Gameplay decisions** — The [proposal log](docs/proposals.md#status) records settled rules and active playtests.
 - **Redrock Station** — Choose Rust Jack for a duel against a countershooter or Sable for an aggressive opening. Both rivals have their own introduction and victory pose. See the [showcase checklist](docs/roadmap.md).
 

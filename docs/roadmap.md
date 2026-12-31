@@ -8,7 +8,7 @@ Start here for priorities, future features and deferred experiments. The [game b
 
 **Try it.** Open **High Noon** on both machines. Select **Host a Room** and share the six-character code privately. The guest enters the code and selects **Join**. Check the host's shared rules, then both select **Ready Up**.
 
-**Visual freeze.** The [cinematic art pass](#cinematic-art-pass) closes the planned overhaul. Keep further art work to defects, readability, platform compatibility and assets needed for approved content. Windows checks passed. Check Metal on the MacBook and first launch on a cold graphics cache. The audible mix and interpretation of Jack's warning in the optional Last Shift encounter still need human review.
+**Visual freeze.** The [cinematic art pass](#cinematic-art-pass) closes the planned overhaul. Keep further art work to defects, readability, platform compatibility and assets needed for approved content. Windows checks passed. Check Metal on the MacBook and first launch on a cold graphics cache. The audio mix still needs human review.
 
 **Next assignment.** Run the [MacBook playtest](development.md#macbook-playtest) on separate networks. Use the matching `0.2.2` builds in `Builds/Phase6/0.2.2/` on the Windows PC. The earlier `0.2.1` pair predates the fixes for late ready cancellations, one-way stalls and shot feedback after a stim. Mac launch, rendering and a real remote duel still need verification.
 
@@ -22,7 +22,7 @@ Update this section after each playable pass with what changed, how to see it, e
 | --- | --- | --- |
 | 1 · Playable | [Difficulty and clear menus](#difficulty-and-clear-menus) | A more forgiving route through all three bots and clear rules before pressing Play. |
 | 2 · Playable | [Visual overhaul](#visual-overhaul) | Three distinct stops, new character motion, a clearer loadout and readable weapon feedback. |
-| 3 · Playable experiment | [The Last Shift](#the-last-shift) | A familiar countdown breaks down. Read the rival to find out why. |
+| 3 · Parked | [The Last Shift](#the-last-shift) | Editor and development builds only. Revisit when the encounter has a clear purpose. |
 | 4 · Playable on Windows | [Final art milestone](#cinematic-art-pass) | Cinematic openings and finishes, one breakable prop and a consistent finish across all three rivals and stops. |
 | 5 · Phases 1–5 complete | [High Noon Online](#high-noon-over-the-internet) | Invite a friend on another network with just a room code. |
 | 6 · Optional | Small content update | Consider one weapon, up to two opponents and one arena after testing with remote friends. |
@@ -65,7 +65,9 @@ Compare the [concept](halfstep-concept.png) with [Rust Jack at Redrock Station](
 
 ### The Last Shift
 
-Select **The Last Shift** in the loadout header. This standalone scene uses Jack and the Sidewinder with the selected difficulty, skill and shield setting. It awards no credits and changes no Bounty Run or High Noon rules.
+**Parked.** Standard builds hide this experiment. Keep it out of the public menu until players can understand why the descent matters and what their choice changes.
+
+In the Unity Editor or a development build, select **The Last Shift** in the loadout header. This standalone scene uses Jack and the Sidewinder with the selected difficulty, skill and shield setting. It awards no credits and changes no Bounty Run or High Noon rules.
 
 1. Play one ordinary round with all three draw lamps in view. Click **Descend** from either result. The brake catches between floors.
 2. Two lamps go out. Jack lowers his gun and signals for silence. A hand closes around the last light.
