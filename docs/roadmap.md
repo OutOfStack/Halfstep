@@ -96,7 +96,7 @@ Two friends use outbound WebSocket connections to a single [.NET relay](../tools
 | 1 · Network tests | [Replay the same inputs](../Assets/Tests/HighNoonChecks.cs) with either shooter, all three weapons, 40–200 ms round trips, jitter and repeated interruptions. Compare timings, stalls, health and results. | Done |
 | 2 · Responsiveness | Predict local movement, aim cues, recoil, muzzle flash and gunshot sound. Confirm hits, damage and victory on the host. Smooth the rival's movement on catch-up and flag slow or stalled connections. | Done |
 | 3 · Relay reliability | Limit attempts, connections and traffic. Clean up abandoned invitations. Reject incompatible rules before play and distinguish departure, timeout, full rooms and service errors. | Done |
-| 4 · Hosting | Publish a Linux image to GHCR. Run one pod on Netcup MicroK8s behind Traefik, cert-manager and a Calico policy. Verify health, trusted forwarding and WSS on port 443. | Done |
+| 4 · Hosting | [Deploy the tested relay digest](../deploy/k8s/README.md#continuous-deployment) from GHCR to Netcup MicroK8s on relay changes to `main`. Run one pod behind Traefik, cert-manager and a Calico policy. Verify health, trusted forwarding and WSS on port 443. | Done |
 | 5 · Invitations | Connect online automatically. Remove LAN and the address field. Show who controls the shared rules before readying up. | Done |
 | 6 · Remote test | Put Windows and Mac on different networks. Use only a code, swap hosts, compare close dodges and trades, disconnect and rematch. Check Metal and Retina UI. | Builds ready |
 | 7 · Release | Ship the verified Windows and Apple silicon packages together after the remote test. | Planned |
