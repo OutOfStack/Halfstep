@@ -29,6 +29,7 @@ public sealed class DuelHud : MonoBehaviour
     GameObject contractPlate;
     string RivalName => duel.Bot.Warden ? "WARDEN" : duel.RivalName;
     int displayedPing = -2;
+    string networkWarning;
     float dealtUntil, takenUntil, edgeUntil, resultTime;
     int previousPlayer = -1, previousBot = -1;
 
@@ -333,7 +334,7 @@ public sealed class DuelHud : MonoBehaviour
         {
             var view = duel.view;
             marker.anchorMin = marker.anchorMax =
-                view.WorldToViewportPoint(view.transform.position + duel.Rules.Player.Direction.ToUnity());
+                view.WorldToViewportPoint(view.transform.position + duel.LocalView.Direction.ToUnity());
             lockPoint.anchorMin = lockPoint.anchorMax = view.WorldToViewportPoint(duel.PlayerAimAtLock);
             Vector2 delta = marker.localPosition - lockPoint.localPosition;
             // Leave room for the diamond and crosshair at either end.
@@ -384,10 +385,13 @@ public sealed class DuelHud : MonoBehaviour
         bool hints = overlay || rules.Countdown > 0;
         var footwork = duel.tuning.footwork;
         bool free = footwork == Footwork.Strafe;
-        if (duel.Online && displayedPing != duel.NoonPing)
+        if (duel.Online && (displayedPing != duel.NoonPing || networkWarning != duel.ConnectionWarning))
         {
             displayedPing = duel.NoonPing;
-            contract.text = displayedPing < 0 ? "HIGH NOON" : $"HIGH NOON     /     {displayedPing} MS";
+            networkWarning = duel.ConnectionWarning;
+            string label = networkWarning ?? "HIGH NOON";
+            contract.text = displayedPing < 0 || networkWarning == "WAITING FOR RIVAL"
+                ? label : $"{label}     /     {displayedPing} MS";
         }
         var p = duel.LocalView;
         bool quick = duel.tuning.QuickHands;
@@ -462,7 +466,7 @@ public sealed class DuelHud : MonoBehaviour
         warningPlate.SetActive(warning.text.Length != 0);
         shade.SetActive(duel.Paused && !rules.Finished);
         reticle.SetActive(!overlay);
-        ShowShot(shotMarker && !overlay && rules.Player.Phase == Phase.Commit);
+        ShowShot(shotMarker && !overlay && p.Phase == Phase.Commit);
         prompt.text = !overlay && rules.Countdown > 0 && free ? "A/D  MOVE      Z/X  LEAN      S  DUCK      LMB  FIRE" : "";
         promptPlate.SetActive(prompt.text.Length > 0);
         bool opened = overlay && !sheet.gameObject.activeSelf;

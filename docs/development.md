@@ -68,7 +68,7 @@ unity build . --target StandaloneOSX --output Builds/macOS/Halfstep.app
 python tools/package-macos.py Builds/macOS/Halfstep.app
 ```
 
-Transfer `Builds/macOS/Halfstep.zip` to the Mac. The [Unity build callback](../Assets/Editor/MacBuild.cs) sets the Halfstep bundle identifier and [local network permission message](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy), then applies an ad hoc signature. The [packaging script](../tools/package-macos.py) checks the ARM64 executable, preserves the signed files and sets Unix permissions in the ZIP.
+Transfer `Builds/macOS/Halfstep.zip` to the Mac. The [Unity build callback](../Assets/Editor/MacBuild.cs) sets the Halfstep bundle identifier and applies an ad hoc signature. The [packaging script](../tools/package-macos.py) checks the ARM64 executable, preserves the signed files and sets Unix permissions in the ZIP.
 
 ### Prepare the app on the Mac
 
@@ -91,7 +91,7 @@ open Halfstep.app
 ### MacBook playtest
 
 1. Check Metal rendering and Retina text, adjust window size, switch apps and verify that the mouse locks again after returning to a duel. Try all three weapons and a rematch.
-2. Use the same revision on both machines. Open High Noon on a shared private network, allow Local Network access if prompted, create a room on Windows and join from the Mac. Retry after granting permission if discovery timed out. On macOS 15 or newer, review **System Settings → Privacy & Security → Local Network**.
+2. Use the same revision on both machines and connect them to different networks. Open **High Noon**, select **Host a Room** on Windows and join on the Mac using only the six-character code. Check that the guest sees the host's weapon, skill and shield settings before readying up.
 3. Check both players see the same winner and score, rematch, then swap hosts. Verify a disconnect returns the remaining player to a usable menu.
 
 ## What runs where

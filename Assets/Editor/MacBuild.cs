@@ -19,8 +19,6 @@ static class MacBuild
         var plist = new PlistDocument();
         plist.ReadFromFile(path);
         plist.root.SetString("CFBundleIdentifier", "com.outofstack.halfstep");
-        plist.root.SetString("NSLocalNetworkUsageDescription",
-            "Halfstep finds and connects to another player on your network for a private High Noon duel.");
         plist.WriteToFile(path);
 
         // Unity signs the bundle before build callbacks. Updating Info.plist invalidates that signature.

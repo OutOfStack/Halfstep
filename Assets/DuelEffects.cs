@@ -92,11 +92,12 @@ public sealed class DuelEffects : MonoBehaviour
         return pool;
     }
 
-    internal void Fire(Camera view, bool local, Weapon gun, Vector3 muzzle, Vector3 end, Part hit)
+    static float Power(Weapon gun) => gun switch { Weapon.Shotgun => 1.5f, Weapon.Revolver => 1.24f, _ => 1 };
+
+    internal void Fire(bool local, Weapon gun, Vector3 muzzle, Vector3 forward)
     {
-        float power = gun switch { Weapon.Shotgun => 1.5f, Weapon.Revolver => 1.24f, _ => 1 };
+        float power = Power(gun);
         float size = (local ? .086f : .31f) * power;
-        var forward = (end - muzzle).normalized;
         var origin = muzzle + forward * .025f;
         var side = Vector3.Cross(Vector3.up, forward).normalized;
         var flash = flashes[local ? 0 : 1];
@@ -131,7 +132,10 @@ public sealed class DuelEffects : MonoBehaviour
             var jet = forward * .95f + radial * Range(.28f, scatter ? 1.35f : .75f);
             Emit(sparks, origin, jet * (size * 13), size * .16f, .062f, new(255, 125, 22, 222));
         }
+    }
 
+    internal void Impact(Camera view, bool local, Weapon gun, Vector3 forward, Vector3 end, Part hit)
+    {
         if (hit == Part.Miss) return;
         bool shield = hit == Part.Shield;
         float scale = local ? 1 : .095f;
@@ -154,7 +158,7 @@ public sealed class DuelEffects : MonoBehaviour
             bounce.transform.position = point - view.transform.forward * .18f;
             bounce.range = shield ? .95f : .57f;
             bounce.color = tint;
-            bounce.intensity = (shield ? 1.65f : .93f) * power;
+            bounce.intensity = (shield ? 1.65f : .93f) * Power(gun);
             bounce.enabled = true;
         }
         Emit(vapor, point, Vector3.zero, .23f * scale, .105f, tint);

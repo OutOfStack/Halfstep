@@ -1,6 +1,6 @@
 # High Noon on Netcup
 
-The public endpoint is `wss://hs-relay.outofstack.dev`. Both players enter the address in High Noon until the game ships a default. LAN uses a blank address. The game host decides hits. The relay only pairs connections and forwards frames.
+High Noon connects to `wss://hs-relay.outofstack.dev` by default. Players share only a room code. The game host decides hits. The relay pairs connections and forwards frames. For a test endpoint, see the [developer override](../../tools/HighNoonRelay/README.md#development-relay).
 
 ## Cluster and DNS
 

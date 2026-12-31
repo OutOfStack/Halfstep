@@ -119,8 +119,10 @@ public sealed partial class Duel
         effects.Advance(dt);
         if (!decided && shift.Fired)
         {
-            sound.Fire(true, Part.Miss, Weapon.Pistol);
-            effects.Fire(view, true, Weapon.Pistol, player.muzzle.position, view.transform.TransformPoint(0, 0, 10), Part.Miss);
+            sound.Fire(true, Weapon.Pistol);
+            sound.Impact(Part.Miss);
+            var muzzle = player.muzzle.position;
+            effects.Fire(true, Weapon.Pistol, muzzle, (view.transform.TransformPoint(0, 0, 10) - muzzle).normalized);
             sound.Strain(.92f);
         }
         if (escape >= 1.2f && after < 3.1f)

@@ -12,22 +12,32 @@ namespace Halfstep;
 public sealed class HighNoonRound(bool host, int round, DuelRules rules, Tuning gear, Action<byte[]> send)
 {
     public const byte Input = 1, Impact = 2;
-    const int MaxPending = 50;
+    const int MaxPrediction = 32;
+    // A one-way stall can leave the sender a full window ahead, plus its own pending inputs.
+    const int MaxPending = 2 * MaxPrediction;
     readonly Queue<Command> local = [], remote = [];
     readonly Queue<(int Tick, int Mine, int Theirs)> impacts = [];
-    int tick, mine, theirs;
+    int tick, mine, theirs, lastImpact, presentedShots;
     Func<bool, Vector3, Part> raycast;
 
     public Fighter View => local.Count == 0 || rules.Finished || rules.Countdown > 0
         ? rules.Player : rules.Player.Predict(local, dt, gear);
     float dt;
 
+    // Prediction replays pending commands every tick. A confirmation must never fire the gun twice.
+    public bool TakeLocalShot(Fighter view)
+    {
+        // A late hit can make an earlier stim valid, replacing a predicted shot.
+        bool fired = view.ShotsFired > presentedShots;
+        presentedShots = view.ShotsFired;
+        return fired;
+    }
+
     public bool Submit(Command command, int pingMs)
     {
         if (rules.Finished) return false;
-        // Don't run away from a slow peer. Cover the full round trip the guest waits for
-        // an impact, plus a few ticks for the slower clock to recover without skipping inputs.
-        if (local.Count >= Math.Clamp(pingMs / 20 + 4, 5, MaxPending)) return false;
+        // Allow a 240 ms delivery gap plus jitter at 50 Hz. This is capacity, never a playout delay.
+        if (local.Count >= Math.Clamp(pingMs / 20 + 18, 18, MaxPrediction)) return false;
         if (command.Aim == default) command.Aim = Vector3.UnitZ;
         var packet = new byte[26];
         packet[0] = Input;
@@ -54,8 +64,9 @@ public sealed class HighNoonRound(bool host, int round, DuelRules rules, Tuning 
             int frame = BinaryPrimitives.ReadInt32LittleEndian(packet[5..]);
             int a = BinaryPrimitives.ReadInt32LittleEndian(packet[9..]);
             int b = BinaryPrimitives.ReadInt32LittleEndian(packet[13..]);
-            if (frame <= tick || frame > tick + MaxPending || (uint)(a | b) >= 1 << (3 * DuelRules.PelletCount))
+            if (frame <= tick || frame <= lastImpact || frame > tick + MaxPending || !ValidHits(a) || !ValidHits(b))
                 throw new InvalidDataException("Invalid impact.");
+            lastImpact = frame;
             impacts.Enqueue((frame, b, a));
             return;
         }
@@ -84,6 +95,14 @@ public sealed class HighNoonRound(bool host, int round, DuelRules rules, Tuning 
         });
     }
 
+    bool ValidHits(int hits)
+    {
+        int rays = gear.Gun == Weapon.Shotgun ? DuelRules.PelletCount : 1;
+        for (int i = 0; i < rays; i++, hits >>= 3)
+            if ((hits & 7) > (int)Part.Shield) return false;
+        return hits == 0;
+    }
+
     public bool Advance(float step, Func<bool, Vector3, Part> trace)
     {
         dt = step;
@@ -96,6 +115,8 @@ public sealed class HighNoonRound(bool host, int round, DuelRules rules, Tuning 
             mine = result.Mine;
             theirs = result.Theirs;
         }
+        else if (impacts.TryPeek(out var early) && early.Tick <= tick + 1)
+            throw new InvalidDataException("Unexpected impact without a shot.");
         tick++;
         raycast = trace;
         rules.Tick(step, local.Dequeue(), remote.Dequeue(), Trace);

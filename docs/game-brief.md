@@ -31,9 +31,11 @@ Choose **Easy** or **Standard** on the loadout or the first bounty board. Starti
 
 ## High Noon
 
-Choose **High Noon** on the loadout. Pick Rust Jack or Sable and enter a name. The other player sees your chosen fighter. On the same local network leave the address blank. For internet play enter the same [relay URL](../tools/HighNoonRelay/README.md) on both computers. The host clicks **Host a Room** and shares the six-character code. The friend enters the code and clicks **Join**.
+Choose **High Noon** on the loadout. Both players need an internet connection and the same game build. Each picks Rust Jack or Sable and a name the other player will see. Select **Host a Room** and share the six-character code privately. Your friend enters the code and selects **Join**. An unused code expires after ten minutes.
 
-The host's loadout supplies the starting rules. Only the host can change the weapon or rotation, skill and shield setting in the room. Turning shields off disables them for both of you. Guests see the rules before they commit. The host can click **Cancel Ready** to edit until the match starts. Changing a rule highlights it for the guest and clears their ready check. When both players are ready the duel starts. The number under the score shows the round-trip time in milliseconds.
+The host's loadout supplies the starting rules. Only the host can change the weapon or rotation, skill and shield setting in the room. Turning shields off disables them for both of you. Guests see the rules before they commit. The host can click **Cancel Ready** to edit until the match starts. Changing a rule highlights it for the guest and clears their ready check. When both players are ready the duel starts.
+
+The number under the score shows the round-trip time in milliseconds. **High Ping** means a long round trip, **Unstable** means it varies and **Waiting for Rival** means the duel has stopped advancing. Your gun can kick and flash before the hit marker appears. The host confirms hit locations, damage and the winner.
 
 The first player to win three rounds takes the match. Both click through each recap. After a match the room shows the series score and allows new gear for the rematch. **Esc** opens a leave prompt while play continues. Leaving or losing the connection ends the room. Make a new room to play again.
 

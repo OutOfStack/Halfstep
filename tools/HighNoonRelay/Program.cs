@@ -9,8 +9,7 @@ using static Halfstep.HighNoonLink;
 
 if (args.Contains("--smoke-test"))
 {
-    if (args is not ["--smoke-test", var endpoint] || !Uri.TryCreate(endpoint, UriKind.Absolute, out var uri)
-        || !(uri.Scheme == "wss" || uri.Scheme == "ws" && uri.IsLoopback))
+    if (args is not ["--smoke-test", var endpoint] || !TryRelayUri(endpoint, out _))
         throw new ArgumentException("Use --smoke-test wss://relay-host or ws://127.0.0.1:8080");
     await LinkChecks.CheckPairAsync(endpoint);
     return;
@@ -21,7 +20,7 @@ int delayMs = builder.Configuration.GetValue("delay-ms", 0);
 if (delayMs is < 0 or > 1000) throw new InvalidOperationException("--delay-ms must be between 0 and 1000.");
 const int maxRooms = 128;
 bool testing = args.Contains("--self-test");
-var inviteLifetime = testing ? TimeSpan.FromSeconds(2) : TimeSpan.FromMinutes(10);
+var inviteLifetime = testing ? TimeSpan.FromSeconds(2) : InviteLifetime;
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.Limits.MaxConcurrentConnections = 256;

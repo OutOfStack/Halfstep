@@ -14,8 +14,8 @@ def package(app):
     main = contents / "MacOS" / info["CFBundleExecutable"]
     if main.parent != contents / "MacOS" or not (contents / "_CodeSignature/CodeResources").is_file():
         raise ValueError("Expected a signed macOS app bundle.")
-    if info.get("CFBundleIdentifier") != "com.outofstack.halfstep" or not info.get("NSLocalNetworkUsageDescription"):
-        raise ValueError("Missing Halfstep bundle ID or local network permission message.")
+    if info.get("CFBundleIdentifier") != "com.outofstack.halfstep":
+        raise ValueError("Missing Halfstep bundle ID.")
     with main.open("rb") as binary:
         # Little-endian Mach-O 64-bit magic followed by CPU_TYPE_ARM64.
         if binary.read(8) != bytes.fromhex("cffaedfe 0c000001"):

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.WebSockets;
-using System.Text;
 using Halfstep;
 using static Halfstep.HighNoonLink;
 
@@ -12,14 +11,25 @@ static class LinkChecks
         for (int i = 0; i < 30; i++) await CheckProbeAsync(http);
         using var badCode = new HighNoonLink(false, "X", relay);
         if (badCode.Error == null) throw new InvalidOperationException("Invalid invite accepted.");
-        using var badAddress = new HighNoonLink(true, "", "https://example.invalid/");
-        if (badAddress.Error == null) throw new InvalidOperationException("Non-WebSocket relay accepted.");
+        foreach (var address in new[] { "https://example.invalid/", "ws://example.invalid/", "wss://user@example.invalid/", "wss://example.invalid/#fragment" })
+        {
+            using var invalid = new HighNoonLink(true, "", address);
+            if (invalid.Error == null) throw new InvalidOperationException("Invalid relay accepted.");
+        }
         using var early = new HighNoonLink(true, "", relay);
         early.Send([1]);
         if (early.Error == null) throw new InvalidOperationException("Send without a rival accepted.");
         await RejectAsync(relay, "ABCDEF", "Room not found or expired.");
-        await CheckPairAsync("", delayMs);
-        await CheckPairAsync(relay, delayMs);
+        // Exercise the game's default connection path without contacting the public service.
+        var previousRelay = Environment.GetEnvironmentVariable("HALFSTEP_RELAY");
+        try
+        {
+            Environment.SetEnvironmentVariable("HALFSTEP_RELAY", " ");
+            if (DefaultRelay != "wss://hs-relay.outofstack.dev") throw new InvalidOperationException("Missing hosted relay.");
+            Environment.SetEnvironmentVariable("HALFSTEP_RELAY", relay);
+            await CheckPairAsync(null, delayMs);
+        }
+        finally { Environment.SetEnvironmentVariable("HALFSTEP_RELAY", previousRelay); }
         using var waiting = new HighNoonLink(true, "", relay);
         await UntilAsync(() => waiting.Listening, "Host", waiting);
         using var dropped = new HighNoonLink(false, waiting.Code, relay);
@@ -55,7 +65,7 @@ static class LinkChecks
         await UntilAsync(() => host.Listening, "Host", host);
         using var guest = new HighNoonLink(false, host.Code.ToLowerInvariant(), address);
         await UntilAsync(() => host.Connected && guest.Connected, "Pair", host, guest);
-        if (address != "") await RejectAsync(address, host.Code, "Room full.");
+        await RejectAsync(address, host.Code, "Room full.");
         for (int i = 0; i < 80; i++)
         {
             host.Send([(byte)i]);
@@ -65,7 +75,7 @@ static class LinkChecks
         Random.Shared.NextBytes(large);
         host.Send(large);
         await UntilAsync(() => host.PingMs >= 0 && guest.PingMs >= 0, "Round trip", host, guest);
-        if (address != "" && host.PingMs < 2 * delayMs - 5)
+        if (host.PingMs < 2 * delayMs - 5)
             throw new InvalidOperationException($"Expected at least {2 * delayMs} ms RTT, got {host.PingMs}.");
         for (int i = 0; i < 80; i++)
         {
@@ -77,7 +87,7 @@ static class LinkChecks
         if (guest.Connected) throw new InvalidOperationException("Leaving player still connected.");
         await UntilAsync(() => !host.Connected && host.Error != null, "Leave");
         if (host.Error != "Your rival left the room.") throw new InvalidOperationException(host.Error);
-        Console.WriteLine($"PASS {address switch { "" => "LAN", _ => "relay" }}: {host.PingMs} ms RTT, ordered duplex frames, maximum packet and leave");
+        Console.WriteLine($"PASS relay: {host.PingMs} ms RTT, ordered duplex frames, maximum packet and leave");
     }
 
     static async Task CheckProbeAsync(HttpClient http)
@@ -99,12 +109,11 @@ static class LinkChecks
         }
 
         int admitted = 0;
-        for (int i = 1; i <= 30; i++)
+        for (; admitted < 30; admitted++)
         {
-            var status = await RequestAsync($"198.51.100.{i}, 192.0.2.1");
+            var status = await RequestAsync($"198.51.100.{admitted + 1}, 192.0.2.1");
             if (status == HttpStatusCode.TooManyRequests) break;
             if (status != HttpStatusCode.BadRequest) throw new InvalidDataException("Unexpected HTTP response.");
-            admitted++;
         }
         if (trusted ? admitted != 24 || await RequestAsync("192.0.2.2") != HttpStatusCode.BadRequest : admitted > 1)
             throw new InvalidDataException($"Incorrect proxy trust or client budget ({admitted} requests admitted).");
@@ -125,7 +134,7 @@ static class LinkChecks
         await UntilAsync(() => host.Listening, "Waiting host", host);
         using var duplicate = new ClientWebSocket();
         await duplicate.ConnectAsync(new Uri(relay), deadline.Token);
-        byte[] greeting = [CreateRoom, .. Encoding.ASCII.GetBytes(host.Code)];
+        var greeting = host.Greeting();
         await SendFrameAsync(duplicate, greeting, deadline.Token);
         var status = new byte[1];
         await ReceiveFrameAsync(duplicate, status, deadline.Token);
